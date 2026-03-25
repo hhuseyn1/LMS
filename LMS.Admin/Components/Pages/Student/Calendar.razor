@@ -1,0 +1,390 @@
+@page "/Student/Calendar"
+@attribute [Authorize(Roles = "Student")]
+@inject LessonApiClient LessonsClient
+@inject UserApiClient UserClient
+@inject ToastService Toast
+
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3 class="mb-0">
+            <span class="bi bi-calendar-month me-2"></span>
+            Mənim cədvəlim
+        </h3>
+    </div>
+
+    <!-- Month Navigation -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center">
+                <button class="btn btn-outline-primary" @onclick="PreviousMonth">
+                    <span class="bi bi-chevron-left me-2"></span>
+                    Əvvəlki ay
+                </button>
+                
+                <h4 class="mb-0">
+                    @_currentMonth.ToString("MMMM yyyy", new System.Globalization.CultureInfo("az-AZ"))
+                </h4>
+                
+                <button class="btn btn-outline-primary" @onclick="NextMonth">
+                    Növbəti ay
+                    <span class="bi bi-chevron-right ms-2"></span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    @if (_isLoading)
+    {
+        <div class="d-flex justify-content-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Yüklənir...</span>
+            </div>
+        </div>
+    }
+    else
+    {
+        <!-- Calendar Grid -->
+        <div class="card shadow-sm">
+            <div class="card-body p-2">
+                <!-- Weekday Headers -->
+                <div class="row g-2 mb-2">
+                    <div class="col text-center fw-bold text-muted small">B.e</div>
+                    <div class="col text-center fw-bold text-muted small">Ç.a</div>
+                    <div class="col text-center fw-bold text-muted small">Çər</div>
+                    <div class="col text-center fw-bold text-muted small">C.a</div>
+                    <div class="col text-center fw-bold text-muted small">Cüm</div>
+                    <div class="col text-center fw-bold text-muted small">Şən</div>
+                    <div class="col text-center fw-bold text-muted small">Baz</div>
+                </div>
+
+                <!-- Calendar Days -->
+                @foreach (var week in GetCalendarWeeks())
+                {
+                    <div class="row g-2 mb-2">
+                        @foreach (var day in week)
+                        {
+                            <div class="col">
+                                @if (day == DateTime.MinValue)
+                                {
+                                    <div class="border rounded p-2" style="min-height: 100px; background-color: #f8f9fa;"></div>
+                                }
+                                else
+                                {
+                                    var dayLessons = GetLessonsForDay(day);
+                                    var isToday = day.Date == DateTime.Today;
+                                    var isCurrentMonth = day.Month == _currentMonth.Month;
+                                    
+                                    <div class="border rounded p-2 @(isToday ? "border-primary border-2" : "") @(!isCurrentMonth ? "bg-light" : "")" 
+                                         style="min-height: 100px; cursor: pointer;"
+                                         @onclick="() => ShowDayDetails(day, dayLessons)">
+                                        <div class="d-flex justify-content-between align-items-start mb-1">
+                                            <span class="badge @(isToday ? "bg-primary" : "bg-secondary")">
+                                                @day.Day
+                                            </span>
+                                            @if (dayLessons.Any())
+                                            {
+                                                <span class="badge bg-info">@dayLessons.Count()</span>
+                                            }
+                                        </div>
+                                        
+                                        @if (dayLessons.Any())
+                                        {
+                                            <div class="small">
+                                                @foreach (var lesson in dayLessons.Take(2))
+                                                {
+                                                    <div class="mb-1 p-1 rounded @(lesson.IsCancelled ? "bg-danger text-white" : "bg-success text-white")" 
+                                                         style="font-size: 0.7rem;">
+                                                        <div class="fw-bold">@lesson.StartTime.ToString(@"HH\:mm")</div>
+                                                        <div class="text-truncate">@lesson.MainTeacherFullName</div>
+                                                    </div>
+                                                }
+                                                @if (dayLessons.Count() > 2)
+                                                {
+                                                    <div class="text-muted" style="font-size: 0.65rem;">
+                                                        +@(dayLessons.Count() - 2) daha
+                                                    </div>
+                                                }
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Lessons Summary -->
+        @if (_lessons != null && _lessons.Any())
+        {
+            <div class="card shadow-sm mt-4">
+                <div class="card-header bg-white">
+                    <h5 class="mb-0">
+                        <span class="bi bi-list-ul me-2"></span>
+                        Bu ay dərslər (@_lessons.Count())
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Tarix</th>
+                                    <th>Gün</th>
+                                    <th>Saat</th>
+                                    <th>Müəllim</th>
+                                    <th>Otaq</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var lesson in _lessons.OrderBy(l => l.Date).ThenBy(l => l.StartTime))
+                                {
+                                    <tr class="@(lesson.IsCancelled ? "table-danger" : "")">
+                                        <td>
+                                            <strong>@lesson.Date.ToString("dd.MM.yyyy")</strong>
+                                        </td>
+                                        <td>@GetDayName(lesson.Date.DayOfWeek)</td>
+                                        <td>
+                                            <span class="badge bg-secondary">
+                                                @lesson.StartTime.ToString(@"HH\:mm") - @((lesson.StartTime + lesson.Duration).ToString(@"HH\:mm"))
+                                            </span>
+                                        </td>
+                                        <td>@lesson.MainTeacherFullName</td>
+                                        <td>Otaq @lesson.RoomId</td>
+                                        <td>
+                                            @if (lesson.IsCancelled)
+                                            {
+                                                <span class="badge bg-danger">
+                                                    <span class="bi bi-x-circle me-1"></span>
+                                                    Ləğv olunub
+                                                </span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-success">
+                                                    <span class="bi bi-check-circle me-1"></span>
+                                                    Aktiv
+                                                </span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        }
+    }
+</div>
+
+@* Day Details Modal *@
+@if (_selectedDay.HasValue && _selectedDayLessons.Any())
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">
+                        <span class="bi bi-calendar-day me-2"></span>
+                        @_selectedDay.Value.ToString("dd MMMM yyyy, dddd", new System.Globalization.CultureInfo("az-AZ"))
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="CloseDayDetails"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="list-group">
+                        @foreach (var lesson in _selectedDayLessons.OrderBy(l => l.StartTime))
+                        {
+                            <div class="list-group-item @(lesson.IsCancelled ? "list-group-item-danger" : "")">
+                                <div class="d-flex w-100 justify-content-between align-items-start">
+                                    <div class="flex-grow-1">
+                                        <h5 class="mb-2">
+                                            <span class="badge bg-secondary me-2">
+                                                @lesson.StartTime.ToString(@"HH\:mm") - @((lesson.StartTime + lesson.Duration).ToString(@"HH\:mm"))
+                                            </span>
+                                            @if (lesson.IsCancelled)
+                                            {
+                                                <span class="badge bg-danger">Ləğv olunub</span>
+                                            }
+                                        </h5>
+                                        <p class="mb-1">
+                                            <strong>
+                                                <span class="bi bi-person me-1"></span>
+                                                Müəllim:
+                                            </strong>
+                                            @lesson.MainTeacherFullName
+                                        </p>
+                                        <p class="mb-1">
+                                            <strong>
+                                                <span class="bi bi-door-open me-1"></span>
+                                                Otaq:
+                                            </strong>
+                                            @lesson.RoomId
+                                        </p>
+                                        @if (!string.IsNullOrEmpty(lesson.Note))
+                                        {
+                                            <p class="mb-0 text-muted">
+                                                <small>
+                                                    <span class="bi bi-info-circle me-1"></span>
+                                                    @lesson.Note
+                                                </small>
+                                            </p>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @onclick="CloseDayDetails">Bağla</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private LessonModel[] _lessons = Array.Empty<LessonModel>();
+    private DateTime _currentMonth = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    private Guid _studentId;
+    private bool _isLoading;
+
+    private DateTime? _selectedDay;
+    private LessonModel[] _selectedDayLessons = Array.Empty<LessonModel>();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadStudentId();
+        await LoadLessons();
+    }
+
+    private async Task LoadStudentId()
+    {
+        try
+        {
+            var profile = await UserClient.GetSelfProfileAsync();
+            _studentId = profile.Id;
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+    }
+
+    private async Task LoadLessons()
+    {
+        if (_studentId == Guid.Empty)
+        {
+            Toast.ShowWarning("StudentId tapılmadı.");
+            return;
+        }
+
+        _isLoading = true;
+
+        try
+        {
+            var firstDay = new DateTime(_currentMonth.Year, _currentMonth.Month, 1);
+            var lastDay = firstDay.AddMonths(1).AddDays(-1);
+
+            _lessons = await LessonsClient.GetLessonsForStudentAsync(
+                _studentId, 
+                DateOnly.FromDateTime(firstDay), 
+                DateOnly.FromDateTime(lastDay)
+            );
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task PreviousMonth()
+    {
+        _currentMonth = _currentMonth.AddMonths(-1);
+        await LoadLessons();
+    }
+
+    private async Task NextMonth()
+    {
+        _currentMonth = _currentMonth.AddMonths(1);
+        await LoadLessons();
+    }
+
+    private List<List<DateTime>> GetCalendarWeeks()
+    {
+        var weeks = new List<List<DateTime>>();
+        var firstDayOfMonth = new DateTime(_currentMonth.Year, _currentMonth.Month, 1);
+        var lastDayOfMonth = firstDayOfMonth.AddMonths(1).AddDays(-1);
+
+        var startDay = firstDayOfMonth;
+        while (startDay.DayOfWeek != DayOfWeek.Monday)
+        {
+            startDay = startDay.AddDays(-1);
+        }
+
+        var currentDay = startDay;
+        while (currentDay <= lastDayOfMonth || currentDay.DayOfWeek != DayOfWeek.Monday)
+        {
+            var week = new List<DateTime>();
+            for (int i = 0; i < 7; i++)
+            {
+                if (currentDay < firstDayOfMonth.AddMonths(-1).AddDays(20) || currentDay > lastDayOfMonth.AddDays(14))
+                {
+                    week.Add(DateTime.MinValue);
+                }
+                else
+                {
+                    week.Add(currentDay);
+                }
+                currentDay = currentDay.AddDays(1);
+            }
+            weeks.Add(week);
+
+            if (weeks.Count >= 6) break;
+        }
+
+        return weeks;
+    }
+
+    private LessonModel[] GetLessonsForDay(DateTime day)
+    {
+        if (_lessons == null) return Array.Empty<LessonModel>();
+        
+        var dateOnly = DateOnly.FromDateTime(day);
+        return _lessons.Where(l => l.Date == dateOnly).ToArray();
+    }
+
+    private void ShowDayDetails(DateTime day, LessonModel[] lessons)
+    {
+        if (lessons.Any())
+        {
+            _selectedDay = day;
+            _selectedDayLessons = lessons;
+        }
+    }
+
+    private void CloseDayDetails()
+    {
+        _selectedDay = null;
+        _selectedDayLessons = Array.Empty<LessonModel>();
+    }
+
+    private static string GetDayName(DayOfWeek day) => day switch
+    {
+        DayOfWeek.Monday => "Bazar ertəsi",
+        DayOfWeek.Tuesday => "Çərşənbə axşamı",
+        DayOfWeek.Wednesday => "Çərşənbə",
+        DayOfWeek.Thursday => "Cümə axşamı",
+        DayOfWeek.Friday => "Cümə",
+        DayOfWeek.Saturday => "Şənbə",
+        DayOfWeek.Sunday => "Bazar",
+        _ => day.ToString()
+    };
+}

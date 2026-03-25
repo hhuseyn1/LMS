@@ -1,0 +1,159 @@
+﻿@page "/Admin/News"
+@page "/Manager/News"
+@attribute [Authorize(Roles = "Admin,Manager")]
+@inject NavigationManager Navigation
+@inject NewsApiClient NewsApiClient
+@inject ToastService Toast
+
+<h3>News</h3>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <button class="btn btn-success" @onclick="ToggleCreateForm">
+        <span class="bi bi-plus-lg me-1"></span> Create news
+    </button>
+</div>
+
+@if (showCreateForm)
+{
+    <div class="card mb-3">
+        <div class="card-body">
+            <h5 class="card-title">New news</h5>
+
+            <div class="mb-2">
+                <label class="form-label">Title</label>
+                <input class="form-control" @bind="createTitle" />
+            </div>
+
+            <div class="mb-2">
+                <label class="form-label">Description</label>
+                <textarea class="form-control" rows="3" @bind="createDescription"></textarea>
+            </div>
+
+            <div class="mb-2">
+                <label class="form-label">Banner (image url)</label>
+                <input class="form-control" @bind="createBanner" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Type</label>
+                <select class="form-select" @bind="createType">
+                    <option value="">-- select type --</option>
+                    <option value="@((int)NewsTypes.Public)">Public</option>
+                    <option value="@((int)NewsTypes.Teacher)">Teacher</option>
+                </select>
+            </div>
+
+            <div>
+                <button class="btn btn-success me-2"
+                        @onclick="CreateNewsAsync"
+                        disabled="@(!CanCreateNews || _isCreating)">
+                    @if (_isCreating)
+                    {
+                        <span class="spinner-border spinner-border-sm me-1"></span>
+                    }
+                    Save
+                </button>
+                <button class="btn btn-secondary" @onclick="CancelCreate" disabled="@_isCreating">
+                    Cancel
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+<Table TItem="NewsTableItem"
+       DataSource="_dataSource"
+       OnClick="OpenNews">
+    <Columns>
+        <Column TItem="NewsTableItem" Key="Title" Title="Title" IsSortable="true" />
+        <Column TItem="NewsTableItem" Key="Description" Title="Description" />
+        <Column TItem="NewsTableItem" Key="Type" Title="Type" />
+        <Column TItem="NewsTableItem" Key="Created" Title="Created" IsSortable="true" />
+    </Columns>
+</Table>
+
+@code {
+    private NewsTableDataSource? _dataSource;
+    private bool _isCreating;
+
+    private bool showCreateForm;
+    private string? createTitle;
+    private string? createDescription;
+    private string? createBanner;
+    private string? createType;
+
+    private bool CanCreateNews =>
+        !string.IsNullOrWhiteSpace(createTitle) &&
+        !string.IsNullOrWhiteSpace(createDescription) &&
+        !string.IsNullOrWhiteSpace(createType);
+
+    protected override void OnInitialized()
+    {
+        _dataSource = new NewsTableDataSource(NewsApiClient);
+    }
+
+    private void ToggleCreateForm()
+    {
+        showCreateForm = !showCreateForm;
+        if (showCreateForm)
+        {
+            createTitle = createDescription = createBanner = createType = null;
+        }
+    }
+
+    private void CancelCreate()
+    {
+        showCreateForm = false;
+        createTitle = createDescription = createBanner = createType = null;
+    }
+
+    private async Task CreateNewsAsync()
+    {
+        if (!CanCreateNews)
+            return;
+
+        if (!int.TryParse(createType, out var typeValue) ||
+            !Enum.IsDefined(typeof(NewsTypes), typeValue))
+        {
+            Toast.ShowWarning("Invalid news type.");
+            return;
+        }
+
+        _isCreating = true;
+
+        try
+        {
+            var request = new CreateNewsRequest
+            {
+                Title = createTitle!,
+                Description = createDescription!,
+                Banner = createBanner,
+                Type = (NewsTypes)typeValue
+            };
+
+            await NewsApiClient.CreateNewsAsync(request);
+
+            Toast.ShowSuccess($"Xəbər yaradıldı: {createTitle}");
+
+            showCreateForm = false;
+            createTitle = createDescription = createBanner = createType = null;
+            _dataSource = new NewsTableDataSource(NewsApiClient);
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isCreating = false;
+        }
+    }
+
+    private void OpenNews(NewsTableItem news)
+    {
+        var relativeUri = Navigation.ToBaseRelativePath(Navigation.Uri);
+        var isManager = relativeUri.StartsWith("Manager", StringComparison.OrdinalIgnoreCase);
+        var basePrefix = isManager ? "/Manager" : "/Admin";
+        Navigation.NavigateTo($"{basePrefix}/News/{news.Id}");
+    }
+}

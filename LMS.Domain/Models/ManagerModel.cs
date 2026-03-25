@@ -1,0 +1,30 @@
+﻿using System.Text.Json.Serialization;
+
+namespace LMS.Domain.Models;
+
+public class ManagerModel
+{
+    [JsonPropertyName("Id")]
+    public Guid Id { get; set; }
+
+    [JsonPropertyName("Name")]
+    public string? Name { get; set; }
+
+    [JsonPropertyName("Surname")]
+    public string? Surname { get; set; }
+
+    [JsonPropertyName("Patronymic")]
+    public string? Patronymic { get; set; }
+
+    [JsonPropertyName("Email")]
+    public string? Email { get; set; }
+
+    [JsonPropertyName("Password")]
+    public string? Password { get; set; }
+
+    [JsonPropertyName("PhoneNumber")]
+    public string? PhoneNumber { get; set; }
+
+    [JsonPropertyName("Created")]
+    public DateTime Created { get; set; }
+}

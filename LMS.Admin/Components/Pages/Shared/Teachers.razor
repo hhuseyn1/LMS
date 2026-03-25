@@ -1,0 +1,181 @@
+﻿@page "/Admin/Teachers"
+@page "/Manager/Teachers"
+@attribute [Authorize(Roles = "Admin,Manager")]
+@inject NavigationManager Navigation
+@inject TeacherApiClient TeacherApiClient
+@inject ToastService Toast
+
+<h3>Teachers</h3>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <button class="btn btn-success" @onclick="ToggleCreateForm">
+        <span class="bi bi-plus-lg me-1"></span> Create teacher
+    </button>
+
+    <div class="input-group" style="max-width: 300px;">
+        <span class="input-group-text">Search</span>
+        <input class="form-control"
+               @bind="teacherSearch"
+               @bind:event="oninput"
+               placeholder="Search teachers..." />
+        <button class="btn btn-outline-secondary" @onclick="ApplySearch">
+            Go
+        </button>
+        <button class="btn btn-outline-secondary"
+                @onclick="ClearSearch"
+                disabled="@string.IsNullOrWhiteSpace(teacherSearch)">
+            X
+        </button>
+    </div>
+</div>
+
+@if (showCreateForm)
+{
+    <div class="card mb-3">
+        <div class="card-body">
+            <h5 class="card-title">New teacher</h5>
+
+            <div class="row">
+                <div class="col-md-6 mb-2">
+                    <label class="form-label">Name</label>
+                    <input class="form-control" @bind="createName" />
+                </div>
+                <div class="col-md-6 mb-2">
+                    <label class="form-label">Surname</label>
+                    <input class="form-control" @bind="createSurname" />
+                </div>
+            </div>
+
+            <div class="mb-2">
+                <label class="form-label">Email</label>
+                <input class="form-control" @bind="createEmail" type="email" />
+            </div>
+
+            <div class="mb-2">
+                <label class="form-label">Password</label>
+                <input class="form-control" @bind="createPassword" type="password" />
+            </div>
+
+            <div>
+                <button class="btn btn-success me-2"
+                        @onclick="CreateTeacherAsync"
+                        disabled="@(!CanCreateTeacher || _isCreating)">
+                    @if (_isCreating)
+                    {
+                        <span class="spinner-border spinner-border-sm me-1"></span>
+                    }
+                    Save
+                </button>
+                <button class="btn btn-secondary" @onclick="CancelCreate" disabled="@_isCreating">
+                    Cancel
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+<Table TItem="TeacherTableItem"
+       DataSource="_dataSource"
+       OnClick="OpenTeacher">
+    <Columns>
+        <Column TItem="TeacherTableItem" Key="Name" Title="Name" IsSortable="true" />
+        <Column TItem="TeacherTableItem" Key="Surname" Title="Surname" IsSortable="true" />
+        <Column TItem="TeacherTableItem" Key="Patronymic" Title="Patronymic" />
+        <Column TItem="TeacherTableItem" Key="PhoneNumber" Title="Phone" />
+        <Column TItem="TeacherTableItem" Key="Email" Title="Email" IsSortable="true" />
+        <Column TItem="TeacherTableItem" Key="Created" Title="Created" IsSortable="true" />
+    </Columns>
+</Table>
+
+@code {
+    private TeacherTableDataSource? _dataSource;
+    private bool _isCreating;
+
+    private bool showCreateForm;
+    private string? createName;
+    private string? createSurname;
+    private string? createEmail;
+    private string? createPassword;
+
+    private string? teacherSearch;
+
+    private bool CanCreateTeacher =>
+        !string.IsNullOrWhiteSpace(createName) &&
+        !string.IsNullOrWhiteSpace(createSurname) &&
+        !string.IsNullOrWhiteSpace(createEmail) &&
+        !string.IsNullOrWhiteSpace(createPassword);
+
+    protected override void OnInitialized()
+    {
+        _dataSource = new TeacherTableDataSource(TeacherApiClient, teacherSearch);
+    }
+
+    private void ToggleCreateForm()
+    {
+        showCreateForm = !showCreateForm;
+        if (showCreateForm)
+        {
+            createName = createSurname = createEmail = createPassword = null;
+        }
+    }
+
+    private void CancelCreate()
+    {
+        showCreateForm = false;
+        createName = createSurname = createEmail = createPassword = null;
+    }
+
+    private async Task CreateTeacherAsync()
+    {
+        if (!CanCreateTeacher)
+            return;
+
+        _isCreating = true;
+
+        try
+        {
+            var request = new CreateTeacherRequest
+            {
+                Name = createName!,
+                Surname = createSurname!,
+                Email = createEmail!,
+                Password = createPassword!
+            };
+
+            await TeacherApiClient.CreateTeacherAsync(request);
+
+            Toast.ShowSuccess($"Müəllim yaradıldı: {createName} {createSurname}");
+
+            showCreateForm = false;
+            createName = createSurname = createEmail = createPassword = null;
+            _dataSource = new TeacherTableDataSource(TeacherApiClient, teacherSearch);
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isCreating = false;
+        }
+    }
+
+    private void ApplySearch()
+    {
+        _dataSource = new TeacherTableDataSource(TeacherApiClient, teacherSearch);
+    }
+
+    private void ClearSearch()
+    {
+        teacherSearch = null;
+        _dataSource = new TeacherTableDataSource(TeacherApiClient, teacherSearch);
+    }
+
+    private void OpenTeacher(TeacherTableItem teacher)
+    {
+        var relativeUri = Navigation.ToBaseRelativePath(Navigation.Uri);
+        var isManager = relativeUri.StartsWith("Manager", StringComparison.OrdinalIgnoreCase);
+        var basePrefix = isManager ? "/Manager" : "/Admin";
+        Navigation.NavigateTo($"{basePrefix}/Teachers/{teacher.Id}");
+    }
+}

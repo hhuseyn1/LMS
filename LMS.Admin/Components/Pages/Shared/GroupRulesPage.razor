@@ -1,0 +1,945 @@
+@page "/Admin/Groups/{GroupId:guid}/Rules"
+@page "/Manager/Groups/{GroupId:guid}/Rules"
+@attribute [Authorize(Roles = "Manager,Admin")]
+@inject NavigationManager Navigation
+@inject GroupScheduleRulesApiClient RulesClient
+@inject TeacherApiClient TeachersClient
+@inject RoomApiClient RoomsClient
+@inject ToastService Toast
+
+<h3 class="mb-3">Həftəlik cədvəl (Group Rules)</h3>
+
+<button class="btn btn-link mb-2" @onclick="GoBack">
+    <span class="bi bi-arrow-left"></span> Back to group
+</button>
+
+<div class="row">
+    <div class="col-lg-7 mb-3">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Mövcud qaydalar</h5>
+                <small class="text-muted">Cəmi: @(_rules?.Length ?? 0)</small>
+            </div>
+            <div class="card-body">
+                @if (_isLoading)
+                {
+                    <div class="d-flex justify-content-center py-3">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Yüklənir...</span>
+                        </div>
+                    </div>
+                }
+                else if (_rules is null || _rules.Length == 0)
+                {
+                    <p class="text-muted">Bu qrup üçün hələ rule yoxdur.</p>
+                }
+                else
+                {
+                    <table class="table table-striped table-sm mt-2 align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Gün</th>
+                                <th>Başlama</th>
+                                <th>Müddət</th>
+                                <th>Otaq</th>
+                                <th>Müəllim</th>
+                                <th>ValidFrom</th>
+                                <th>ValidTo</th>
+                                <th style="width: 130px;">Əməliyyat</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var r in _rules.OrderBy(r => r.DayOfWeek).ThenBy(r => r.StartTime).ThenBy(r => r.ValidFrom))
+                            {
+                                <tr class="@(IsRuleActive(r) ? "" : "table-secondary")">
+                                    <td>@GetDayName(r.DayOfWeek)</td>
+                                    <td>@r.StartTime.ToString(@"HH\:mm")</td>
+                                    <td>@r.Duration.ToString(@"hh\:mm")</td>
+                                    <td>@r.RoomName</td>
+                                    <td>@r.MainTeacherName</td>
+                                    <td>@r.ValidFrom.ToString("dd.MM.yyyy")</td>
+                                    <td>@r.ValidTo.ToString("dd.MM.yyyy")</td>
+                                    <td>
+                                        <div class="btn-group btn-group-sm">
+                                            <button class="btn btn-outline-primary"
+                                                    title="Redaktə et"
+                                                    @onclick="() => OpenEditModal(r)">
+                                                <span class="bi bi-pencil"></span>
+                                            </button>
+                                            <button class="btn btn-outline-warning"
+                                                    title="Tarixdən sonra dəyiş"
+                                                    @onclick="() => OpenChangeFromDateModal(r)">
+                                                <span class="bi bi-calendar-plus"></span>
+                                            </button>
+                                            <button class="btn btn-outline-danger"
+                                                    title="Sil"
+                                                    disabled="@(_deletingRuleId == r.Id)"
+                                                    @onclick="() => ConfirmDelete(r)">
+                                                @if (_deletingRuleId == r.Id)
+                                                {
+                                                    <span class="spinner-border spinner-border-sm"></span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="bi bi-trash"></span>
+                                                }
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                    <div class="mt-2">
+                        <small class="text-muted">
+                            <span class="badge bg-secondary me-1">&nbsp;</span> Keçmiş/gələcək qaydalar
+                        </small>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5 mb-3">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Yeni həftəlik qayda əlavə et</h5>
+            </div>
+            <div class="card-body">
+                <EditForm Model="_createRule" OnValidSubmit="CreateRuleAsync">
+                    <div class="row g-2">
+
+                        <div class="col-12">
+                            <label class="form-label">Günlər</label>
+                            <div class="d-flex flex-wrap">
+                                @foreach (var d in _daySelections)
+                                {
+                                    <div class="form-check me-3 mb-1">
+                                        <input class="form-check-input"
+                                               type="checkbox"
+                                               @bind="d.Selected" />
+                                        <label class="form-check-label">
+                                            @GetDayName(d.Day)
+                                        </label>
+                                    </div>
+                                }
+                            </div>
+                            <small class="text-muted">
+                                Həftədə 1, 2 və ya 3 gün seçə bilərsiz.
+                            </small>
+                        </div>
+
+                        <div class="col-md-6 mt-2">
+                            <label class="form-label">Başlama (HH:mm)</label>
+                            <InputText @bind-Value="_startTimeText" class="form-control" />
+                        </div>
+
+                        <div class="col-md-6 mt-2">
+                            <label class="form-label">Müddət (HH:mm)</label>
+                            <InputText @bind-Value="_durationText" class="form-control" />
+                        </div>
+
+                        <div class="col-12 mt-2">
+                            <label class="form-label">Otaq (axtarış)</label>
+                            <InputText @bind-Value="_roomSearch"
+                                       class="form-control form-control-sm"
+                                       placeholder="Otaq axtar..." />
+                            <select class="form-select mt-1" @bind="_createRule.RoomId">
+                                <option value="0">-- Otaq seçin --</option>
+                                @foreach (var r in FilteredRooms)
+                                {
+                                    <option value="@r.Id" disabled="@(!r.IsAvailable)">
+                                        @r.Name @if (!r.IsAvailable)
+                                        {
+                                            @(" (Disabled)")
+                                        }
+                                    </option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="col-12 mt-2">
+                            <label class="form-label">Müəllim (axtarış)</label>
+                            <InputText @bind-Value="_teacherSearch"
+                                       class="form-control form-control-sm"
+                                       placeholder="Müəllim axtar..." />
+                            <select class="form-select mt-1" @bind="_createRule.MainTeacherId">
+                                <option value="">-- Müəllim seçin --</option>
+                                @foreach (var t in FilteredTeachers)
+                                {
+                                    <option value="@t.Id">@t.Name @t.Surname</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="col-md-6 mt-2">
+                            <label class="form-label">ValidFrom</label>
+                            <InputDate @bind-Value="_createRule.ValidFrom" class="form-control" />
+                        </div>
+
+                        <div class="col-md-6 mt-2">
+                            <label class="form-label">ValidTo</label>
+                            <InputDate @bind-Value="_createRule.ValidTo" class="form-control" />
+                        </div>
+                    </div>
+
+                    <button type="submit"
+                            class="btn btn-success btn-sm mt-3"
+                            disabled="@_isSaving">
+                        @(_isSaving ? "Yaradılır..." : "Yarat")
+                    </button>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* Delete Modal *@
+@if (_ruleToDelete is not null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title">
+                        <span class="bi bi-exclamation-triangle me-2"></span>
+                        Silməyi təsdiqləyin
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="CancelDelete"></button>
+                </div>
+                <div class="modal-body">
+                    <p>Bu qaydanı silmək istədiyinizə əminsiniz?</p>
+                    <table class="table table-sm table-bordered">
+                        <tr><th>Gün:</th><td>@GetDayName(_ruleToDelete.DayOfWeek)</td></tr>
+                        <tr><th>Vaxt:</th><td>@_ruleToDelete.StartTime.ToString(@"HH\:mm") - @((_ruleToDelete.StartTime + _ruleToDelete.Duration).ToString(@"HH\:mm"))</td></tr>
+                        <tr><th>Otaq:</th><td>@_ruleToDelete.RoomName</td></tr>
+                        <tr><th>Müəllim:</th><td>@_ruleToDelete.MainTeacherName</td></tr>
+                    </table>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @onclick="CancelDelete">Ləğv et</button>
+                    <button type="button" class="btn btn-danger" @onclick="DeleteRuleAsync" disabled="@(_deletingRuleId != null)">
+                        @if (_deletingRuleId != null)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1"></span>
+                        }
+                        Sil
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@* Edit Modal *@
+@if (_ruleToEdit is not null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">
+                        <span class="bi bi-pencil me-2"></span>
+                        Qaydanı redaktə et
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="CancelEdit"></button>
+                </div>
+                <div class="modal-body">
+                    <EditForm Model="_editModel" OnValidSubmit="UpdateRuleAsync">
+                        <div class="row g-2">
+                            <div class="col-12">
+                                <label class="form-label">Gün</label>
+                                <select class="form-select" @bind="_editModel.DayOfWeek">
+                                    @foreach (DayOfWeek day in Enum.GetValues<DayOfWeek>())
+                                    {
+                                        <option value="@day">@GetDayName(day)</option>
+                                    }
+                                </select>
+                            </div>
+
+                            <div class="col-md-6 mt-2">
+                                <label class="form-label">Başlama (HH:mm)</label>
+                                <InputText @bind-Value="_editStartTimeText" class="form-control" />
+                            </div>
+
+                            <div class="col-md-6 mt-2">
+                                <label class="form-label">Müddət (HH:mm)</label>
+                                <InputText @bind-Value="_editDurationText" class="form-control" />
+                            </div>
+
+                            <div class="col-12 mt-2">
+                                <label class="form-label">Otaq (axtarış)</label>
+                                <InputText @bind-Value="_editRoomSearch"
+                                           class="form-control form-control-sm"
+                                           placeholder="Otaq axtar..." />
+                                <select class="form-select mt-1" @bind="_editModel.RoomId">
+                                    <option value="0">-- Otaq seçin --</option>
+                                    @foreach (var r in EditFilteredRooms)
+                                    {
+                                        <option value="@r.Id" disabled="@(!r.IsAvailable)">
+                                            @r.Name @if (!r.IsAvailable)
+                                            {
+                                                @(" (Disabled)")
+                                            }
+                                        </option>
+                                    }
+                                </select>
+                            </div>
+
+                            <div class="col-12 mt-2">
+                                <label class="form-label">Müəllim (axtarış)</label>
+                                <InputText @bind-Value="_editTeacherSearch"
+                                           class="form-control form-control-sm"
+                                           placeholder="Müəllim axtar..." />
+                                <select class="form-select mt-1" @bind="_editModel.MainTeacherId">
+                                    <option value="">-- Müəllim seçin --</option>
+                                    @foreach (var t in EditFilteredTeachers)
+                                    {
+                                        <option value="@t.Id">@t.Name @t.Surname</option>
+                                    }
+                                </select>
+                            </div>
+
+                            <div class="col-md-6 mt-2">
+                                <label class="form-label">ValidFrom</label>
+                                <InputDate @bind-Value="_editModel.ValidFrom" class="form-control" />
+                            </div>
+
+                            <div class="col-md-6 mt-2">
+                                <label class="form-label">ValidTo</label>
+                                <InputDate @bind-Value="_editModel.ValidTo" class="form-control" />
+                            </div>
+                        </div>
+
+                        <div class="modal-footer border-0 px-0">
+                            <button type="button" class="btn btn-secondary" @onclick="CancelEdit">Ləğv et</button>
+                            <button type="submit" class="btn btn-primary" disabled="@_isUpdating">
+                                @if (_isUpdating)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-1"></span>
+                                }
+                                Yadda saxla
+                            </button>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@* Change From Date Modal *@
+@if (_ruleToChangeFromDate is not null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <div class="modal-header bg-warning text-dark">
+                    <h5 class="modal-title">
+                        <span class="bi bi-calendar-plus me-2"></span>
+                        Tarixdən etibarən dəyiş
+                    </h5>
+                    <button type="button" class="btn-close" @onclick="CancelChangeFromDate"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-info">
+                        <strong>@GetDayName(_ruleToChangeFromDate.DayOfWeek)</strong> günü üçün 
+                        <strong>@_ruleToChangeFromDate.StartTime.ToString(@"HH\:mm")</strong> vaxtında olan qaydanı dəyişdirirsiniz.
+                        <hr class="my-2"/>
+                        <small>Köhnə qayda seçdiyiniz tarixə qədər qüvvədə qalacaq, yeni qayda isə seçdiyiniz tarixdən başlayacaq.</small>
+                    </div>
+
+                    <EditForm Model="_changeFromDateModel" OnValidSubmit="ChangeFromDateAsync">
+                        <div class="row g-2">
+                            <div class="col-12">
+                                <label class="form-label fw-bold">Qüvvəyə minmə tarixi *</label>
+                                <InputDate @bind-Value="_changeFromDateModel.EffectiveFrom" class="form-control" />
+                                <small class="text-muted">
+                                    Bu tarixdən etibarən yeni parametrlər tətbiq olunacaq 
+                                    (@_ruleToChangeFromDate.ValidFrom.ToString("dd.MM.yyyy") - @_ruleToChangeFromDate.ValidTo.ToString("dd.MM.yyyy") aralığında olmalıdır)
+                                </small>
+                            </div>
+
+                            <div class="col-12 mt-3">
+                                <hr/>
+                                <p class="text-muted mb-2">
+                                    <small>Aşağıdakı sahələr istəyə bağlıdır. Doldurmasanız, köhnə dəyərlər saxlanılacaq.</small>
+                                </p>
+                            </div>
+
+                            <div class="col-md-6 mt-2">
+                                <label class="form-label">Yeni başlama vaxtı (HH:mm)</label>
+                                <InputText @bind-Value="_changeFromDateStartTimeText" 
+                                           class="form-control" 
+                                           placeholder="@_changeFromDateStartTimePlaceholder" />
+                            </div>
+
+                            <div class="col-md-6 mt-2">
+                                <label class="form-label">Yeni müddət (HH:mm)</label>
+                                <InputText @bind-Value="_changeFromDateDurationText" 
+                                           class="form-control" 
+                                           placeholder="@_changeFromDateDurationPlaceholder" />
+                            </div>
+
+                            <div class="col-12 mt-2">
+                                <label class="form-label">Yeni otaq (axtarış)</label>
+                                <InputText @bind-Value="_changeFromDateRoomSearch"
+                                           class="form-control form-control-sm"
+                                           placeholder="Otaq axtar..." />
+                                <select class="form-select mt-1" @bind="_changeFromDateModel.RoomId">
+                                    <option value="0">-- Otaq saxla (@_ruleToChangeFromDate.RoomName) --</option>
+                                    @foreach (var r in ChangeFromDateFilteredRooms)
+                                    {
+                                        <option value="@r.Id" disabled="@(!r.IsAvailable)">
+                                            @r.Name @if (!r.IsAvailable)
+                                            {
+                                                @(" (Disabled)")
+                                            }
+                                        </option>
+                                    }
+                                </select>
+                            </div>
+
+                            <div class="col-12 mt-2">
+                                <label class="form-label">Yeni müəllim (axtarış)</label>
+                                <InputText @bind-Value="_changeFromDateTeacherSearch"
+                                           class="form-control form-control-sm"
+                                           placeholder="Müəllim axtar..." />
+                                <select class="form-select mt-1" @bind="_changeFromDateModel.MainTeacherId">
+                                    <option value="">-- Müəllim saxla (@_ruleToChangeFromDate.MainTeacherName) --</option>
+                                    @foreach (var t in ChangeFromDateFilteredTeachers)
+                                    {
+                                        <option value="@t.Id">@t.Name @t.Surname</option>
+                                    }
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="modal-footer border-0 px-0">
+                            <button type="button" class="btn btn-secondary" @onclick="CancelChangeFromDate">Ləğv et</button>
+                            <button type="submit" class="btn btn-warning" disabled="@_isChangingFromDate">
+                                @if (_isChangingFromDate)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-1"></span>
+                                }
+                                Dəyişdir
+                            </button>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code
+{
+    private const int MaxTeachersToLoad = 200;
+
+    [Parameter]
+    public Guid GroupId { get; set; }
+
+    private GroupScheduleRuleModel[]? _rules;
+    private readonly List<TeacherModel> _teachers = [];
+    private readonly List<RoomModel> _rooms = [];
+
+    private CreateGroupScheduleRuleRequest _createRule = CreateDefaultRule();
+
+    private string _startTimeText = "09:00";
+    private string _durationText = "01:20";
+    private string _teacherSearch = string.Empty;
+    private string _roomSearch = string.Empty;
+
+    private bool _isSaving;
+    private bool _isLoading;
+
+    private GroupScheduleRuleModel? _ruleToDelete;
+    private Guid? _deletingRuleId;
+
+    private GroupScheduleRuleModel? _ruleToEdit;
+    private EditRuleModel _editModel = new();
+    private string _editStartTimeText = string.Empty;
+    private string _editDurationText = string.Empty;
+    private string _editTeacherSearch = string.Empty;
+    private string _editRoomSearch = string.Empty;
+    private bool _isUpdating;
+
+    private GroupScheduleRuleModel? _ruleToChangeFromDate;
+    private ChangeFromDateModel _changeFromDateModel = new();
+    private string _changeFromDateStartTimeText = string.Empty;
+    private string _changeFromDateDurationText = string.Empty;
+    private string _changeFromDateTeacherSearch = string.Empty;
+    private string _changeFromDateRoomSearch = string.Empty;
+    private string _changeFromDateStartTimePlaceholder = string.Empty;
+    private string _changeFromDateDurationPlaceholder = string.Empty;
+    private bool _isChangingFromDate;
+
+    private readonly List<DaySelection> _daySelections =
+        Enum.GetValues<DayOfWeek>()
+            .Select(d => new DaySelection(d))
+            .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDataAsync();
+    }
+
+    private async Task LoadDataAsync()
+    {
+        _isLoading = true;
+
+        try
+        {
+            var rulesTask = RulesClient.GetRulesAsync(GroupId);
+            var teachersTask = TeachersClient.GetTeachersAsync(skip: 0, take: MaxTeachersToLoad);
+            var roomsTask = RoomsClient.GetRoomsAsync();
+
+            await Task.WhenAll(rulesTask, teachersTask, roomsTask);
+
+            _rules = await rulesTask;
+
+            var teachersPage = await teachersTask;
+            _teachers.Clear();
+            if (teachersPage?.Items != null)
+                _teachers.AddRange(teachersPage.Items);
+
+            var rooms = await roomsTask;
+            _rooms.Clear();
+            if (rooms != null)
+                _rooms.AddRange(rooms);
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task LoadRulesAsync()
+    {
+        try
+        {
+            _rules = await RulesClient.GetRulesAsync(GroupId);
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+    }
+
+    private void ConfirmDelete(GroupScheduleRuleModel rule)
+    {
+        _ruleToDelete = rule;
+    }
+
+    private void CancelDelete()
+    {
+        _ruleToDelete = null;
+    }
+
+    private async Task DeleteRuleAsync()
+    {
+        if (_ruleToDelete is null) return;
+
+        _deletingRuleId = _ruleToDelete.Id;
+
+        try
+        {
+            await RulesClient.DeleteRuleAsync(GroupId, _ruleToDelete.Id);
+            Toast.ShowSuccess($"Qayda silindi: {GetDayName(_ruleToDelete.DayOfWeek)} {_ruleToDelete.StartTime:HH\\:mm}");
+            _ruleToDelete = null;
+            await LoadRulesAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _deletingRuleId = null;
+        }
+    }
+
+    private void OpenEditModal(GroupScheduleRuleModel rule)
+    {
+        _ruleToEdit = rule;
+        _editTeacherSearch = string.Empty;
+        _editRoomSearch = string.Empty;
+
+        _editModel = new EditRuleModel
+        {
+            DayOfWeek = rule.DayOfWeek,
+            RoomId = rule.RoomId,
+            MainTeacherId = rule.MainTeacherId,
+            ValidFrom = rule.ValidFrom,
+            ValidTo = rule.ValidTo
+        };
+
+        _editStartTimeText = rule.StartTime.ToString(@"HH\:mm");
+        _editDurationText = rule.Duration.ToString(@"hh\:mm");
+    }
+
+    private void CancelEdit()
+    {
+        _ruleToEdit = null;
+    }
+
+    private async Task UpdateRuleAsync()
+    {
+        if (_ruleToEdit is null) return;
+
+        if (!TimeSpan.TryParse(_editStartTimeText, out var startTime))
+        {
+            Toast.ShowWarning("Başlama vaxtı düzgün formatda deyil (HH:mm).");
+            return;
+        }
+
+        if (!TimeSpan.TryParse(_editDurationText, out var duration))
+        {
+            Toast.ShowWarning("Müddət düzgün formatda deyil (HH:mm).");
+            return;
+        }
+
+        if (duration <= TimeSpan.Zero)
+        {
+            Toast.ShowWarning("Müddət sıfırdan böyük olmalıdır.");
+            return;
+        }
+
+        if (_editModel.RoomId <= 0)
+        {
+            Toast.ShowWarning("Otaq seçilməyib.");
+            return;
+        }
+
+        var room = _rooms.FirstOrDefault(r => r.Id == _editModel.RoomId);
+        if (room is not null && !room.IsAvailable)
+        {
+            Toast.ShowWarning("Bu otaq hazırda deaktiv edilib.");
+            return;
+        }
+
+        if (_editModel.MainTeacherId == Guid.Empty)
+        {
+            Toast.ShowWarning("Müəllim seçilməyib.");
+            return;
+        }
+
+        if (_editModel.ValidTo < _editModel.ValidFrom)
+        {
+            Toast.ShowWarning("ValidTo, ValidFrom tarixindən kiçik ola bilməz.");
+            return;
+        }
+
+        _isUpdating = true;
+
+        try
+        {
+            var request = new UpdateGroupScheduleRuleRequest
+            {
+                DayOfWeek = _editModel.DayOfWeek,
+                StartTime = startTime,
+                Duration = duration,
+                RoomId = _editModel.RoomId,
+                MainTeacherId = _editModel.MainTeacherId,
+                ValidFrom = _editModel.ValidFrom,
+                ValidTo = _editModel.ValidTo
+            };
+
+            await RulesClient.UpdateRuleAsync(GroupId, _ruleToEdit.Id, request);
+            Toast.ShowSuccess($"Qayda yeniləndi: {GetDayName(_editModel.DayOfWeek)} {startTime:HH\\:mm}");
+            _ruleToEdit = null;
+            await LoadRulesAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isUpdating = false;
+        }
+    }
+
+    private void OpenChangeFromDateModal(GroupScheduleRuleModel rule)
+    {
+        _ruleToChangeFromDate = rule;
+        _changeFromDateTeacherSearch = string.Empty;
+        _changeFromDateRoomSearch = string.Empty;
+        _changeFromDateStartTimeText = string.Empty;
+        _changeFromDateDurationText = string.Empty;
+
+        _changeFromDateStartTimePlaceholder = $"Məs: 10:00 (boş qalsa: {rule.StartTime:HH\\:mm})";
+        _changeFromDateDurationPlaceholder = $"Məs: 01:30 (boş qalsa: {rule.Duration:hh\\:mm})";
+
+        _changeFromDateModel = new ChangeFromDateModel
+        {
+            EffectiveFrom = DateOnly.FromDateTime(DateTime.Today),
+            StartTime = null,
+            Duration = null,
+            RoomId = 0,
+            MainTeacherId = null
+        };
+    }
+
+    private void CancelChangeFromDate()
+    {
+        _ruleToChangeFromDate = null;
+    }
+
+    private async Task ChangeFromDateAsync()
+    {
+        if (_ruleToChangeFromDate is null) return;
+
+        if (_changeFromDateModel.EffectiveFrom < _ruleToChangeFromDate.ValidFrom)
+        {
+            Toast.ShowWarning($"Qüvvəyə minmə tarixi {_ruleToChangeFromDate.ValidFrom:dd.MM.yyyy} tarixindən əvvəl ola bilməz.");
+            return;
+        }
+
+        if (_changeFromDateModel.EffectiveFrom > _ruleToChangeFromDate.ValidTo)
+        {
+            Toast.ShowWarning($"Qüvvəyə minmə tarixi {_ruleToChangeFromDate.ValidTo:dd.MM.yyyy} tarixindən sonra ola bilməz.");
+            return;
+        }
+
+        TimeSpan? startTime = null;
+        if (!string.IsNullOrWhiteSpace(_changeFromDateStartTimeText))
+        {
+            if (!TimeSpan.TryParse(_changeFromDateStartTimeText, out var parsedStart))
+            {
+                Toast.ShowWarning("Başlama vaxtı düzgün formatda deyil (HH:mm).");
+                return;
+            }
+            startTime = parsedStart;
+        }
+
+        TimeSpan? duration = null;
+        if (!string.IsNullOrWhiteSpace(_changeFromDateDurationText))
+        {
+            if (!TimeSpan.TryParse(_changeFromDateDurationText, out var parsedDuration))
+            {
+                Toast.ShowWarning("Müddət düzgün formatda deyil (HH:mm).");
+                return;
+            }
+            if (parsedDuration <= TimeSpan.Zero)
+            {
+                Toast.ShowWarning("Müddət sıfırdan böyük olmalıdır.");
+                return;
+            }
+            duration = parsedDuration;
+        }
+
+        if (_changeFromDateModel.RoomId > 0)
+        {
+            var room = _rooms.FirstOrDefault(r => r.Id == _changeFromDateModel.RoomId);
+            if (room is not null && !room.IsAvailable)
+            {
+                Toast.ShowWarning("Seçilən otaq hazırda deaktiv edilib.");
+                return;
+            }
+        }
+
+        _isChangingFromDate = true;
+
+        try
+        {
+            var request = new ChangeRuleFromDateForwardRequest
+            {
+                EffectiveFrom = _changeFromDateModel.EffectiveFrom,
+                StartTime = startTime,
+                Duration = duration,
+                RoomId = _changeFromDateModel.RoomId,
+                MainTeacherId = _changeFromDateModel.MainTeacherId
+            };
+
+            await RulesClient.ChangeRuleFromDateForwardAsync(GroupId, _ruleToChangeFromDate.Id, request);
+            Toast.ShowSuccess($"Qayda {_changeFromDateModel.EffectiveFrom:dd.MM.yyyy} tarixindən dəyişdirildi.");
+            _ruleToChangeFromDate = null;
+            await LoadRulesAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isChangingFromDate = false;
+        }
+    }
+
+    private async Task CreateRuleAsync()
+    {
+        if (_isSaving) return;
+
+        var selectedDays = _daySelections
+            .Where(d => d.Selected)
+            .Select(d => d.Day)
+            .ToArray();
+
+        if (selectedDays.Length == 0)
+        {
+            Toast.ShowWarning("Ən azı bir gün seçilməlidir.");
+            return;
+        }
+
+        if (!TimeSpan.TryParse(_startTimeText, out var start))
+        {
+            Toast.ShowWarning("Başlama vaxtı düzgün formatda deyil (HH:mm).");
+            return;
+        }
+
+        if (!TimeSpan.TryParse(_durationText, out var dur))
+        {
+            Toast.ShowWarning("Müddət düzgün formatda deyil (HH:mm).");
+            return;
+        }
+
+        if (_createRule.RoomId <= 0)
+        {
+            Toast.ShowWarning("Otaq seçilməyib.");
+            return;
+        }
+
+        var room = _rooms.FirstOrDefault(r => r.Id == _createRule.RoomId);
+        if (room is null)
+        {
+            Toast.ShowWarning("Seçilən otaq tapılmadı.");
+            return;
+        }
+
+        if (!room.IsAvailable)
+        {
+            Toast.ShowWarning("Bu otaq hazırda deaktiv edilib.");
+            return;
+        }
+
+        if (_createRule.MainTeacherId == Guid.Empty)
+        {
+            Toast.ShowWarning("Müəllim seçilməyib.");
+            return;
+        }
+
+        if (_createRule.ValidTo < _createRule.ValidFrom)
+        {
+            Toast.ShowWarning("ValidTo, ValidFrom tarixindən kiçik ola bilməz.");
+            return;
+        }
+
+        _createRule.StartTime = start;
+        _createRule.Duration = dur;
+
+        _isSaving = true;
+
+        try
+        {
+            foreach (var day in selectedDays)
+            {
+                var req = new CreateGroupScheduleRuleRequest
+                {
+                    DayOfWeek = day,
+                    StartTime = _createRule.StartTime,
+                    Duration = _createRule.Duration,
+                    RoomId = _createRule.RoomId,
+                    MainTeacherId = _createRule.MainTeacherId,
+                    ValidFrom = _createRule.ValidFrom,
+                    ValidTo = _createRule.ValidTo
+                };
+
+                await RulesClient.CreateRuleAsync(GroupId, req);
+            }
+
+            Toast.ShowSuccess($"{selectedDays.Length} qayda uğurla yaradıldı.");
+            ResetForm();
+            await LoadRulesAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private void ResetForm()
+    {
+        _createRule = CreateDefaultRule();
+        _startTimeText = "09:00";
+        _durationText = "01:20";
+        _teacherSearch = string.Empty;
+        _roomSearch = string.Empty;
+        _daySelections.ForEach(d => d.Selected = false);
+    }
+
+    private static CreateGroupScheduleRuleRequest CreateDefaultRule() =>
+        new()
+        {
+            Duration = TimeSpan.FromHours(2),
+            ValidFrom = DateOnly.FromDateTime(DateTime.Today),
+            ValidTo = DateOnly.FromDateTime(DateTime.Today),
+            RoomId = 0
+        };
+
+    private static bool IsRuleActive(GroupScheduleRuleModel rule)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        return rule.ValidFrom <= today && today <= rule.ValidTo;
+    }
+
+    private static string GetDayName(DayOfWeek day) => day switch
+    {
+        DayOfWeek.Monday => "Bazar ertəsi",
+        DayOfWeek.Tuesday => "Çərşənbə axşamı",
+        DayOfWeek.Wednesday => "Çərşənbə",
+        DayOfWeek.Thursday => "Cümə axşamı",
+        DayOfWeek.Friday => "Cümə",
+        DayOfWeek.Saturday => "Şənbə",
+        DayOfWeek.Sunday => "Bazar",
+        _ => day.ToString()
+    };
+
+    private IEnumerable<TeacherModel> FilteredTeachers =>
+        string.IsNullOrWhiteSpace(_teacherSearch)
+            ? _teachers
+            : _teachers.Where(t => $"{t.Name} {t.Surname}".Contains(_teacherSearch, StringComparison.OrdinalIgnoreCase));
+
+    private IEnumerable<RoomModel> FilteredRooms =>
+        string.IsNullOrWhiteSpace(_roomSearch)
+            ? _rooms
+            : _rooms.Where(r => (r.Name ?? "").Contains(_roomSearch, StringComparison.OrdinalIgnoreCase));
+
+    private IEnumerable<TeacherModel> EditFilteredTeachers =>
+        string.IsNullOrWhiteSpace(_editTeacherSearch)
+            ? _teachers
+            : _teachers.Where(t => $"{t.Name} {t.Surname}".Contains(_editTeacherSearch, StringComparison.OrdinalIgnoreCase));
+
+    private IEnumerable<RoomModel> EditFilteredRooms =>
+        string.IsNullOrWhiteSpace(_editRoomSearch)
+            ? _rooms
+            : _rooms.Where(r => (r.Name ?? "").Contains(_editRoomSearch, StringComparison.OrdinalIgnoreCase));
+
+    private IEnumerable<TeacherModel> ChangeFromDateFilteredTeachers =>
+        string.IsNullOrWhiteSpace(_changeFromDateTeacherSearch)
+            ? _teachers
+            : _teachers.Where(t => $"{t.Name} {t.Surname}".Contains(_changeFromDateTeacherSearch, StringComparison.OrdinalIgnoreCase));
+
+    private IEnumerable<RoomModel> ChangeFromDateFilteredRooms =>
+        string.IsNullOrWhiteSpace(_changeFromDateRoomSearch)
+            ? _rooms
+            : _rooms.Where(r => (r.Name ?? "").Contains(_changeFromDateRoomSearch, StringComparison.OrdinalIgnoreCase));
+
+    private void GoBack()
+    {
+        var basePrefix = Navigation.Uri.Contains("/Manager/", StringComparison.OrdinalIgnoreCase)
+            ? "/Manager"
+            : "/Admin";
+
+        Navigation.NavigateTo($"{basePrefix}/Groups/{GroupId}");
+    }
+
+}

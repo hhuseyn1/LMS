@@ -1,0 +1,18 @@
+﻿using System.Text.Json.Serialization;
+
+namespace LMS.Domain.Models;
+
+public class GroupModel
+{
+    [JsonPropertyName("Id")]
+    public Guid Id { get; set; }
+
+    [JsonPropertyName("Name")]
+    public string? Name { get; set; } 
+
+    [JsonPropertyName("Students")]
+    public List<StudentModel> Students { get; set; } = [];
+
+    [JsonPropertyName("Teachers")]
+    public List<TeacherModel> Teachers { get; set; } = [];
+}

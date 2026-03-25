@@ -1,0 +1,210 @@
+﻿@inject CustomAuthenticationStateProvider AuthProvider
+@inject NavigationManager Navigation
+
+<div class="top-row ps-3 navbar navbar-dark">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="">LMS</a>
+        <button title="Navigation menu" class="navbar-toggler" @onclick="ToggleNavMenu">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+    </div>
+</div>
+
+<div class="@NavMenuCssClass nav-scrollable" @onclick="ToggleNavMenu">
+    <nav class="nav flex-column">
+        @if (authState is not null)
+        {
+            var user = authState.User;
+            if (user.Identity?.IsAuthenticated ?? false)
+            {
+                <div class="nav-user-info px-3 py-2 mb-2 border-bottom">
+                    <small class="text-white">Xoş gəldiniz,</small>
+                    <div class="fw-bold text-white">@user.Identity.Name</div>
+                    <span class="badge bg-primary">@GetUserRole(user)</span>
+                </div>
+
+                @if (user.IsInRole("Admin"))
+                {
+                    <NavLink class="nav-link" href="/Admin/Dashboard">
+                        <span class="bi bi-speedometer2 me-2"></span> Dashboard
+                    </NavLink>
+                    <NavLink class="nav-link" href="/Admin/Groups">
+                        <span class="bi bi-collection me-2"></span> Groups
+                    </NavLink>
+                    <NavLink class="nav-link" href="/Admin/Students">
+                        <span class="bi bi-mortarboard me-2"></span> Students
+                    </NavLink>
+                    <NavLink class="nav-link" href="/Admin/Teachers">
+                        <span class="bi bi-person-workspace me-2"></span> Teachers
+                    </NavLink>
+                    <NavLink class="nav-link" href="/Admin/Managers">
+                        <span class="bi bi-people me-2"></span> Managers
+                    </NavLink>
+                    <NavLink class="nav-link" href="/Admin/Calendar">
+                        <span class="bi bi-calendar3 me-2"></span> Calendar
+                    </NavLink>
+                    <NavLink class="nav-link" href="/Admin/News">
+                        <span class="bi bi-newspaper me-2"></span> News
+                    </NavLink>
+                    <NavLink class="nav-link" href="/Admin/Settings">
+                        <span class="bi bi-gear me-2"></span> Settings
+                    </NavLink>
+                    <NavLink class="nav-link" href="/Admin/Profile">
+                        <span class="bi bi-person-circle me-2"></span> Profile
+                    </NavLink>
+                    <NavLink class="nav-link" href="/Admin/Rooms">
+                        <span class="bi bi-door-closed me-2"></span> Rooms
+                    </NavLink>
+                }
+                else if (user.IsInRole("Manager"))
+                {
+                    <NavLink class="nav-link" href="/Manager/Dashboard">
+                        <span class="bi bi-speedometer2 me-2"></span> Dashboard
+                    </NavLink>
+                    <NavLink class="nav-link" href="/Manager/Groups">
+                        <span class="bi bi-collection me-2"></span> Groups
+                    </NavLink>
+                    <NavLink class="nav-link" href="/Manager/Students">
+                        <span class="bi bi-mortarboard me-2"></span> Students
+                    </NavLink>
+                    <NavLink class="nav-link" href="/Manager/Teachers">
+                        <span class="bi bi-person-workspace me-2"></span> Teachers
+                    </NavLink>
+                    <NavLink class="nav-link" href="/Manager/Calendar">
+                        <span class="bi bi-calendar3 me-2"></span> Calendar
+                    </NavLink>
+                    <NavLink class="nav-link" href="/Manager/News">
+                        <span class="bi bi-newspaper me-2"></span> News
+                    </NavLink>
+                    <NavLink class="nav-link" href="/Manager/Profile">
+                        <span class="bi bi-person-circle me-2"></span> Profile
+                    </NavLink>
+                    <NavLink class="nav-link" href="/Manager/Rooms">
+                        <span class="bi bi-door-closed me-2"></span> Rooms
+                    </NavLink>
+                }
+                else if (user.IsInRole("Teacher"))
+                {
+                    <NavLink class="nav-link" href="/Teacher/Attendance">
+                        <span class="bi bi-clipboard-check me-2"></span> Attendance
+                    </NavLink>
+                    <NavLink class="nav-link" href="/Teacher/Calendar">
+                        <span class="bi bi-calendar3 me-2"></span> Calendar
+                    </NavLink>
+                    <NavLink class="nav-link" href="/Teacher/Groups">
+                        <span class="bi bi-collection me-2"></span> Groups
+                    </NavLink>
+                    <NavLink class="nav-link" href="/Teacher/Students">
+                        <span class="bi bi-mortarboard me-2"></span> Students
+                    </NavLink>
+                    <NavLink class="nav-link" href="/Teacher/Homeworks">
+                        <span class="bi bi-journal-check me-2"></span> Homeworks
+                    </NavLink>
+                    <NavLink class="nav-link" href="/Teacher/News">
+                        <span class="bi bi-newspaper me-2"></span> News
+                    </NavLink>
+                    <NavLink class="nav-link" href="/Teacher/Profile">
+                        <span class="bi bi-person-circle me-2"></span> Profile
+                    </NavLink>
+                }
+                else if (user.IsInRole("Student"))
+                {
+                    <NavLink class="nav-link" href="/Student/Dashboard">
+                        <span class="bi bi-speedometer2 me-2"></span> Dashboard
+                    </NavLink>
+                    <NavLink class="nav-link" href="/Student/Attendance">
+                        <span class="bi bi-clipboard-check me-2"></span> Attendance
+                    </NavLink>
+                    <NavLink class="nav-link" href="/Student/Calendar">
+                        <span class="bi bi-calendar3 me-2"></span> Calendar
+                    </NavLink>
+                    <NavLink class="nav-link" href="/Student/Homeworks">
+                        <span class="bi bi-journal-check me-2"></span> Homeworks
+                    </NavLink>
+                    <NavLink class="nav-link" href="/Student/News">
+                        <span class="bi bi-newspaper me-2"></span> News
+                    </NavLink>
+                    <NavLink class="nav-link" href="/Student/Profile">
+                        <span class="bi bi-person-circle me-2"></span> Profile
+                    </NavLink>
+                }
+
+                <div class="nav-logout mt-auto pt-3 border-top">
+                    <button class="nav-link btn btn-link text-danger w-100 text-start"
+                            @onclick="LogoutAsync"
+                            disabled="@isLoggingOut">
+                        @if (isLoggingOut)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2"></span>
+                            <span>Çıxış edilir...</span>
+                        }
+                        else
+                        {
+                            <span class="bi bi-box-arrow-right me-2"></span>
+                            <span>Çıxış</span>
+                        }
+                    </button>
+                </div>
+            }
+            else
+            {
+                Navigation.NavigateTo("/Login");
+            }
+        }
+    </nav>
+</div>
+
+@code {
+    private bool collapseNavMenu = true;
+    private string? NavMenuCssClass => collapseNavMenu ? "collapse" : null;
+    private AuthenticationState? authState;
+    private bool isLoggingOut = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        authState = await AuthProvider.GetAuthenticationStateAsync();
+        AuthProvider.AuthenticationStateChanged += OnAuthStateChanged;
+    }
+
+    private async void OnAuthStateChanged(Task<AuthenticationState> task)
+    {
+        authState = await task;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task LogoutAsync()
+    {
+        isLoggingOut = true;
+        StateHasChanged();
+
+        try
+        {
+            await AuthProvider.LogoutAsync();
+            Navigation.NavigateTo("/Login");
+        }
+        catch
+        {
+            Navigation.NavigateTo("/Login");
+        }
+        finally
+        {
+            isLoggingOut = false;
+        }
+    }
+
+    private static string GetUserRole(System.Security.Claims.ClaimsPrincipal user)
+    {
+        if (user.IsInRole("Admin")) return "Admin";
+        if (user.IsInRole("Manager")) return "Manager";
+        if (user.IsInRole("Teacher")) return "Teacher";
+        if (user.IsInRole("Student")) return "Student";
+        return "User";
+    }
+
+    private void ToggleNavMenu() => collapseNavMenu = !collapseNavMenu;
+
+    public void Dispose()
+    {
+        AuthProvider.AuthenticationStateChanged -= OnAuthStateChanged;
+    }
+}

@@ -1,0 +1,57 @@
+﻿using LMS.Infrastructure.Settings;
+using LMS.Domain.Exceptions;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.IdentityModel.Tokens;
+using System.IdentityModel.Tokens.Jwt;
+using System.Text;
+
+namespace LMS.API.Configs;
+
+public static class AuthConfig
+{
+    public static AuthenticationBuilder SetupAuth(this IServiceCollection services, AuthenticationSettings? settings)
+    {
+        if (string.IsNullOrWhiteSpace(settings?.Issuer))
+            throw new MissingSettingException(nameof(AuthenticationSettings.Issuer));
+
+        if (string.IsNullOrWhiteSpace(settings?.Audience))
+            throw new MissingSettingException(nameof(AuthenticationSettings.Audience));
+
+        if (string.IsNullOrWhiteSpace(settings?.SigningKey))
+            throw new MissingSettingException(nameof(AuthenticationSettings.SigningKey));
+
+        return services
+         .AddAuthentication(options =>
+         {
+             options.DefaultAuthenticateScheme = "AuthScheme";
+             options.DefaultChallengeScheme = "AuthScheme";
+         })
+         .AddJwtBearer("AuthScheme", options =>
+         {
+             options.MapInboundClaims = false;
+             options.TokenValidationParameters = new TokenValidationParameters
+             {
+                 ValidateIssuer = true,
+                 ValidateAudience = true,
+                 ValidateLifetime = true,
+                 ClockSkew = TimeSpan.Zero,
+                 ValidateIssuerSigningKey = true,
+                 ValidIssuer = settings.Issuer,
+                 ValidAudience = settings.Audience,
+                 IssuerSigningKey = new SymmetricSecurityKey(
+                     Encoding.UTF8.GetBytes(settings.SigningKey)
+                 ),
+                 NameClaimType = JwtRegisteredClaimNames.Sub,
+                 RoleClaimType = "role"
+             };
+         });
+    }
+
+    public static IApplicationBuilder EnableAuth(this IApplicationBuilder app)
+    {
+        app.UseAuthentication();
+        app.UseAuthorization();
+
+        return app;
+    }
+}

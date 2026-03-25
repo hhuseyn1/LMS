@@ -1,0 +1,385 @@
+﻿@page "/Student/Homeworks"
+@attribute [Authorize(Roles = "Student")]
+@inject HomeworkApiClient HomeworkClient
+@inject ToastService Toast
+@inject IJSRuntime JS
+
+<h3 class="mb-3">
+    <span class="bi bi-journal-text me-2"></span>
+    Ev Tapşırıqlarım
+</h3>
+
+<div class="mb-3">
+    <div class="btn-group">
+        <button class="btn @(_pendingOnly == null ? "btn-primary" : "btn-outline-primary")" @onclick="() => SetFilter(null)">Hamısı</button>
+        <button class="btn @(_pendingOnly == true ? "btn-primary" : "btn-outline-primary")" @onclick="() => SetFilter(true)">Gözləyən</button>
+    </div>
+</div>
+
+@if (_isLoading)
+{
+    <div class="text-center py-5">
+        <div class="spinner-border text-primary"></div>
+    </div>
+}
+else if (!_homeworks.Items.Any())
+{
+    <div class="alert alert-info">Ev tapşırığı yoxdur.</div>
+}
+else
+{
+    <div class="row">
+        @foreach (var hw in _homeworks.Items)
+        {
+            var isExpired = hw.Deadline < DateTime.UtcNow;
+            var statusClass = hw.MySubmissionStatus switch
+            {
+                SubmissionStatus.Graded => "border-success",
+                SubmissionStatus.Pending => "border-warning",
+                SubmissionStatus.Rejected => "border-danger",
+                _ => isExpired ? "border-secondary" : "border-primary"
+            };
+
+            <div class="col-md-6 col-lg-4 mb-3">
+                <div class="card h-100 @statusClass" style="border-width: 2px;">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <strong>@hw.Title</strong>
+                        @if (hw.IsSubmitted)
+                        {
+                            @switch (hw.MySubmissionStatus)
+                            {
+                                case SubmissionStatus.Graded:
+                                    <span class="badge bg-success">@hw.MyGrade/12</span>
+                                    break;
+                                case SubmissionStatus.Pending:
+                                    <span class="badge bg-warning text-dark">Gözləyir</span>
+                                    break;
+                                case SubmissionStatus.Rejected:
+                                    <span class="badge bg-danger">Rədd edildi</span>
+                                    break;
+                            }
+                        }
+                    </div>
+                    <div class="card-body">
+                        @if (!string.IsNullOrEmpty(hw.Comment))
+                        {
+                            <p class="card-text">@hw.Comment</p>
+                        }
+                        <p class="mb-1"><small class="text-muted">Qrup:</small> @hw.GroupName</p>
+                        <p class="mb-1 @(isExpired ? "text-danger" : "")">
+                            <small class="text-muted">Deadline:</small>
+                            @hw.Deadline.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
+                            @if (isExpired)
+                            {
+                                <span class="badge bg-danger ms-1">Bitib</span>
+                            }
+                        </p>
+                    </div>
+                    <div class="card-footer">
+                        <div class="d-flex gap-2">
+                            <button class="btn btn-sm btn-outline-primary"
+                                    @onclick="() => DownloadHomeworkAsync(hw.Id)"
+                                    disabled="@(_downloadingId == hw.Id)">
+                                @if (_downloadingId == hw.Id)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-1"></span>
+                                }
+                                else
+                                {
+                                    <span class="bi bi-download me-1"></span>
+                                }
+                                Yüklə
+                            </button>
+
+                            @if (!hw.IsSubmitted || hw.MySubmissionStatus == SubmissionStatus.Rejected || hw.MySubmissionStatus == SubmissionStatus.Graded)
+                            {
+                                @if (!isExpired || hw.MySubmissionStatus == SubmissionStatus.Rejected || hw.MySubmissionStatus == SubmissionStatus.Graded)
+                                {
+                                    <button class="btn btn-sm btn-success" @onclick="() => OpenSubmitModal(hw)">
+                                        <span class="bi bi-upload me-1"></span>
+                                        @if (hw.MySubmissionStatus == SubmissionStatus.Rejected)
+                                        {
+                                            @("Yenidən göndər")
+                                        }
+                                        else if (hw.MySubmissionStatus == SubmissionStatus.Graded)
+                                        {
+                                            @("Təkrar göndər")
+                                        }
+                                        else
+                                        {
+                                            @("Təslim et")
+                                        }
+                                    </button>
+                                }
+                            }
+                            else
+                            {
+                                <button class="btn btn-sm btn-outline-secondary" @onclick="() => ViewMySubmission(hw)">
+                                    <span class="bi bi-eye me-1"></span> Cavabım
+                                </button>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@if (_homeworkToSubmit is not null)
+{
+    <div class="modal fade show d-block" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-success text-white">
+                    <h5 class="modal-title">Tapşırığı təslim et</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="CloseSubmitModal" disabled="@_isSubmitting"></button>
+                </div>
+                <div class="modal-body">
+                    <p><strong>Tapşırıq:</strong> @_homeworkToSubmit.Title</p>
+
+                    <div class="mb-3">
+                        <label class="form-label">Fayl <span class="text-danger">*</span></label>
+                        <InputFile class="form-control" OnChange="OnSubmitFileSelected" />
+                        @if (_selectedFile is not null)
+                        {
+                            <small class="text-success">
+                                <span class="bi bi-check-circle"></span> @_selectedFile.Name
+                            </small>
+                        }
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Qeyd (optional)</label>
+                        <textarea class="form-control" rows="2" @bind="_submitNote" placeholder="Müəllimə mesaj..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" @onclick="CloseSubmitModal" disabled="@_isSubmitting">Ləğv et</button>
+                    <button class="btn btn-success" @onclick="SubmitHomeworkAsync" disabled="@_isSubmitting">
+                        @if (_isSubmitting)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1"></span>
+                        }
+                        Göndər
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (_viewingSubmission is not null)
+{
+    <div class="modal fade show d-block" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Mənim cavabım</h5>
+                    <button type="button" class="btn-close" @onclick="CloseViewModal"></button>
+                </div>
+                <div class="modal-body">
+                    <dl>
+                        <dt>Status</dt>
+                        <dd>
+                            @switch (_viewingSubmission.Status)
+                            {
+                                case SubmissionStatus.Pending:
+                                    <span class="badge bg-warning text-dark">Gözləyir</span>
+                                    break;
+                                case SubmissionStatus.Graded:
+                                    <span class="badge bg-success">Qiymətləndirilib</span>
+                                    break;
+                                case SubmissionStatus.Rejected:
+                                    <span class="badge bg-danger">Rədd edilib</span>
+                                    break;
+                            }
+                        </dd>
+
+                        @if (_viewingSubmission.Point.HasValue)
+                        {
+                            <dt>Qiymət</dt>
+                            <dd><span class="badge bg-primary fs-5">@_viewingSubmission.Point / 12</span></dd>
+                        }
+
+                        @if (!string.IsNullOrEmpty(_viewingSubmission.TeacherNote))
+                        {
+                            <dt>Müəllimin qeydi</dt>
+                            <dd>@_viewingSubmission.TeacherNote</dd>
+                        }
+
+                        @if (!string.IsNullOrEmpty(_viewingSubmission.RejectionReason))
+                        {
+                            <dt>Rədd səbəbi</dt>
+                            <dd class="text-danger">@_viewingSubmission.RejectionReason</dd>
+                        }
+
+                        <dt>Göndərilmə tarixi</dt>
+                        <dd>@_viewingSubmission.Created.ToString("dd.MM.yyyy HH:mm")</dd>
+
+                        @if (!string.IsNullOrEmpty(_viewingSubmission.Note))
+                        {
+                            <dt>Mənim qeydim</dt>
+                            <dd>@_viewingSubmission.Note</dd>
+                        }
+                    </dl>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" @onclick="CloseViewModal">Bağla</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private Page<HomeworkModel> _homeworks = new();
+    private bool _isLoading = true;
+    private bool? _pendingOnly;
+
+    private HomeworkModel? _homeworkToSubmit;
+    private IBrowserFile? _selectedFile;
+    private string? _submitNote;
+    private bool _isSubmitting;
+
+    private HomeworkSubmissionModel? _viewingSubmission;
+
+    private Guid? _downloadingId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadHomeworksAsync();
+    }
+
+    private async Task DownloadHomeworkAsync(Guid homeworkId)
+    {
+        _downloadingId = homeworkId;
+
+        try
+        {
+            var (stream, fileName, contentType) = await HomeworkClient.DownloadHomeworkFileAsync(homeworkId);
+
+            using var memoryStream = new MemoryStream();
+            await stream.CopyToAsync(memoryStream);
+            var bytes = memoryStream.ToArray();
+            var base64 = Convert.ToBase64String(bytes);
+
+            await JS.InvokeVoidAsync("downloadFile", fileName, base64, contentType);
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _downloadingId = null;
+        }
+    }
+
+    private static string GetMimeType(string fileName)
+    {
+        var ext = Path.GetExtension(fileName).ToLowerInvariant();
+        return ext switch
+        {
+            ".pdf" => "application/pdf",
+            ".doc" => "application/msword",
+            ".docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            ".xls" => "application/vnd.ms-excel",
+            ".xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            ".zip" => "application/zip",
+            ".png" => "image/png",
+            ".jpg" or ".jpeg" => "image/jpeg",
+            _ => "application/octet-stream"
+        };
+    }
+
+    private async Task LoadHomeworksAsync()
+    {
+        _isLoading = true;
+
+        try
+        {
+            _homeworks = await HomeworkClient.GetMyHomeworksAsync(0, 50, _pendingOnly);
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task SetFilter(bool? pending)
+    {
+        _pendingOnly = pending;
+        await LoadHomeworksAsync();
+    }
+
+    private void OpenSubmitModal(HomeworkModel hw)
+    {
+        _homeworkToSubmit = hw;
+        _selectedFile = null;
+        _submitNote = null;
+    }
+
+    private void CloseSubmitModal()
+    {
+        _homeworkToSubmit = null;
+        _selectedFile = null;
+        _submitNote = null;
+    }
+
+    private void OnSubmitFileSelected(InputFileChangeEventArgs e)
+    {
+        _selectedFile = e.File;
+    }
+
+    private async Task SubmitHomeworkAsync()
+    {
+        if (_homeworkToSubmit is null) return;
+
+        if (_selectedFile is null)
+        {
+            Toast.ShowWarning("Fayl seçin");
+            return;
+        }
+
+        _isSubmitting = true;
+
+        try
+        {
+            using var stream = _selectedFile.OpenReadStream(maxAllowedSize: 50 * 1024 * 1024);
+            await HomeworkClient.SubmitHomeworkAsync(_homeworkToSubmit.Id, stream, _selectedFile.Name, _submitNote);
+            Toast.ShowSuccess("Tapşırıq göndərildi!");
+            CloseSubmitModal();
+            await LoadHomeworksAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+
+    private async Task ViewMySubmission(HomeworkModel hw)
+    {
+        try
+        {
+            _viewingSubmission = await HomeworkClient.GetMySubmissionAsync(hw.Id);
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+    }
+
+    private void CloseViewModal()
+    {
+        _viewingSubmission = null;
+    }
+}

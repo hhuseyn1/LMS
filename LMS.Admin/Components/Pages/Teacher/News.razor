@@ -1,0 +1,37 @@
+﻿@page "/Teacher/News"
+@attribute [Authorize(Roles = "Teacher")]
+@inject NavigationManager Navigation
+@inject NewsApiClient NewsApiClient
+@inject ToastService Toast
+
+<h3>News</h3>
+
+<Table TItem="NewsTableItem" DataSource="_dataSource" OnClick="OpenNews">
+    <Columns>
+        <Column TItem="NewsTableItem" Key="Title" Title="Title" />
+        <Column TItem="NewsTableItem" Key="Description" Title="Description" />
+        <Column TItem="NewsTableItem" Key="Banner" Title="Banner" />
+        <Column TItem="NewsTableItem" Key="Created" Title="Created" />
+    </Columns>
+</Table>
+
+@code {
+    private NewsTableDataSource? _dataSource;
+
+    protected override void OnInitialized()
+    {
+        try
+        {
+            _dataSource = new NewsTableDataSource(NewsApiClient, isTeacher: true);
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+    }
+
+    private void OpenNews(NewsTableItem news)
+    {
+        Navigation.NavigateTo($"/News/{news.Id}");
+    }
+}

@@ -1,0 +1,26 @@
+using LMS.Application.Interfaces;
+using LMS.Infrastructure.Services;
+
+namespace LMS.API.Configs;
+
+public static class ServicesConfig
+{
+    public static IServiceCollection AddInfrastructureServices(this IServiceCollection services)
+    {
+        services.AddScoped<IStudentService, StudentService>();
+        services.AddScoped<ITeacherService, TeacherService>();
+        services.AddScoped<IManagerService, ManagerService>();
+        services.AddScoped<IAdminService, AdminService>();
+        services.AddScoped<IAuthenticationService, AuthenticationService>();
+        services.AddScoped<IUserService, UserService>();
+        services.AddScoped<IGroupService, GroupService>();
+        services.AddScoped<IHomeworkService, HomeworkService>();
+        services.AddScoped<ILessonService, LessonService>();
+        services.AddScoped<INewsService, NewsService>();
+        services.AddScoped<IRoomService, RoomService>();
+        services.AddScoped<IGroupScheduleService, GroupScheduleService>();
+
+        return services;
+    }
+}
+

@@ -1,0 +1,208 @@
+﻿@page "/Admin/Rooms"
+@page "/Manager/Rooms"
+@attribute [Authorize(Roles = "Admin,Manager")]
+@inject RoomApiClient RoomsClient
+@inject ToastService Toast
+
+<h3>Otaqlar</h3>
+
+@if (_isLoading)
+{
+    <div class="d-flex justify-content-center py-5">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Yüklənir...</span>
+        </div>
+    </div>
+}
+else if (_rooms is null || _rooms.Length == 0)
+{
+    <p class="text-muted">Otaq tapılmadı.</p>
+}
+else
+{
+    <table class="table table-striped table-sm">
+        <thead>
+            <tr>
+                <th>Id</th>
+                <th>Ad</th>
+                <th>Mövcuddur?</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var r in _rooms)
+            {
+                <tr>
+                    <td>@r.Id</td>
+                    <td>@r.Name</td>
+                    <td>
+                        <div class="d-flex align-items-center">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input"
+                                       type="checkbox"
+                                       role="switch"
+                                       checked="@r.IsAvailable"
+                                       disabled="@(_togglingRoomId == r.Id)"
+                                       @onchange="async _ => await ToggleAvailability(r)" />
+                            </div>
+                            <span class="ms-2">
+                                @if (_togglingRoomId == r.Id)
+                                {
+                                    <span class="spinner-border spinner-border-sm"></span>
+                                }
+                                else if (r.IsAvailable)
+                                {
+                                    <span class="badge bg-success">Available</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary">Disabled</span>
+                                }
+                            </span>
+                        </div>
+                    </td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-danger"
+                                @onclick="() => DeleteRoom(r)"
+                                disabled="@(_deletingRoomId == r.Id)">
+                            @if (_deletingRoomId == r.Id)
+                            {
+                                <span class="spinner-border spinner-border-sm"></span>
+                            }
+                            else
+                            {
+                                <span>Sil</span>
+                            }
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+<h5 class="mt-4">Yeni otaq əlavə et</h5>
+
+<EditForm Model="_createRequest" OnValidSubmit="CreateRoom">
+    <div class="row g-2">
+        <div class="col-md-4">
+            <label>Ad</label>
+            <InputText @bind-Value="_createRequest.Name" class="form-control" />
+        </div>
+        <div class="col-md-2">
+            <label>Mövcuddur?</label><br />
+            <InputCheckbox @bind-Value="_createRequest.IsAvailable" />
+        </div>
+    </div>
+    <button type="submit" class="btn btn-success btn-sm mt-2" disabled="@_isSaving">
+        @if (_isSaving)
+        {
+            <span class="spinner-border spinner-border-sm me-1"></span>
+        }
+        @(_isSaving ? "Yaradılır..." : "Yarat")
+    </button>
+</EditForm>
+
+@code {
+    private RoomModel[]? _rooms;
+    private CreateRoomRequest _createRequest = new() { IsAvailable = true };
+    private bool _isSaving;
+    private bool _isLoading;
+    private int? _togglingRoomId;
+    private int? _deletingRoomId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadRooms();
+    }
+
+    private async Task LoadRooms()
+    {
+        _isLoading = true;
+
+        try
+        {
+            _rooms = await RoomsClient.GetRoomsAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task CreateRoom()
+    {
+        if (string.IsNullOrWhiteSpace(_createRequest.Name))
+        {
+            Toast.ShowWarning("Otaq adı boş ola bilməz.");
+            return;
+        }
+
+        _isSaving = true;
+
+        try
+        {
+            await RoomsClient.CreateRoomAsync(_createRequest);
+            Toast.ShowSuccess($"Otaq yaradıldı: {_createRequest.Name}");
+            _createRequest = new() { IsAvailable = true };
+            await LoadRooms();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private async Task ToggleAvailability(RoomModel room)
+    {
+        _togglingRoomId = room.Id;
+
+        try
+        {
+            var req = new UpdateRoomRequest
+            {
+                IsAvailable = !room.IsAvailable
+            };
+
+            await RoomsClient.UpdateRoomAsync(room.Id, req);
+            Toast.ShowSuccess($"Otaq statusu dəyişdirildi: {room.Name}");
+            await LoadRooms();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _togglingRoomId = null;
+        }
+    }
+
+    private async Task DeleteRoom(RoomModel room)
+    {
+        _deletingRoomId = room.Id;
+
+        try
+        {
+            await RoomsClient.DeleteRoomAsync(room.Id);
+            Toast.ShowSuccess($"Otaq silindi: {room.Name}");
+            await LoadRooms();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _deletingRoomId = null;
+        }
+    }
+}

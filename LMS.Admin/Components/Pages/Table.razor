@@ -1,0 +1,188 @@
+@typeparam TItem
+
+<CascadingValue Value="this">
+    @Columns
+</CascadingValue>
+
+@if(DataSource?.SupportsPagination ?? false)
+{
+    <div class="controls">
+        <div>
+            <select class="form-control" @oninput="OnPageSizeChangedAsync" value="@_pageSize">
+                <option value="10">10</option>
+                <option value="15">15</option>
+                <option value="20">20</option>
+            </select>
+        </div>
+        <div class="label">@((_page - 1) * _pageSize + 1) - @(_page * _pageSize) of @_content.Count</div>
+        <div class="btn mini" @onclick="GoToPreviousPageAsync" disabled="@(_page is 1)">
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" fill="currentColor" class="bi bi-chevron-left" viewBox="0 0 16 16">
+                <path fill-rule="evenodd" d="M11.354 1.646a.5.5 0 0 1 0 .708L5.707 8l5.647 5.646a.5.5 0 0 1-.708.708l-6-6a.5.5 0 0 1 0-.708l6-6a.5.5 0 0 1 .708 0"/>
+            </svg>
+        </div>
+        <div class="btn mini" @onclick="GoToNextPageAsync" disabled="@((_page * _pageSize) >= _content.Count)">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-chevron-right" viewBox="0 0 16 16">
+                <path fill-rule="evenodd" d="M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708"/>
+            </svg>
+        </div>
+    </div>
+}
+<table class="table">
+    <thead>
+    <tr>
+    @foreach (Column<TItem> col in _columns)
+    {
+        <th scope="col">
+        @col.Title
+        @if (col.IsFilterable)
+        {
+            if(col.TypeCode == TypeCode.String)
+            {
+                <TextColumnFilter TItem="TItem" Key="@col.Key" CurrentFilter="@_contentRequest.Filter" OnFilterChanged="UpdateFilterAsync" />
+            }
+        }
+        @if (col.IsSortable)
+        {
+            <ColumnSort TItem="TItem" Key="@col.Key" CurrentSort="@_contentRequest.Sort" OnSortChanged="UpdateSortAsync" />
+        }
+        </th>
+    }
+    @if(Actions is not null)
+    {
+        <th scope="col">Actions</th>
+    }
+    </tr>
+    </thead>
+    <tbody>
+    @foreach (TItem item in _content.Items)
+    {
+        TItem itemReference = item;
+        <tr class="@(OnClick.HasDelegate ? "clickable" : string.Empty)" @onclick="@((args) => HandleItemClick(itemReference))">
+        @foreach (Column<TItem> col in _columns)
+        {
+            <td>@(col.PropertyInfo?.GetValue(item)?.ToString() ?? string.Empty)</td>
+        }
+        @if(Actions is not null)
+        {
+            <td>@Actions(itemReference)</td>
+        }
+        </tr>
+    }
+    </tbody>
+</table>
+
+@code {
+    [Parameter]
+    public ITableDataSource<TItem>? DataSource { get; set; }
+
+    [Parameter]
+    public RenderFragment? Columns { get; set; }
+
+    [Parameter]
+    public RenderFragment<TItem>? Actions { get; set; }
+
+    [Parameter]
+    public EventCallback<TItem> OnClick { get; set; }
+
+    private bool _initialized;
+
+    private List<Column<TItem>> _columns = new();
+    private TableContent<TItem> _content = new();
+    private TableContentRequest _contentRequest = new();
+
+    private int _page = 1;
+    private int _pageSize = 15;
+
+    private ITableDataSource<TItem>? _previousDataSource; 
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (DataSource is null)
+            return;
+
+        if (!_initialized || !ReferenceEquals(DataSource, _previousDataSource))
+        {
+            _page = 1;
+            _pageSize = 15;
+
+            _contentRequest = new TableContentRequest();
+
+            if (DataSource.SupportsPagination)
+            {
+                _contentRequest.Skip = 0;
+                _contentRequest.Take = _pageSize;
+            }
+
+            _previousDataSource = DataSource;
+            _initialized = true;
+
+            await RefreshTableAsync();
+        }
+    }
+
+    public async Task RefreshTableAsync()
+    {
+        if (DataSource is null)
+            return;
+
+        _content = await DataSource.GetItems(_contentRequest);
+        StateHasChanged();
+    }
+
+    public void AddColumn(Column<TItem> column)
+    {
+        _columns.Add(column);
+    }
+
+    public async Task UpdateFilterAsync(ColumnFilter? filter)
+    {
+        _contentRequest.Filter = filter;
+        await RefreshTableAsync();
+    }
+
+    public async Task UpdateSortAsync(ColumnSort? sort)
+    {
+        _contentRequest.Sort = sort;
+        await RefreshTableAsync();
+    }
+
+    private async Task OnPageSizeChangedAsync(ChangeEventArgs e)
+    {
+        var value = e?.Value?.ToString();
+        if (string.IsNullOrEmpty(value))
+            return;
+
+        _pageSize = int.Parse(value);
+        _contentRequest.Skip = (_page - 1) * _pageSize;
+        _contentRequest.Take = _pageSize;
+
+        await RefreshTableAsync();
+    }
+
+    private async Task GoToPreviousPageAsync()
+    {
+        if (_page is 1)
+            return;
+
+        _page -= 1;
+        _contentRequest.Skip = (_page - 1) * _pageSize;
+
+        await RefreshTableAsync();
+    }
+
+    private async Task GoToNextPageAsync()
+    {
+        if ((_page * _pageSize) >= _content.Count)
+            return;
+
+        _page += 1;
+        _contentRequest.Skip = (_page - 1) * _pageSize;
+
+        await RefreshTableAsync();
+    }
+
+    private Task HandleItemClick(TItem item)
+    {
+        return OnClick.HasDelegate ? OnClick.InvokeAsync(item) : Task.CompletedTask;
+    }
+}

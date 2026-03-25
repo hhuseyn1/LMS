@@ -1,0 +1,154 @@
+﻿@page "/Login"
+@inject CustomAuthenticationStateProvider CustomAuthenticationStateProvider
+@inject NavigationManager Navigation
+
+@layout EmptyLayout
+
+<PageTitle>Login</PageTitle>
+
+<div class="center">
+    <div class="login-form">
+        @if (_showError)
+        {
+            <div class="form-error">
+                <span class="bi bi-exclamation-triangle me-2"></span>
+                @_errorMessage
+            </div>
+        }
+
+        <div>
+            <label class="form-label">Login</label>
+            <input type="text"
+                   class="form-control @(_showError ? "is-invalid" : "")"
+                   @bind="_loginRequest.Email"
+                   @oninput="ResetErrorMessage"
+                   disabled="@_isLoading" />
+        </div>
+
+        <div>
+            <label class="form-label">Password</label>
+            <input type="password"
+                   class="form-control @(_showError ? "is-invalid" : "")"
+                   @bind="_loginRequest.Password"
+                   @oninput="ResetErrorMessage"
+                   @onkeydown="HandleKeyDown"
+                   disabled="@_isLoading" />
+        </div>
+
+        <button class="btn btn-primary w-100" @onclick="LoginAsync" disabled="@_isLoading">
+            @if (_isLoading)
+            {
+                <span class="spinner-border spinner-border-sm me-2"></span>
+                <span>Daxil olunur...</span>
+            }
+            else
+            {
+                <span>Daxil ol</span>
+            }
+        </button>
+    </div>
+</div>
+
+@code {
+    private readonly LoginRequest _loginRequest = new();
+    private bool _showError;
+    private bool _isLoading;
+    private string _errorMessage = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var authState = await CustomAuthenticationStateProvider.GetAuthenticationStateAsync();
+            var user = authState.User;
+
+            if (user.Identity?.IsAuthenticated ?? false)
+                RedirectByRole(user);
+        }
+        catch
+        {
+        }
+    }
+
+    private async Task LoginAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_loginRequest.Email))
+        {
+            ShowError("Email daxil edin!");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_loginRequest.Password))
+        {
+            ShowError("Şifrə daxil edin!");
+            return;
+        }
+
+        _isLoading = true;
+        _showError = false;
+        StateHasChanged();
+
+        try
+        {
+            var ok = await CustomAuthenticationStateProvider.LoginAsync(_loginRequest);
+
+            if (ok)
+            {
+                var authState = await CustomAuthenticationStateProvider.GetAuthenticationStateAsync();
+                var user = authState.User;
+                RedirectByRole(user);
+            }
+            else
+            {
+                ShowError("Email və ya şifrə yanlışdır!");
+            }
+        }
+        catch (HttpRequestException)
+        {
+            ShowError("Server ilə əlaqə qurulmadı. Yenidən cəhd edin.");
+        }
+        catch (Exception ex)
+        {
+            ShowError($"Xəta baş verdi: {ex.Message}");
+        }
+        finally
+        {
+            _isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private void ShowError(string message)
+    {
+        _errorMessage = message;
+        _showError = true;
+    }
+
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !_isLoading)
+        {
+            await LoginAsync();
+        }
+    }
+
+    private void RedirectByRole(System.Security.Claims.ClaimsPrincipal user)
+    {
+        if (user.IsInRole("Admin"))
+            Navigation.NavigateTo("/Admin/Dashboard");
+        else if (user.IsInRole("Manager"))
+            Navigation.NavigateTo("/Manager/News");
+        else if (user.IsInRole("Teacher"))
+            Navigation.NavigateTo("/Teacher/News");
+        else if (user.IsInRole("Student"))
+            Navigation.NavigateTo("/Student/Dashboard");
+        else
+            Navigation.NavigateTo("/");
+    }
+
+    private void ResetErrorMessage()
+    {
+        _showError = false;
+        _errorMessage = string.Empty;
+    }
+}

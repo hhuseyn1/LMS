@@ -1,0 +1,34 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using LMS.Domain.Entities;
+
+namespace LMS.Infrastructure.Configurations;
+
+public class HomeworkConfiguration : IEntityTypeConfiguration<Homework>
+{
+    public void Configure(EntityTypeBuilder<Homework> builder)
+    {
+        builder.ToTable("Homeworks");
+
+        builder.HasKey(homework => homework.Id);
+
+        builder.Property(homework => homework.Title)
+               .IsRequired()
+               .HasMaxLength(200);
+
+        builder.Property(homework => homework.Comment)
+               .HasMaxLength(1000);
+
+        builder.Property(homework => homework.File)
+               .IsRequired()
+               .HasMaxLength(500);
+
+        builder.Property(homework => homework.Deadline)
+               .IsRequired();
+
+        builder.HasOne(homework => homework.Group)
+               .WithMany(group => group.Homeworks)
+               .HasForeignKey(homework => homework.GroupId)
+               .OnDelete(DeleteBehavior.Cascade);
+    }
+}

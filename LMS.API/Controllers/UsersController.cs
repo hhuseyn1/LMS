@@ -1,0 +1,57 @@
+using LMS.Application.Interfaces;
+using LMS.Domain.Models;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace LMS.API.Controllers;
+
+[Route("Api/V1.0")]
+[Authorize]
+public class UserController(IUserService userService) : BaseApiController
+{
+    private readonly IUserService _userService = userService;
+
+    [HttpGet("Self")]
+    public async Task<UserModel> GetSelfAsync()
+    {
+        return await _userService.GetUserAsync(GetUserId());
+    }
+
+    [HttpGet("Self/Profile")]
+    public async Task<UserProfileModel> GetSelfProfileAsync()
+    {
+        return await _userService.GetUserProfileAsync(GetUserId());
+    }
+
+    [HttpPost("Self/Profile/Photo:Upload")]
+    public async Task UploadProfilePhotoAsync(IFormFile photo)
+    {
+        await _userService.UploadProfilePhotoAsync(GetUserId(), photo);
+    }
+
+    [HttpDelete("Self/Profile/Photo:Remove")]
+    public async Task DeleteProfilePhotoAsync()
+    {
+        await _userService.DeleteProfilePhotoAsync(GetUserId());
+    }
+
+    [HttpPost("Logout")]
+    public async Task LogoutAsync()
+    {
+        await _userService.DeleteSessionAsync(GetSessionId());
+    }
+
+    [HttpGet("Users/{userId}/Sessions")]
+    [Authorize(Roles = "Admin")]
+    public async Task<SessionModel[]> GetUserSessionsAsync(Guid userId)
+    {
+        return await _userService.GetUserSessionsAsync(userId);
+    }
+
+    [HttpDelete("Sessions/{sessionId}")]
+    [Authorize(Roles = "Admin")]
+    public async Task DeleteSessionAsync(Guid sessionId)
+    {
+        await _userService.DeleteSessionAsync(sessionId);
+    }
+}

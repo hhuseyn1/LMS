@@ -1,0 +1,21 @@
+using LMS.Domain.Models;
+using LMS.Domain.Models.Requests;
+
+namespace LMS.Application.Interfaces;
+
+public interface IStudentService
+{
+    Task<Page<StudentModel>> GetStudentsAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false);
+
+    Task<StudentModel> GetStudentByIdAsync(Guid studentId);
+
+    Task CreateStudentAsync(CreateStudentRequest request);
+
+    Task UpdateStudentAsync(Guid studentId, UpdateStudentRequest request);
+
+    Task DeleteStudentAsync(Guid studentId);
+
+    Task AssignStudentToGroupAsync(Guid studentId, Guid groupId);
+
+    Task RemoveStudentFromGroupAsync(Guid studentId);
+}

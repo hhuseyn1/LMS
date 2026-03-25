@@ -1,0 +1,471 @@
+﻿@page "/Admin/Groups/{GroupId:guid}"
+@page "/Manager/Groups/{GroupId:guid}"
+@attribute [Authorize(Roles = "Admin,Manager")]
+@inject NavigationManager Navigation
+@inject GroupApiClient GroupApiClient
+@inject StudentApiClient StudentApiClient
+@inject TeacherApiClient TeacherApiClient
+@inject GroupScheduleRulesApiClient GroupScheduleApiClient
+@inject LessonApiClient LessonApiClient
+@inject ToastService Toast
+
+<h3>Group details</h3>
+
+@if (isLoading)
+{
+    <div class="d-flex justify-content-center py-5">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+    </div>
+}
+else if (group is null)
+{
+    <div class="alert alert-warning">Group not found.</div>
+}
+else
+{
+    <div class="mb-3">
+        <button class="btn btn-link" @onclick="GoBack">
+            <span class="bi bi-arrow-left"></span> Back to groups
+        </button>
+    </div>
+
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <div>
+                <label class="form-label mb-0">Group name:</label>
+                @if (isEditingName)
+                {
+                    <input class="form-control d-inline w-auto ms-2" @bind="editName" />
+                }
+                else
+                {
+                    <h5 class="mb-0 d-inline ms-2">@group.Name</h5>
+                }
+            </div>
+            <div>
+                @if (!isEditingName)
+                {
+                    <button class="btn btn-sm btn-primary me-2" @onclick="StartEditName">
+                        Edit
+                    </button>
+                    <button class="btn btn-sm btn-danger" @onclick="DeleteGroupAsync" disabled="@_isDeleting">
+                        @if (_isDeleting)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1"></span>
+                        }
+                        Delete
+                    </button>
+                }
+                else
+                {
+                    <button class="btn btn-sm btn-success me-2" @onclick="SaveNameAsync" disabled="@_isSaving">
+                        @if (_isSaving)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1"></span>
+                        }
+                        Save
+                    </button>
+                    <button class="btn btn-sm btn-secondary" @onclick="CancelEditName" disabled="@_isSaving">
+                        Cancel
+                    </button>
+                }
+            </div>
+        </div>
+
+        <div class="card-body">
+            <section class="mb-4">
+                <h5>Students</h5>
+
+                <Table TItem="StudentTableItem"
+                       DataSource="_studentsDataSource"
+                       OnClick="OpenStudent">
+                    <Columns>
+                        <Column TItem="StudentTableItem" Key="FullName" Title="Full Name" IsSortable="true" />
+                        <Column TItem="StudentTableItem" Key="Group" Title="Group" />
+                        <Column TItem="StudentTableItem" Key="Name" Title="Name" IsSortable="true" />
+                        <Column TItem="StudentTableItem" Key="Surname" Title="Surname" IsSortable="true" />
+                        <Column TItem="StudentTableItem" Key="Patronymic" Title="Patronymic" />
+                        <Column TItem="StudentTableItem" Key="PhoneNumber" Title="Phone" />
+                        <Column TItem="StudentTableItem" Key="Email" Title="Email" IsSortable="true" />
+                        <Column TItem="StudentTableItem" Key="Created" Title="Created" IsSortable="true" />
+                    </Columns>
+                </Table>
+            </section>
+
+            <hr />
+
+            <section class="mb-4">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h5 class="mb-0">Schedule rules (weekly template)</h5>
+                    <button class="btn btn-sm btn-outline-primary" @onclick="GoToRules">
+                        Manage rules
+                    </button>
+                </div>
+
+                @if (_isLoadingRules)
+                {
+                    <div class="text-center py-3">
+                        <div class="spinner-border spinner-border-sm text-primary"></div>
+                    </div>
+                }
+                else if (scheduleRules is null || !scheduleRules.Any())
+                {
+                    <p class="text-muted">No schedule rules for this group.</p>
+                }
+                else
+                {
+                    <table class="table table-sm table-striped align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Day</th>
+                                <th>Time</th>
+                                <th>Duration</th>
+                                <th>Room</th>
+                                <th>Main teacher</th>
+                                <th>Valid from</th>
+                                <th>Valid to</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var r in scheduleRules.OrderBy(r => r.DayOfWeek).ThenBy(r => r.StartTime))
+                            {
+                                <tr>
+                                    <td>@r.DayOfWeek</td>
+                                    <td>@r.StartTime.ToString(@"hh\:mm")</td>
+                                    <td>@r.Duration.ToString(@"hh\:mm")</td>
+                                    <td>@r.RoomId</td>
+                                    <td>@r.MainTeacherName</td>
+                                    <td>@r.ValidFrom.ToString("yyyy-MM-dd")</td>
+                                    <td>@(r.ValidTo.ToString("yyyy-MM-dd") ?? "-")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </section>
+
+            <hr />
+
+            <section class="mb-4">
+                <h5>Teachers</h5>
+
+                @if (group.Teachers is not null && group.Teachers.Any())
+                {
+                    <ul class="list-group list-group-flush mb-2">
+                        @foreach (var t in group.Teachers)
+                        {
+                            <li class="list-group-item d-flex justify-content-between align-items-center">
+                                <span>@t.Name @t.Surname</span>
+                                <button class="btn btn-sm btn-outline-danger"
+                                        @onclick="() => RemoveTeacherFromGroupAsync(t.Id)"
+                                        disabled="@(_removingTeacherId == t.Id)">
+                                    @if (_removingTeacherId == t.Id)
+                                    {
+                                        <span class="spinner-border spinner-border-sm"></span>
+                                    }
+                                    else
+                                    {
+                                        <span>Remove</span>
+                                    }
+                                </button>
+                            </li>
+                        }
+                    </ul>
+                }
+                else
+                {
+                    <p class="text-muted">No teachers assigned.</p>
+                }
+            </section>
+
+            <hr />
+
+            <section>
+                <h5>Lessons (@fromDate.ToString("yyyy-MM-dd") – @toDate.ToString("yyyy-MM-dd"))</h5>
+
+                <div class="row g-3 align-items-end mb-2">
+                    <div class="col-md-3">
+                        <label class="form-label">From</label>
+                        <input class="form-control"
+                               type="date"
+                               @bind-value="fromDate"
+                               @bind-value:format="yyyy-MM-dd" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">To</label>
+                        <input class="form-control"
+                               type="date"
+                               @bind-value="toDate"
+                               @bind-value:format="yyyy-MM-dd" />
+                    </div>
+                    <div class="col-md-2">
+                        <button class="btn btn-primary w-100"
+                                @onclick="LoadLessonsAsync"
+                                disabled="@(!CanLoadLessons || _isLoadingLessons)">
+                            @if (_isLoadingLessons)
+                            {
+                                <span class="spinner-border spinner-border-sm me-1"></span>
+                            }
+                            Load
+                        </button>
+                    </div>
+                </div>
+
+                @if (_isLoadingLessons)
+                {
+                    <div class="text-center py-3">
+                        <div class="spinner-border spinner-border-sm text-primary"></div>
+                    </div>
+                }
+                else if (lessons is null || !lessons.Any())
+                {
+                    <p class="text-muted">No lessons in this period.</p>
+                }
+                else
+                {
+                    <table class="table table-sm table-striped align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Date</th>
+                                <th>Time</th>
+                                <th>Duration</th>
+                                <th>Room</th>
+                                <th>Main teacher</th>
+                                <th>Substitute</th>
+                                <th>Cancelled</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var l in lessons.OrderBy(l => l.Date).ThenBy(l => l.StartTime))
+                            {
+                                <tr class="@(l.IsCancelled ? "table-danger" : "")">
+                                    <td>@l.Date</td>
+                                    <td>@l.StartTime.ToString(@"hh\:mm")</td>
+                                    <td>@l.Duration.ToString(@"hh\:mm")</td>
+                                    <td>@l.RoomId</td>
+                                    <td>@l.MainTeacherId</td>
+                                    <td>@(l.SubstituteTeacherId?.ToString() ?? "-")</td>
+                                    <td>@(l.IsCancelled ? "Yes" : "No")</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </section>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public Guid GroupId { get; set; }
+
+    private GroupModel? group;
+    private bool isLoading;
+
+    private bool isEditingName;
+    private string? editName;
+
+    private StudentTableDataSource? _studentsDataSource;
+
+    private GroupScheduleRuleModel[]? scheduleRules;
+    private LessonModel[]? lessons;
+
+    private DateTime fromDate = DateTime.Today.AddDays(-7);
+    private DateTime toDate = DateTime.Today.AddDays(7);
+
+    private bool _isSaving;
+    private bool _isDeleting;
+    private bool _isLoadingRules;
+    private bool _isLoadingLessons;
+    private Guid? _removingTeacherId;
+
+    private bool CanLoadLessons => group is not null && fromDate <= toDate;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _studentsDataSource = new StudentTableDataSource(StudentApiClient, GroupId);
+        await LoadGroupAsync();
+        await LoadScheduleAsync();
+        await LoadLessonsAsync();
+    }
+
+    private async Task LoadGroupAsync()
+    {
+        isLoading = true;
+        group = null;
+        isEditingName = false;
+        editName = null;
+
+        try
+        {
+            group = await GroupApiClient.GetGroupByIdAsync(GroupId);
+            editName = group.Name;
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task LoadScheduleAsync()
+    {
+        _isLoadingRules = true;
+
+        try
+        {
+            scheduleRules = await GroupScheduleApiClient.GetRulesAsync(GroupId);
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError($"Schedule rules yüklənmədi: {ex.Message}");
+        }
+        finally
+        {
+            _isLoadingRules = false;
+        }
+    }
+
+    private async Task LoadLessonsAsync()
+    {
+        if (!CanLoadLessons)
+            return;
+
+        _isLoadingLessons = true;
+
+        try
+        {
+            var from = DateOnly.FromDateTime(fromDate);
+            var to = DateOnly.FromDateTime(toDate);
+
+            lessons = await LessonApiClient.GetLessonsForGroupAsync(GroupId, from, to);
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError($"Dərslər yüklənmədi: {ex.Message}");
+        }
+        finally
+        {
+            _isLoadingLessons = false;
+        }
+    }
+
+    private void GoBack()
+    {
+        var basePrefix = Navigation.Uri.Contains("/Manager/", StringComparison.OrdinalIgnoreCase)
+            ? "/Manager"
+            : "/Admin";
+        Navigation.NavigateTo($"{basePrefix}/Groups");
+    }
+
+    private void GoToRules()
+    {
+        var basePrefix = Navigation.Uri.Contains("/Manager/", StringComparison.OrdinalIgnoreCase)
+            ? "/Manager"
+            : "/Admin";
+        Navigation.NavigateTo($"{basePrefix}/Groups/{GroupId}/Rules");
+    }
+
+    private void StartEditName()
+    {
+        isEditingName = true;
+        editName = group?.Name;
+    }
+
+    private void CancelEditName()
+    {
+        isEditingName = false;
+        editName = group?.Name;
+    }
+
+    private async Task SaveNameAsync()
+    {
+        if (group is null || string.IsNullOrWhiteSpace(editName))
+        {
+            Toast.ShowWarning("Qrup adı boş ola bilməz.");
+            return;
+        }
+
+        _isSaving = true;
+
+        try
+        {
+            await GroupApiClient.UpdateGroupAsync(group.Id, new UpdateGroupRequest
+            {
+                Name = editName
+            });
+
+            group.Name = editName;
+            isEditingName = false;
+            Toast.ShowSuccess("Qrup adı yeniləndi.");
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private async Task DeleteGroupAsync()
+    {
+        if (group is null)
+            return;
+
+        _isDeleting = true;
+
+        try
+        {
+            await GroupApiClient.DeleteGroupAsync(group.Id);
+            Toast.ShowSuccess("Qrup silindi.");
+            GoBack();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isDeleting = false;
+        }
+    }
+
+    private void OpenStudent(StudentTableItem student)
+    {
+        var basePrefix = Navigation.Uri.Contains("/Manager/", StringComparison.OrdinalIgnoreCase)
+            ? "/Manager"
+            : "/Admin";
+        Navigation.NavigateTo($"{basePrefix}/Students/{student.Id}");
+    }
+
+    private async Task RemoveTeacherFromGroupAsync(Guid teacherId)
+    {
+        if (group is null)
+            return;
+
+        _removingTeacherId = teacherId;
+
+        try
+        {
+            await GroupApiClient.RemoveTeacherFromGroupAsync(group.Id, teacherId);
+            Toast.ShowSuccess("Müəllim qrupdan çıxarıldı.");
+            await LoadGroupAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _removingTeacherId = null;
+        }
+    }
+}

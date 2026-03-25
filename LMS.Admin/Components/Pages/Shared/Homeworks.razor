@@ -1,0 +1,489 @@
+﻿@page "/Teacher/Homeworks"
+@attribute [Authorize(Roles = "Teacher")]
+@inject HomeworkApiClient HomeworkClient
+@inject GroupApiClient GroupClient
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@inject ToastService Toast
+
+<h3 class="mb-3">
+    <span class="bi bi-journal-text me-2"></span>
+    Ev Tapşırıqları
+</h3>
+
+<div class="row mb-3">
+    <div class="col-md-4">
+        <label class="form-label">Qrup</label>
+        <select class="form-select" @bind="_selectedGroupId" @bind:after="LoadHomeworksAsync">
+            <option value="">-- Bütün qruplar --</option>
+            @foreach (var group in _groups)
+            {
+                <option value="@group.Id">@group.Name</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-3">
+        <label class="form-label">Status</label>
+        <select class="form-select" @bind="_activeOnly" @bind:after="LoadHomeworksAsync">
+            <option value="">Hamısı</option>
+            <option value="true">Aktiv</option>
+            <option value="false">Bitmiş</option>
+        </select>
+    </div>
+    <div class="col-md-5 d-flex align-items-end">
+        <button class="btn btn-success" @onclick="OpenCreateModal">
+            <span class="bi bi-plus-lg me-1"></span> Yeni tapşırıq
+        </button>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        @if (_isLoading)
+        {
+            <div class="text-center py-4">
+                <div class="spinner-border text-primary"></div>
+            </div>
+        }
+        else if (!_homeworks.Items.Any())
+        {
+            <p class="text-muted text-center py-4">Ev tapşırığı tapılmadı.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Başlıq</th>
+                            <th>Qrup</th>
+                            <th>Deadline</th>
+                            <th>Təslim</th>
+                            <th>Qiymət</th>
+                            <th>Gözləyən</th>
+                            <th style="width: 150px;">Əməliyyat</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var hw in _homeworks.Items)
+                        {
+                            var isExpired = hw.Deadline < DateTime.UtcNow;
+                            <tr class="@(isExpired ? "table-secondary" : "")">
+                                <td>
+                                    <strong>@hw.Title</strong>
+                                    @if (!string.IsNullOrEmpty(hw.FileName))
+                                    {
+                                        <br>
+                                        <small class="text-muted">📎 @hw.FileName</small>
+                                    }
+                                </td>
+                                <td>@hw.GroupName</td>
+                                <td>
+                                    <span class="@(isExpired ? "text-danger" : "")">
+                                        @hw.Deadline.ToString("dd.MM.yyyy")
+                                    </span>
+                                    @if (isExpired)
+                                    {
+                                        <span class="badge bg-danger ms-1">Bitib</span>
+                                    }
+                                </td>
+                                <td><span class="badge bg-info">@hw.TotalSubmissions</span></td>
+                                <td><span class="badge bg-success">@hw.GradedSubmissions</span></td>
+                                <td>
+                                    @if (hw.PendingSubmissions > 0)
+                                    {
+                                        <span class="badge bg-warning text-dark">@hw.PendingSubmissions</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">0</span>
+                                    }
+                                </td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <button class="btn btn-outline-primary" title="Bax" @onclick="() => ViewHomework(hw.Id)">
+                                            <span class="bi bi-eye"></span>
+                                        </button>
+                                        <button class="btn btn-outline-secondary" title="Yüklə"
+                                                @onclick="() => DownloadHomeworkFile(hw.Id, hw.FileName)"
+                                                disabled="@(_downloadingId == hw.Id)">
+                                            @if (_downloadingId == hw.Id)
+                                            {
+                                                <span class="spinner-border spinner-border-sm"></span>
+                                            }
+                                            else
+                                            {
+                                                <span class="bi bi-download"></span>
+                                            }
+                                        </button>
+                                        <button class="btn btn-outline-warning" title="Redaktə" @onclick="() => OpenEditModal(hw)">
+                                            <span class="bi bi-pencil"></span>
+                                        </button>
+                                        <button class="btn btn-outline-danger" title="Sil" @onclick="() => ConfirmDelete(hw)">
+                                            <span class="bi bi-trash"></span>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+@if (_showFormModal)
+{
+    <div class="modal fade show d-block" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">@(_isEditing ? "Tapşırığı redaktə et" : "Yeni tapşırıq")</h5>
+                    <button type="button" class="btn-close" @onclick="CloseFormModal" disabled="@_isSaving"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label">Başlıq <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" @bind="_formTitle" />
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label">Qrup <span class="text-danger">*</span></label>
+                            <select class="form-select" @bind="_formGroupId" disabled="@_isEditing">
+                                <option value="">-- Seçin --</option>
+                                @foreach (var group in _groups)
+                                {
+                                    <option value="@group.Id">@group.Name</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label">Deadline <span class="text-danger">*</span></label>
+                            <input type="date" class="form-control" @bind="_formDeadlineDate" />
+                            <small class="text-muted">Seçilən günün 23:59-da bitəcək</small>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label">Şərh</label>
+                            <textarea class="form-control" rows="3" @bind="_formComment"></textarea>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label">
+                                Fayl @if (!_isEditing)
+                                {
+                                    <span class="text-danger">*</span>
+                                }
+                            </label>
+                            <InputFile class="form-control" OnChange="OnFileSelected" />
+                            @if (_formFile is not null)
+                            {
+                                <small class="text-success"><span class="bi bi-check-circle"></span> @_formFile.Name</small>
+                            }
+                            @if (_isEditing && _editingHomework is not null)
+                            {
+                                <small class="text-muted d-block">Mövcud fayl: @_editingHomework.FileName</small>
+                            }
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @onclick="CloseFormModal" disabled="@_isSaving">Ləğv et</button>
+                    <button type="button" class="btn btn-primary" @onclick="SaveHomeworkAsync" disabled="@_isSaving">
+                        @if (_isSaving)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1"></span>
+                        }
+                        @(_isEditing ? "Yadda saxla" : "Yarat")
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (_homeworkToDelete is not null)
+{
+    <div class="modal fade show d-block" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title">
+                        <span class="bi bi-exclamation-triangle me-2"></span>
+                        Silməyi təsdiqləyin
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="CancelDelete" disabled="@_isDeleting"></button>
+                </div>
+                <div class="modal-body">
+                    <p><strong>@_homeworkToDelete.Title</strong> tapşırığını silmək istəyirsiniz?</p>
+                    <div class="alert alert-warning mb-0">
+                        <small>
+                            <strong>Diqqət:</strong> Bu əməliyyat bütün tələbə cavablarını (submissions) da siləcək!
+                        </small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" @onclick="CancelDelete" disabled="@_isDeleting">Ləğv et</button>
+                    <button class="btn btn-danger" @onclick="DeleteHomeworkAsync" disabled="@_isDeleting">
+                        @if (_isDeleting)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1"></span>
+                        }
+                        Sil
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private Page<HomeworkModel> _homeworks = new();
+    private List<GroupModel> _groups = [];
+
+    private int _skip = 0;
+    private int _take = 20;
+    private Guid? _selectedGroupId;
+    private bool? _activeOnly;
+
+    private bool _isLoading = true;
+    private Guid? _downloadingId;
+
+    private bool _showFormModal;
+    private bool _isEditing;
+    private bool _isSaving;
+    private string _formTitle = string.Empty;
+    private string? _formComment;
+    private DateOnly? _formDeadlineDate;
+    private Guid? _formGroupId;
+    private Guid? _formLessonId;
+    private IBrowserFile? _formFile;
+    private HomeworkModel? _editingHomework;
+
+    private HomeworkModel? _homeworkToDelete;
+    private bool _isDeleting;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadGroupsAsync();
+        await LoadHomeworksAsync();
+    }
+
+    private async Task LoadGroupsAsync()
+    {
+        try
+        {
+            var page = await GroupClient.GetTeacherGroupsAsync(0, 100);
+            _groups = page.Items.ToList();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError($"Qruplar yüklənmədi: {ex.Message}");
+        }
+    }
+
+    private async Task LoadHomeworksAsync()
+    {
+        _isLoading = true;
+
+        try
+        {
+            _homeworks = await HomeworkClient.GetTeacherHomeworksAsync(_skip, _take, _selectedGroupId, _activeOnly);
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError($"Tapşırıqlar yüklənmədi: {ex.Message}");
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void ViewHomework(Guid homeworkId)
+    {
+        Navigation.NavigateTo($"/Teacher/Homeworks/{homeworkId}");
+    }
+
+    private async Task DownloadHomeworkFile(Guid homeworkId, string? fileName)
+    {
+        _downloadingId = homeworkId;
+
+        try
+        {
+            var (stream, downloadedFileName, contentType) = await HomeworkClient.DownloadHomeworkFileAsync(homeworkId);
+
+            using var memoryStream = new MemoryStream();
+            await stream.CopyToAsync(memoryStream);
+            var bytes = memoryStream.ToArray();
+            var base64 = Convert.ToBase64String(bytes);
+
+            await JS.InvokeVoidAsync("downloadFile", downloadedFileName, base64, contentType);
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _downloadingId = null;
+        }
+    }
+
+    private static string GetMimeType(string fileName)
+    {
+        var ext = Path.GetExtension(fileName).ToLowerInvariant();
+        return ext switch
+        {
+            ".pdf" => "application/pdf",
+            ".doc" => "application/msword",
+            ".docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            ".xls" => "application/vnd.ms-excel",
+            ".xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            ".png" => "image/png",
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".zip" => "application/zip",
+            _ => "application/octet-stream"
+        };
+    }
+
+    private void OpenCreateModal()
+    {
+        _formTitle = string.Empty;
+        _formComment = null;
+        _formDeadlineDate = DateOnly.FromDateTime(DateTime.Today.AddDays(7));
+        _formGroupId = null;
+        _formLessonId = null;
+        _formFile = null;
+        _isEditing = false;
+        _editingHomework = null;
+        _showFormModal = true;
+    }
+
+    private void OpenEditModal(HomeworkModel hw)
+    {
+        _formTitle = hw.Title;
+        _formComment = hw.Comment;
+        _formDeadlineDate = DateOnly.FromDateTime(hw.Deadline);
+        _formGroupId = hw.GroupId;
+        _formLessonId = hw.LessonId;
+        _formFile = null;
+        _isEditing = true;
+        _editingHomework = hw;
+        _showFormModal = true;
+    }
+
+    private void CloseFormModal()
+    {
+        _showFormModal = false;
+        _editingHomework = null;
+        _formFile = null;
+    }
+
+    private void OnFileSelected(InputFileChangeEventArgs e)
+    {
+        _formFile = e.File;
+    }
+
+    private async Task SaveHomeworkAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_formTitle))
+        {
+            Toast.ShowWarning("Başlıq daxil edin");
+            return;
+        }
+
+        if (!_isEditing && !_formGroupId.HasValue)
+        {
+            Toast.ShowWarning("Qrup seçin");
+            return;
+        }
+
+        if (!_isEditing && _formFile is null)
+        {
+            Toast.ShowWarning("Fayl seçin");
+            return;
+        }
+
+        if (!_formDeadlineDate.HasValue)
+        {
+            Toast.ShowWarning("Deadline seçin");
+            return;
+        }
+
+        _isSaving = true;
+
+        try
+        {
+            var deadlineDateTime = _formDeadlineDate.Value.ToDateTime(TimeOnly.MinValue);
+
+            if (_isEditing && _editingHomework is not null)
+            {
+                Stream? fileStream = null;
+                string? fileName = null;
+
+                if (_formFile is not null)
+                {
+                    fileStream = _formFile.OpenReadStream(maxAllowedSize: 50 * 1024 * 1024);
+                    fileName = _formFile.Name;
+                }
+
+                await HomeworkClient.UpdateHomeworkAsync(_editingHomework.Id, _formTitle, _formComment, deadlineDateTime, _formLessonId, fileStream, fileName);
+                Toast.ShowSuccess("Tapşırıq yeniləndi");
+            }
+            else
+            {
+                using var fileStream = _formFile!.OpenReadStream(maxAllowedSize: 50 * 1024 * 1024);
+                await HomeworkClient.CreateHomeworkAsync(_formTitle, _formComment, deadlineDateTime, _formGroupId!.Value, _formLessonId, fileStream, _formFile.Name);
+                Toast.ShowSuccess("Tapşırıq yaradıldı");
+            }
+
+            CloseFormModal();
+            await LoadHomeworksAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private void ConfirmDelete(HomeworkModel hw)
+    {
+        _homeworkToDelete = hw;
+    }
+
+    private void CancelDelete()
+    {
+        _homeworkToDelete = null;
+    }
+
+    private async Task DeleteHomeworkAsync()
+    {
+        if (_homeworkToDelete is null) return;
+
+        _isDeleting = true;
+
+        try
+        {
+            await HomeworkClient.DeleteHomeworkAsync(_homeworkToDelete.Id);
+            Toast.ShowSuccess($"'{_homeworkToDelete.Title}' tapşırığı silindi");
+            _homeworkToDelete = null;
+            await LoadHomeworksAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isDeleting = false;
+        }
+    }
+}

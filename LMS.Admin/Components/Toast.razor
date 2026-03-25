@@ -1,0 +1,88 @@
+@inject ToastService ToastService
+@implements IDisposable
+
+<div class="toast-container @GetPositionClass()">
+    @foreach (var toast in _toasts)
+    {
+        <div class="toast @GetTypeClass(toast.Type)" @key="toast.Id">
+            <div>@toast.Message</div>
+            <button class="toast-close" @onclick="() => Remove(toast)">×</button>
+            <div class="toast-progress" style="animation-duration:@(toast.Duration)ms"></div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public ToastPositions toastPosition { get; set; } = ToastPositions.BottomRight;
+
+    private List<ToastModel> _toasts = new();
+    private const int MaxToasts = 5;
+
+    protected override void OnInitialized()
+    {
+        ToastService.OnShow += ShowToast;
+    }
+
+    private void ShowToast(string message, ToastTypes type, int duration)
+    {
+        InvokeAsync(async () =>
+        {
+            if (_toasts.Count >= MaxToasts)
+                _toasts.RemoveAt(0);
+
+            var toast = new ToastModel
+            {
+                Message = message,
+                Type = type,
+                Duration = duration
+            };
+
+            _toasts.Add(toast);
+            StateHasChanged();
+
+            await Task.Delay(duration);
+            _toasts.RemoveAll(t => t.Id == toast.Id);
+            StateHasChanged();
+        });
+    }
+
+    private void Remove(ToastModel toast)
+    {
+        _toasts.RemoveAll(t => t.Id == toast.Id);
+        StateHasChanged();
+    }
+
+    private string GetTypeClass(ToastTypes type) => type switch
+    {
+        ToastTypes.Success => "toast-success",
+        ToastTypes.Warning => "toast-warning",
+        ToastTypes.Error => "toast-error",
+        _ => "toast-info"
+    };
+
+    private string GetPositionClass() => toastPosition switch
+    {
+        ToastPositions.TopLeft => "top-left",
+        ToastPositions.BottomLeft => "bottom-left",
+        ToastPositions.BottomRight => "bottom-right",
+        _ => "top-right"
+    };
+
+    public void Dispose()
+    {
+        ToastService.OnShow -= ShowToast;
+    }
+
+    public void ShowSuccess(string message, int duration = 5000) =>
+        ShowToast(message, ToastTypes.Success, duration);
+
+    public void ShowError(string message, int duration = 5000) =>
+        ShowToast(message, ToastTypes.Error, duration);
+
+    public void ShowWarning(string message, int duration = 5000) =>
+        ShowToast(message, ToastTypes.Warning, duration);
+
+    public void ShowInfo(string message, int duration = 5000) =>
+        ShowToast(message, ToastTypes.Info, duration);
+}

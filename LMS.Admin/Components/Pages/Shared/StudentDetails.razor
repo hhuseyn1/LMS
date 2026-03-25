@@ -1,0 +1,410 @@
+﻿@page "/Admin/Students/{StudentId:guid}"
+@page "/Manager/Students/{StudentId:guid}"
+@attribute [Authorize(Roles = "Admin,Manager")]
+@inject NavigationManager Navigation
+@inject StudentApiClient StudentApiClient
+@inject GroupApiClient GroupApiClient
+@inject AuthenticationApiClient AuthApiClient
+@inject ToastService Toast
+
+<h3>Student details</h3>
+
+@if (isLoading)
+{
+    <div class="d-flex justify-content-center py-5">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+    </div>
+}
+else if (student is null)
+{
+    <div class="alert alert-warning">Student not found.</div>
+}
+else
+{
+    <div class="mb-3">
+        <button class="btn btn-link" @onclick="GoBack">
+            <span class="bi bi-arrow-left"></span> Back to students
+        </button>
+    </div>
+
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <div>
+                <h5 class="mb-0">@student.Name @student.Surname</h5>
+                <small class="text-muted">Id: @student.Id</small>
+            </div>
+            <div>
+                @if (!isEditingInfo)
+                {
+                    <button class="btn btn-sm btn-warning me-2"
+                            @onclick="OpenResetPasswordModal"
+                            title="Şifrə sıfırla">
+                        <span class="bi bi-key me-1"></span>
+                        Reset Password
+                    </button>
+                    <button class="btn btn-sm btn-primary me-2" @onclick="StartEditInfo">
+                        <span class="bi bi-pencil me-1"></span>
+                        Edit
+                    </button>
+                    <button class="btn btn-sm btn-danger" @onclick="DeleteStudentAsync" disabled="@_isDeleting">
+                        @if (_isDeleting)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1"></span>
+                        }
+                        <span class="bi bi-trash me-1"></span>
+                        Delete
+                    </button>
+                }
+                else
+                {
+                    <button class="btn btn-sm btn-success me-2" @onclick="SaveInfoAsync" disabled="@_isSaving">
+                        @if (_isSaving)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1"></span>
+                        }
+                        Save
+                    </button>
+                    <button class="btn btn-sm btn-secondary" @onclick="CancelEditInfo" disabled="@_isSaving">
+                        Cancel
+                    </button>
+                }
+            </div>
+        </div>
+
+        <div class="card-body">
+            <div class="row mb-3">
+                <div class="col-md-6 mb-2">
+                    <label class="form-label">Name</label>
+                    @if (isEditingInfo)
+                    {
+                        <input class="form-control" @bind="editName" />
+                    }
+                    else
+                    {
+                        <p class="form-control-plaintext">@student.Name</p>
+                    }
+                </div>
+                <div class="col-md-6 mb-2">
+                    <label class="form-label">Surname</label>
+                    @if (isEditingInfo)
+                    {
+                        <input class="form-control" @bind="editSurname" />
+                    }
+                    else
+                    {
+                        <p class="form-control-plaintext">@student.Surname</p>
+                    }
+                </div>
+            </div>
+
+            <div class="row mb-3">
+                <div class="col-md-6 mb-2">
+                    <label class="form-label">Patronymic</label>
+                    @if (isEditingInfo)
+                    {
+                        <input class="form-control" @bind="editPatronymic" />
+                    }
+                    else
+                    {
+                        <p class="form-control-plaintext">@student.Patronymic</p>
+                    }
+                </div>
+                <div class="col-md-6 mb-2">
+                    <label class="form-label">Phone</label>
+                    @if (isEditingInfo)
+                    {
+                        <input class="form-control" @bind="editPhoneNumber" />
+                    }
+                    else
+                    {
+                        <p class="form-control-plaintext">@student.PhoneNumber</p>
+                    }
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Email</label>
+                <p class="form-control-plaintext">@student.Email</p>
+            </div>
+
+            <hr />
+
+            <h5>Group</h5>
+
+            <div class="mb-2">
+                <label class="form-label">Current group</label>
+                <p class="form-control-plaintext">
+                    @(student.GroupName ?? "No group")
+                </p>
+            </div>
+
+            <div class="row mb-3">
+                <div class="col-md-8">
+                    <label class="form-label">Change group</label>
+                    <select class="form-select" @bind="_selectedGroupIdToAssign">
+                        <option value="">-- select group --</option>
+                        @foreach (var g in _allGroups)
+                        {
+                            <option value="@g.Id">@g.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4 d-flex align-items-end">
+                    <button class="btn btn-outline-primary w-100"
+                            @onclick="AssignToGroupAsync"
+                            disabled="@(string.IsNullOrWhiteSpace(_selectedGroupIdToAssign) || _isAssigning)">
+                        @if (_isAssigning)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1"></span>
+                        }
+                        Assign
+                    </button>
+                </div>
+            </div>
+
+            <div>
+                <button class="btn btn-outline-danger"
+                        @onclick="RemoveFromGroupAsync"
+                        disabled="@(student.GroupId == null || _isRemovingFromGroup)">
+                    @if (_isRemovingFromGroup)
+                    {
+                        <span class="spinner-border spinner-border-sm me-1"></span>
+                    }
+                    Remove from group
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+<ResetPasswordModal IsVisible="_showResetPasswordModal"
+                    Id="StudentId"
+                    UserName="@student?.Name"
+                    UserSurname="@student?.Surname"
+                    UserEmail="@student?.Email"
+                    UserRole="Student"
+                    OnClose="CloseResetPasswordModal"
+                    OnSuccess="HandleResetPasswordAsync" />
+
+@code {
+    [Parameter]
+    public Guid StudentId { get; set; }
+
+    private StudentModel? student;
+    private bool isLoading;
+
+    private bool isEditingInfo;
+    private string? editName;
+    private string? editSurname;
+    private string? editPatronymic;
+    private string? editPhoneNumber;
+
+    private List<GroupModel> _allGroups = new();
+    private string? _selectedGroupIdToAssign;
+
+    private bool _isSaving;
+    private bool _isDeleting;
+    private bool _isAssigning;
+    private bool _isRemovingFromGroup;
+    private bool _showResetPasswordModal;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadStudentAsync();
+    }
+
+    private async Task LoadStudentAsync()
+    {
+        isLoading = true;
+        student = null;
+        isEditingInfo = false;
+        StateHasChanged();
+
+        try
+        {
+            student = await StudentApiClient.GetStudentByIdAsync(StudentId);
+
+            editName = student.Name;
+            editSurname = student.Surname;
+            editPatronymic = student.Patronymic;
+            editPhoneNumber = student.PhoneNumber;
+
+            var groupsPage = await GroupApiClient.GetGroupsAsync(0, 1000);
+            _allGroups = groupsPage.Items.ToList();
+
+            _selectedGroupIdToAssign = student.GroupId?.ToString();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void GoBack()
+    {
+        var relativeUri = Navigation.ToBaseRelativePath(Navigation.Uri);
+        var isManager = relativeUri.StartsWith("Manager", StringComparison.OrdinalIgnoreCase);
+        var basePrefix = isManager ? "/Manager" : "/Admin";
+        Navigation.NavigateTo($"{basePrefix}/Students");
+    }
+
+    private void StartEditInfo()
+    {
+        if (student is null) return;
+
+        isEditingInfo = true;
+        editName = student.Name;
+        editSurname = student.Surname;
+        editPatronymic = student.Patronymic;
+        editPhoneNumber = student.PhoneNumber;
+    }
+
+    private void CancelEditInfo()
+    {
+        isEditingInfo = false;
+        editName = student?.Name;
+        editSurname = student?.Surname;
+        editPatronymic = student?.Patronymic;
+        editPhoneNumber = student?.PhoneNumber;
+    }
+
+    private async Task SaveInfoAsync()
+    {
+        if (student is null) return;
+
+        _isSaving = true;
+
+        try
+        {
+            await StudentApiClient.UpdateStudentAsync(student.Id, new UpdateStudentRequest
+            {
+                Name = editName,
+                Surname = editSurname,
+                Patronymic = editPatronymic,
+                PhoneNumber = editPhoneNumber
+            });
+
+            student.Name = editName;
+            student.Surname = editSurname;
+            student.Patronymic = editPatronymic;
+            student.PhoneNumber = editPhoneNumber;
+
+            isEditingInfo = false;
+            Toast.ShowSuccess("Tələbə məlumatları yeniləndi.");
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private async Task DeleteStudentAsync()
+    {
+        if (student is null) return;
+
+        _isDeleting = true;
+
+        try
+        {
+            await StudentApiClient.DeleteStudentAsync(student.Id);
+            Toast.ShowSuccess("Tələbə silindi.");
+            GoBack();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isDeleting = false;
+        }
+    }
+
+    private async Task AssignToGroupAsync()
+    {
+        if (student is null || string.IsNullOrWhiteSpace(_selectedGroupIdToAssign))
+            return;
+
+        if (!Guid.TryParse(_selectedGroupIdToAssign, out var groupId))
+            return;
+
+        _isAssigning = true;
+
+        try
+        {
+            await StudentApiClient.AssignToGroupAsync(student.Id, groupId);
+            Toast.ShowSuccess("Tələbə qrupa təyin edildi.");
+            await LoadStudentAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isAssigning = false;
+        }
+    }
+
+    private async Task RemoveFromGroupAsync()
+    {
+        if (student is null || student.GroupId is null)
+            return;
+
+        _isRemovingFromGroup = true;
+
+        try
+        {
+            await StudentApiClient.RemoveFromGroupAsync(student.Id);
+            Toast.ShowSuccess("Tələbə qrupdan çıxarıldı.");
+            await LoadStudentAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isRemovingFromGroup = false;
+        }
+    }
+
+    private void OpenResetPasswordModal()
+    {
+        _showResetPasswordModal = true;
+    }
+
+    private void CloseResetPasswordModal()
+    {
+        _showResetPasswordModal = false;
+    }
+
+    private async Task HandleResetPasswordAsync(string newPassword)
+    {
+        try
+        {
+            var request = new ResetPasswordRequest
+            {
+                NewPassword = newPassword
+            };
+
+            await AuthApiClient.ResetPasswordAsync(StudentId, request);
+            Toast.ShowSuccess($"{student?.Name} {student?.Surname} üçün şifrə uğurla sıfırlandı!");
+            _showResetPasswordModal = false;
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError($"Xəta: {ex.Message}");
+        }
+    }
+}

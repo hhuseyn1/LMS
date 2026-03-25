@@ -1,0 +1,37 @@
+@typeparam TItem
+
+@code{
+    [CascadingParameter]
+    protected Table<TItem>? Table { get; set; }
+
+    [Parameter]
+    public string Key { get; set; } = string.Empty;
+
+    [Parameter]
+    public string Title { get; set; } = string.Empty;
+
+    [Parameter]
+    public bool IsFilterable { get; set; }
+
+    [Parameter]
+    public bool IsSortable { get; set; }
+
+    public PropertyInfo? PropertyInfo { get; set; }
+
+    public TypeCode? TypeCode { get; set; }
+
+    protected override void OnInitialized()
+    {
+        if(Table is null)
+            return;
+
+        PropertyInfo = typeof(TItem).GetProperty(Key);
+
+        if(PropertyInfo is null)
+            return;
+
+        TypeCode = Type.GetTypeCode(PropertyInfo.PropertyType);
+
+        Table.AddColumn(this);
+    }
+}

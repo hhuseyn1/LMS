@@ -1,0 +1,215 @@
+﻿@page "/Admin/Students"
+@page "/Manager/Students"
+@attribute [Authorize(Roles = "Admin,Manager")]
+@inject NavigationManager Navigation
+@inject StudentApiClient StudentApiClient
+@inject GroupApiClient GroupApiClient
+@inject ToastService Toast
+
+<h3>Students</h3>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <button class="btn btn-success" @onclick="ToggleCreateForm">
+        <span class="bi bi-plus-lg me-1"></span> Create student
+    </button>
+
+    <div class="input-group" style="max-width: 300px;">
+        <span class="input-group-text">Search</span>
+        <input class="form-control"
+               @bind="studentSearch"
+               @bind:event="oninput"
+               placeholder="Search students..." />
+        <button class="btn btn-outline-secondary" @onclick="ApplySearch">
+            Go
+        </button>
+        <button class="btn btn-outline-secondary"
+                @onclick="ClearSearch"
+                disabled="@string.IsNullOrWhiteSpace(studentSearch)">
+            X
+        </button>
+    </div>
+</div>
+
+@if (showCreateForm)
+{
+    <div class="card mb-3">
+        <div class="card-body">
+            <h5 class="card-title">New student</h5>
+
+            <div class="row">
+                <div class="col-md-6 mb-2">
+                    <label class="form-label">Name</label>
+                    <input class="form-control" @bind="createName" />
+                </div>
+                <div class="col-md-6 mb-2">
+                    <label class="form-label">Surname</label>
+                    <input class="form-control" @bind="createSurname" />
+                </div>
+            </div>
+
+            <div class="mb-2">
+                <label class="form-label">Email</label>
+                <input class="form-control" @bind="createEmail" type="email" />
+            </div>
+
+            <div class="mb-2">
+                <label class="form-label">Password</label>
+                <input class="form-control" @bind="createPassword" type="password" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Group</label>
+                <select class="form-select" @bind="createGroupId">
+                    <option value="">-- select group --</option>
+                    @foreach (var g in _groups)
+                    {
+                        <option value="@g.Id">@g.Name</option>
+                    }
+                </select>
+            </div>
+
+            <div>
+                <button class="btn btn-success me-2"
+                        @onclick="CreateStudentAsync"
+                        disabled="@(!CanCreateStudent || _isCreating)">
+                    @if (_isCreating)
+                    {
+                        <span class="spinner-border spinner-border-sm me-1"></span>
+                    }
+                    Save
+                </button>
+                <button class="btn btn-secondary" @onclick="CancelCreate" disabled="@_isCreating">
+                    Cancel
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+<Table TItem="StudentTableItem"
+       DataSource="_dataSource"
+       OnClick="OpenStudent">
+    <Columns>
+        <Column TItem="StudentTableItem" Key="FullName" Title="Full Name" IsSortable="true" />
+        <Column TItem="StudentTableItem" Key="Group" Title="Group"/>
+        <Column TItem="StudentTableItem" Key="Name" Title="Name" IsSortable="true" />
+        <Column TItem="StudentTableItem" Key="Surname" Title="Surname" IsSortable="true" />
+        <Column TItem="StudentTableItem" Key="Patronymic" Title="Patronymic"  />
+        <Column TItem="StudentTableItem" Key="PhoneNumber" Title="PhoneNumber" />
+        <Column TItem="StudentTableItem" Key="Email" Title="Email" IsSortable="true" />
+        <Column TItem="StudentTableItem" Key="Created" Title="Created" IsSortable="true" />
+    </Columns>
+</Table>
+
+@code {
+    private StudentTableDataSource? _dataSource;
+    private bool _isCreating;
+
+    private bool showCreateForm;
+    private string? createName;
+    private string? createSurname;
+    private string? createEmail;
+    private string? createPassword;
+    private string? createGroupId;
+
+    private List<GroupModel> _groups = new();
+    private string? studentSearch;
+
+    private bool CanCreateStudent =>
+        !string.IsNullOrWhiteSpace(createName) &&
+        !string.IsNullOrWhiteSpace(createSurname) &&
+        !string.IsNullOrWhiteSpace(createEmail) &&
+        !string.IsNullOrWhiteSpace(createPassword) &&
+        !string.IsNullOrWhiteSpace(createGroupId);
+
+    protected override async Task OnInitializedAsync()
+    {
+        _dataSource = new StudentTableDataSource(StudentApiClient, studentSearch);
+
+        try
+        {
+            var groupsPage = await GroupApiClient.GetGroupsAsync(0, 1000);
+            _groups = groupsPage.Items.ToList();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+    }
+
+    private void ToggleCreateForm()
+    {
+        showCreateForm = !showCreateForm;
+        if (showCreateForm)
+        {
+            createName = createSurname = createEmail = createPassword = createGroupId = null;
+        }
+    }
+
+    private void CancelCreate()
+    {
+        showCreateForm = false;
+        createName = createSurname = createEmail = createPassword = createGroupId = null;
+    }
+
+    private async Task CreateStudentAsync()
+    {
+        if (!CanCreateStudent)
+            return;
+
+        if (!Guid.TryParse(createGroupId, out var groupId))
+        {
+            Toast.ShowWarning("Invalid group.");
+            return;
+        }
+
+        _isCreating = true;
+
+        try
+        {
+            var request = new CreateStudentRequest
+            {
+                Name = createName!,
+                Surname = createSurname!,
+                Email = createEmail!,
+                Password = createPassword!,
+                GroupId = groupId
+            };
+
+            await StudentApiClient.CreateStudentAsync(request);
+
+            Toast.ShowSuccess($"Tələbə yaradıldı: {createName} {createSurname}");
+
+            showCreateForm = false;
+            createName = createSurname = createEmail = createPassword = createGroupId = null;
+            _dataSource = new StudentTableDataSource(StudentApiClient, studentSearch);
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isCreating = false;
+        }
+    }
+
+    private void ApplySearch()
+    {
+        _dataSource = new StudentTableDataSource(StudentApiClient, studentSearch);
+    }
+
+    private void ClearSearch()
+    {
+        studentSearch = null;
+        _dataSource = new StudentTableDataSource(StudentApiClient, studentSearch);
+    }
+
+    private void OpenStudent(StudentTableItem student)
+    {
+        var relativeUri = Navigation.ToBaseRelativePath(Navigation.Uri);
+        var isManager = relativeUri.StartsWith("Manager", StringComparison.OrdinalIgnoreCase);
+        var basePrefix = isManager ? "/Manager" : "/Admin";
+        Navigation.NavigateTo($"{basePrefix}/Students/{student.Id}");
+    }
+}

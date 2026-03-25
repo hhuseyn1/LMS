@@ -1,0 +1,98 @@
+#Anchors
+x-general-blocks: &general-blocks
+    networks:
+        - custom-network
+    restart: unless-stopped
+    env_file:
+        - .env.${APP_ENV}
+
+# Compose
+name: LMS
+
+networks:
+    custom-network:
+        driver: bridge
+
+services:
+    admin:
+        container_name: ${APP_ENV}-lms.admin
+        <<: *general-blocks
+        image: admin:${APP_ENV}
+        build:
+            context: LMS.Admin/
+            args:
+                BASE_IMAGE: shared:${APP_ENV}
+        ports:
+            - "${ADMIN_HTTP_PORT}:80"
+        profiles:
+            - frontend
+
+    api:
+        container_name: ${APP_ENV}-lms.api
+        <<: *general-blocks
+        image: api:${APP_ENV}
+        build:
+            context: LMS.API/
+            args:
+                BASE_IMAGE: shared:${APP_ENV}
+        ports:
+            - "${API_HTTP_PORT}:8080"
+        profiles:
+            - backend
+
+    postgres:
+        container_name: ${APP_ENV}-lms.postgres
+        <<: *general-blocks
+        image: postgres:18
+        ports:
+            - "${POSTGRES_TCP_PORT}:5432"
+        volumes:
+            - ${POSTGRES_DIRECTORY}:/var/lib/postgresql/18/data
+        healthcheck:
+            # Check if Postgres is ready to accept connections
+            test: ["CMD-SHELL", "pg_isready -U postgres -h localhost"]
+            interval: 10s # run every 10 seconds
+            timeout: 5s # fail if no response within 5 seconds
+            retries: 5 # mark as unhealthy after 5 failed attempts
+            start_period: 20s # wait before starting checks
+        profiles:
+            - db
+
+    elasticsearch:
+        container_name: ${APP_ENV}-lms.elasticsearch
+        <<: *general-blocks
+        image: docker.elastic.co/elasticsearch/elasticsearch:9.1.0
+        environment:
+            - discovery.type=single-node
+            - xpack.security.enabled=false
+            - xpack.security.http.ssl.enabled=false
+        volumes:
+            - ${ELASTICSEARCH_DIRECTORY}:/usr/share/elasticsearch/data
+        ports:
+            - "${ELASTIC_TCP_PORT}:9200"
+        healthcheck:
+            # Check if Elasticsearch cluster is healthy
+            test:
+                [
+                    "CMD-SHELL",
+                    "curl -s http://localhost:9200/_cluster/health || exit 1",
+                ]
+            interval: 20s # How often to run the check
+            timeout: 10s # Time to wait for a response
+            retries: 5 # Number of consecutive failures before marking as unhealthy
+            start_period: 30s # Time to wait after container starts before starting healthchecks
+        profiles:
+            - db
+
+    kibana:
+        container_name: ${APP_ENV}-lms.kibana
+        <<: *general-blocks
+        image: docker.elastic.co/kibana/kibana:9.1.0
+        environment:
+            - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+        ports:
+            - "${KIBANA_HTTP_PORT}:5601"
+        depends_on:
+            - elasticsearch
+        profiles:
+            - db

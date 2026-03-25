@@ -1,0 +1,148 @@
+﻿@page "/Admin/Managers"
+@attribute [Authorize(Roles = "Admin")]
+@inject NavigationManager Navigation
+@inject ManagerApiClient ManagerApiClient
+@inject ToastService Toast
+
+<h3>Managers</h3>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <button class="btn btn-success" @onclick="ToggleCreateForm">
+        <span class="bi bi-plus-lg me-1"></span> Create manager
+    </button>
+</div>
+
+@if (showCreateForm)
+{
+    <div class="card mb-3">
+        <div class="card-body">
+            <h5 class="card-title">New manager</h5>
+
+            <div class="row">
+                <div class="col-md-6 mb-2">
+                    <label class="form-label">Name</label>
+                    <input class="form-control" @bind="createName" />
+                </div>
+                <div class="col-md-6 mb-2">
+                    <label class="form-label">Surname</label>
+                    <input class="form-control" @bind="createSurname" />
+                </div>
+            </div>
+
+            <div class="mb-2">
+                <label class="form-label">Email</label>
+                <input class="form-control" @bind="createEmail" type="email" />
+            </div>
+
+            <div class="mb-2">
+                <label class="form-label">Password</label>
+                <input class="form-control" @bind="createPassword" type="password" />
+            </div>
+
+            <div>
+                <button class="btn btn-success me-2"
+                        @onclick="CreateManagerAsync"
+                        disabled="@(!CanCreateManager || _isCreating)">
+                    @if (_isCreating)
+                    {
+                        <span class="spinner-border spinner-border-sm me-1"></span>
+                    }
+                    Save
+                </button>
+                <button class="btn btn-secondary" @onclick="CancelCreate" disabled="@_isCreating">
+                    Cancel
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+<Table TItem="ManagerTableItem"
+       DataSource="_dataSource"
+       OnClick="OpenManager">
+    <Columns>
+        <Column TItem="ManagerTableItem" Key="Name" Title="Name" IsSortable="true" />
+        <Column TItem="ManagerTableItem" Key="Surname" Title="Surname" IsSortable="true" />
+        <Column TItem="ManagerTableItem" Key="Patronymic" Title="Patronymic" />
+        <Column TItem="ManagerTableItem" Key="PhoneNumber" Title="Phone" />
+        <Column TItem="ManagerTableItem" Key="Email" Title="Email" IsSortable="true" />
+        <Column TItem="ManagerTableItem" Key="Created" Title="Created" IsSortable="true" />
+    </Columns>
+</Table>
+
+@code {
+    private ManagerTableDataSource? _dataSource;
+    private bool _isCreating;
+
+    private bool showCreateForm;
+    private string? createName;
+    private string? createSurname;
+    private string? createEmail;
+    private string? createPassword;
+
+    private bool CanCreateManager =>
+        !string.IsNullOrWhiteSpace(createName) &&
+        !string.IsNullOrWhiteSpace(createSurname) &&
+        !string.IsNullOrWhiteSpace(createEmail) &&
+        !string.IsNullOrWhiteSpace(createPassword);
+
+    protected override void OnInitialized()
+    {
+        _dataSource = new ManagerTableDataSource(ManagerApiClient);
+    }
+
+    private void ToggleCreateForm()
+    {
+        showCreateForm = !showCreateForm;
+        if (showCreateForm)
+        {
+            createName = createSurname = createEmail = createPassword = null;
+        }
+    }
+
+    private void CancelCreate()
+    {
+        showCreateForm = false;
+        createName = createSurname = createEmail = createPassword = null;
+    }
+
+    private async Task CreateManagerAsync()
+    {
+        if (!CanCreateManager)
+            return;
+
+        _isCreating = true;
+
+        try
+        {
+            var request = new CreateManagerRequest
+            {
+                Name = createName!,
+                Surname = createSurname!,
+                Email = createEmail!,
+                Password = createPassword!
+            };
+
+            await ManagerApiClient.CreateManagerAsync(request);
+
+            Toast.ShowSuccess($"Menecer yaradıldı: {createName} {createSurname}");
+
+            showCreateForm = false;
+            createName = createSurname = createEmail = createPassword = null;
+            _dataSource = new ManagerTableDataSource(ManagerApiClient);
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isCreating = false;
+        }
+    }
+
+    private void OpenManager(ManagerTableItem manager)
+    {
+        Navigation.NavigateTo($"/Admin/Managers/{manager.Id}");
+    }
+}
