@@ -1,0 +1,40 @@
+name: Build and deploy API
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET Core
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.x'
+
+      - name: Publish API
+        run: dotnet publish LMS.API/LMS.API.csproj -c Release -o ./publish -r linux-x64 --self-contained true
+
+      - name: Login to Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZUREAPPSERVICE_CLIENTID_C9E74BE9E8EF4979933FDBE5A81413C0 }}
+          tenant-id: ${{ secrets.AZUREAPPSERVICE_TENANTID_EC8FFE37532C47D5AAC989E920A0BE7D }}
+          subscription-id: ${{ secrets.AZUREAPPSERVICE_SUBSCRIPTIONID_EA2D7F42F2494E08BB30BF8BBF645FBD }}
+
+      - name: Deploy to Azure Web App
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: 'lms-api'
+          slot-name: 'Production'
+          package: ./publish
+          startup-command: 'dotnet /home/site/wwwroot/LMS.API.dll'
