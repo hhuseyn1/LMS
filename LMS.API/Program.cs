@@ -17,14 +17,11 @@ var builder = WebApplication.CreateBuilder(args);
 if (builder.Environment.IsProduction())
 {
     var keyVaultUrl = builder.Configuration["KeyVaultConfig:KeyVaultUrl"];
-    Console.WriteLine("********************************");
-    Console.WriteLine("Kod isledi1");
     if (!string.IsNullOrEmpty(keyVaultUrl))
     {
         var credential = new ManagedIdentityCredential();
         
         builder.Configuration.AddAzureKeyVault(new Uri(keyVaultUrl), credential);
-        Console.WriteLine("Kod isledi2");
     }
 }
 
