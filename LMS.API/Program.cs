@@ -16,7 +16,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 if (builder.Environment.IsProduction())
 {
-    var keyVaultUrl = builder.Configuration["KeyVaultConfig__KeyVaultUrl"];
+    var keyVaultUrl = builder.Configuration["KeyVaultConfig:KeyVaultUrl"];
     Console.WriteLine("********************************");
     Console.WriteLine("Kod isledi1");
     if (!string.IsNullOrEmpty(keyVaultUrl))
