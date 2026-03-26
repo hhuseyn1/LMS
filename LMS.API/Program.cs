@@ -27,8 +27,6 @@ if (builder.Environment.IsProduction())
         Console.WriteLine("Kod isledi2");
     }
 }
-Console.WriteLine("********************************");
-Console.WriteLine(builder.Configuration.EnvironmentName);
 
 var authSection = builder.Configuration.GetSection(nameof(AuthenticationSettings));
 builder.Services.Configure<AuthenticationSettings>(authSection);
