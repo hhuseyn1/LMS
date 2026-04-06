@@ -83,8 +83,8 @@ public class NewsService(ApplicationDbContext context) : INewsService
     {
         var news = await _context.News
             .AsNoTracking()
-            .Where(n => n.Id == newsId)
-            .Select(n => n.MapToModel())
+            .Where(news => news.Id == newsId)
+            .Select(news => news.MapToModel())
             .FirstOrDefaultAsync()
             ?? throw new NewsNotFoundException(newsId);
 
@@ -106,7 +106,7 @@ public class NewsService(ApplicationDbContext context) : INewsService
 
         var query = _context.News
             .AsNoTracking()
-            .Where(n => n.Type == type);
+            .Where(news => news.Type == type);
 
         var count = await query.CountAsync();
 

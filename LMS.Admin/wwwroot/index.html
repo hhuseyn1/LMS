@@ -27,10 +27,23 @@
         <a href="." class="reload">Reload</a>
         <span class="dismiss">🗙</span>
     </div>
-    <script src="_framework/blazor.webassembly.js"></script>
+    <script src="_framework/blazor.webassembly.js" autostart="false"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="lib/bootstrap/dist/js/dashboard-charts.js"></script>
     <script src="js/site.js"></script>
+
+    <script>
+        if (window.location.hostname === "lms-blazor.s3-website.eu-central-1.amazonaws.com") {
+            Blazor.start({
+                environment: "Production"
+            });
+        }
+        else {
+            Blazor.start({
+                environment: "Local"
+            });
+        }
+    </script>
 </body>
 
 </html>

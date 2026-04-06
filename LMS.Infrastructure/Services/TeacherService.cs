@@ -80,11 +80,13 @@ public class TeacherService(ApplicationDbContext context) : ITeacherService
 
     public async Task<TeacherModel> GetTeacherByIdAsync(Guid teacherId)
     {
-        return await _context.Teachers
+        var teacher = await _context.Teachers
             .AsNoTracking()
             .Where(teacher => teacher.Id == teacherId)
             .Select(teacher => teacher.MapToModel())
-            .FirstOrDefaultAsync() ?? throw new TeacherNotFoundException(teacherId);
+            .FirstOrDefaultAsync();
+
+        return teacher is null ? throw new TeacherNotFoundException(teacherId) : teacher;
     }
 
     public async Task CreateTeacherAsync(CreateTeacherRequest request)
@@ -103,7 +105,7 @@ public class TeacherService(ApplicationDbContext context) : ITeacherService
 
         var emailExists = await _context.AllUsers
             .AsNoTracking()
-            .AnyAsync(u => u.Email == request.Email);
+            .AnyAsync(user => user.Email == request.Email);
 
         if (emailExists)
             throw new TeacherAlreadyExistsException(request.Email);

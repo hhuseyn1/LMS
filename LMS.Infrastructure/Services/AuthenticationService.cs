@@ -32,7 +32,7 @@ public class AuthenticationService(
             throw new ParameterValidationException(nameof(request.Password));
 
         var user = await _context.AllUsers
-            .FirstOrDefaultAsync(u => u.Email == request.Email);
+            .FirstOrDefaultAsync(user => user.Email == request.Email);
 
         if (user is null || user.Disabled.HasValue)
             throw new UnauthorizedAccessException();
@@ -118,13 +118,13 @@ public class AuthenticationService(
             throw new ParameterValidationException("Password must be at least 6 characters");
 
         var currentUser = await _context.AllUsers
-            .FirstOrDefaultAsync(u => u.Id == currentUserId);
+            .FirstOrDefaultAsync(user => user.Id == currentUserId);
 
         if (currentUser is null)
             throw new UserNotFoundException(currentUserId);
 
         var targetUser = await _context.AllUsers
-            .FirstOrDefaultAsync(u => u.Id == userId);
+            .FirstOrDefaultAsync(user => user.Id == userId);
 
         if (targetUser is null)
             throw new UserNotFoundException(userId);
@@ -185,7 +185,7 @@ public class AuthenticationService(
             throw new UnauthorizedAccessException();
 
         var session = await _context.Sessions
-            .FirstOrDefaultAsync(x => x.Id == sessionId);
+            .FirstOrDefaultAsync(session => session.Id == sessionId);
 
         if (session is null || session.Expires < DateTime.UtcNow)
             throw new UnauthorizedAccessException();
@@ -198,7 +198,7 @@ public class AuthenticationService(
         }
 
         var user = await _context.AllUsers
-            .FirstOrDefaultAsync(u => u.Id == session.UserId);
+            .FirstOrDefaultAsync(user => user.Id == session.UserId);
 
         if (user is null || user.Disabled.HasValue)
             throw new UnauthorizedAccessException();
@@ -215,7 +215,7 @@ public class AuthenticationService(
     public async Task LogoutAsync(Guid sessionId)
     {
         var session = await _context.Sessions
-            .FirstOrDefaultAsync(x => x.Id == sessionId);
+            .FirstOrDefaultAsync(session => session.Id == sessionId);
 
         if (session is not null)
         {
@@ -226,7 +226,7 @@ public class AuthenticationService(
 
     public async Task LogoutAllAsync(Guid userId)
     {
-        await _context.Sessions.Where(s => s.UserId == userId).ExecuteDeleteAsync();
+        await _context.Sessions.Where(session => session.UserId == userId).ExecuteDeleteAsync();
     }
 
     private async Task ValidateRegisterRequestAsync(RegisterRequestBase request)
@@ -254,7 +254,7 @@ public class AuthenticationService(
 
     private Task<User?> FindUserByIdForUpdateAsync(Guid userId)
     {
-        return _context.AllUsers.FirstOrDefaultAsync(u => u.Id == userId);
+        return _context.AllUsers.FirstOrDefaultAsync(user => user.Id == userId);
     }
 
     private async Task<TokenResponse> CreateNewSessionAsync(User user)

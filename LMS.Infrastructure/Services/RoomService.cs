@@ -15,24 +15,22 @@ public class RoomService(ApplicationDbContext context) : IRoomService
 
     public async Task<RoomModel[]> GetRoomsAsync()
     {
-        var rooms = await _context.Rooms
+        return await _context.Rooms
             .AsNoTracking()
-            .OrderBy(r => r.Name)
-            .ToListAsync();
-
-        return rooms.Select(r => r.MapToModel()).ToArray();
+            .OrderBy(room => room.Name)
+            .Select(room => room.MapToModel())
+            .ToArrayAsync();
     }
 
     public async Task<RoomModel> GetRoomByIdAsync(int roomId)
     {
         var room = await _context.Rooms
             .AsNoTracking()
-            .FirstOrDefaultAsync(r => r.Id == roomId);
+            .Where(room => room.Id == roomId)
+            .Select(room => room.MapToModel())
+            .FirstOrDefaultAsync();
 
-        if (room is null)
-            throw new RoomNotFoundException(roomId);
-
-        return room.MapToModel();
+        return room is null ? throw new RoomNotFoundException(roomId) : room;
     }
 
     public async Task<int> CreateRoomAsync(CreateRoomRequest request)
@@ -41,7 +39,7 @@ public class RoomService(ApplicationDbContext context) : IRoomService
             throw new ParameterValidationException(nameof(request.Name));
 
         var exists = await _context.Rooms
-            .AnyAsync(r => r.Name == request.Name);
+            .AnyAsync(room => room.Name == request.Name);
 
         if (exists)
             throw new ParameterValidationException("Bu adda otaq artıq mövcuddur.");
@@ -57,7 +55,7 @@ public class RoomService(ApplicationDbContext context) : IRoomService
     public async Task UpdateRoomAsync(int roomId, UpdateRoomRequest request)
     {
         var room = await _context.Rooms
-            .FirstOrDefaultAsync(r => r.Id == roomId)
+            .FirstOrDefaultAsync(room => room.Id == roomId)
             ?? throw new RoomNotFoundException(roomId);
 
         if (!string.IsNullOrWhiteSpace(request.Name))
@@ -72,7 +70,7 @@ public class RoomService(ApplicationDbContext context) : IRoomService
     public async Task DeleteRoomAsync(int roomId)
     {
         var room = await _context.Rooms
-            .FirstOrDefaultAsync(r => r.Id == roomId);
+            .FirstOrDefaultAsync(room => room.Id == roomId);
 
         if (room is null)
             return;

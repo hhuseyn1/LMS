@@ -15,44 +15,44 @@ public class GroupScheduleService(ApplicationDbContext context) : IGroupSchedule
 
     public async Task<GroupScheduleRuleModel[]> GetRulesForGroupAsync(Guid groupId)
     {
-        var groupExists = await _context.Groups.AnyAsync(g => g.Id == groupId);
+        var groupExists = await _context.Groups.AnyAsync(group => group.Id == groupId);
 
         if (!groupExists)
             throw new GroupNotFoundException(groupId);
 
-        var rules = await _context.GroupScheduleRules
-            .Include(r => r.Room)
-            .Include(r => r.MainTeacher)
+        return await _context.GroupScheduleRules
+            .Include(rule => rule.Room)
+            .Include(rule => rule.MainTeacher)
             .AsNoTracking()
-            .Where(r => r.GroupId == groupId)
-            .OrderBy(r => r.DayOfWeek)
-            .ThenBy(r => r.StartTime)
-            .ToListAsync();
-
-        return rules.Select(r => r.MapToModel()).ToArray();
+            .Where(rule => rule.GroupId == groupId)
+            .OrderBy(rule => rule.DayOfWeek)
+            .ThenBy(rule => rule.StartTime)
+            .Select(rule => rule.MapToModel())
+            .ToArrayAsync();
     }
 
     public async Task<GroupScheduleRuleModel> GetRuleByIdAsync(Guid groupId, Guid ruleId)
     {
         var rule = await _context.GroupScheduleRules
-           .Include(r => r.Room)
-           .Include(r => r.MainTeacher)
+           .Include(rule => rule.Room)
+           .Include(rule => rule.MainTeacher)
            .AsNoTracking()
-           .FirstOrDefaultAsync(r => r.Id == ruleId && r.GroupId == groupId)
-           ?? throw new ScheduleRuleNotFoundException(ruleId, groupId);
+           .Where(rule => rule.Id == ruleId && rule.GroupId == groupId)
+           .Select(rule => rule.MapToModel())
+           .FirstOrDefaultAsync();
 
-        return rule.MapToModel();
+        return rule is null ? throw new ScheduleRuleNotFoundException(ruleId, groupId) : rule;
     }
 
     public async Task CreateRuleAsync(Guid groupId, CreateGroupScheduleRuleRequest request)
     {
         ValidateCreateRequest(groupId, request);
 
-        var groupExists = await _context.Groups.AnyAsync(g => g.Id == groupId);
+        var groupExists = await _context.Groups.AnyAsync(group => group.Id == groupId);
         if (!groupExists)
             throw new GroupNotFoundException(groupId);
 
-        var teacherExists = await _context.Teachers.AnyAsync(t => t.Id == request.MainTeacherId);
+        var teacherExists = await _context.Teachers.AnyAsync(teacher => teacher.Id == request.MainTeacherId);
         if (!teacherExists)
             throw new TeacherNotFoundException(request.MainTeacherId);
 
@@ -89,7 +89,7 @@ public class GroupScheduleService(ApplicationDbContext context) : IGroupSchedule
     public async Task UpdateRuleAsync(Guid groupId, Guid ruleId, UpdateGroupScheduleRuleRequest request)
     {
         var rule = await _context.GroupScheduleRules
-            .FirstOrDefaultAsync(r => r.Id == ruleId && r.GroupId == groupId)
+            .FirstOrDefaultAsync(rule => rule.Id == ruleId && rule.GroupId == groupId)
             ?? throw new ScheduleRuleNotFoundException(ruleId, groupId);
 
         var newDayOfWeek = request.DayOfWeek ?? rule.DayOfWeek;
@@ -105,7 +105,7 @@ public class GroupScheduleService(ApplicationDbContext context) : IGroupSchedule
         if (request.MainTeacherId.HasValue)
         {
             var teacherExists = await _context.Teachers
-                .AnyAsync(t => t.Id == request.MainTeacherId.Value);
+                .AnyAsync(teacher => teacher.Id == request.MainTeacherId.Value);
 
             if (!teacherExists)
                 throw new TeacherNotFoundException(request.MainTeacherId.Value);
@@ -119,7 +119,7 @@ public class GroupScheduleService(ApplicationDbContext context) : IGroupSchedule
                 throw new ParameterValidationException(nameof(request.RoomId));
 
             var roomExists = await _context.Rooms
-                .AnyAsync(r => r.Id == request.RoomId.Value);
+                .AnyAsync(room => room.Id == request.RoomId.Value);
 
             if (!roomExists)
                 throw new RoomNotFoundException(request.RoomId.Value);
@@ -150,7 +150,7 @@ public class GroupScheduleService(ApplicationDbContext context) : IGroupSchedule
     public async Task ChangeRuleFromDateForwardAsync(Guid groupId, Guid ruleId, ChangeRuleFromDateForwardRequest request)
     {
         var rule = await _context.GroupScheduleRules
-            .FirstOrDefaultAsync(r => r.Id == ruleId && r.GroupId == groupId)
+            .FirstOrDefaultAsync(rule => rule.Id == ruleId && rule.GroupId == groupId)
             ?? throw new ScheduleRuleNotFoundException(ruleId, groupId);
 
         if (request.EffectiveFrom < rule.ValidFrom)
@@ -166,7 +166,7 @@ public class GroupScheduleService(ApplicationDbContext context) : IGroupSchedule
 
         if (request.MainTeacherId.HasValue)
         {
-            var teacherExists = await _context.Teachers.AnyAsync(t => t.Id == request.MainTeacherId.Value);
+            var teacherExists = await _context.Teachers.AnyAsync(teacher => teacher.Id == request.MainTeacherId.Value);
             if (!teacherExists)
                 throw new TeacherNotFoundException(request.MainTeacherId.Value);
 
@@ -175,7 +175,7 @@ public class GroupScheduleService(ApplicationDbContext context) : IGroupSchedule
 
         if (request.RoomId > 0)
         {
-            var roomExists = await _context.Rooms.AnyAsync(r => r.Id == request.RoomId);
+            var roomExists = await _context.Rooms.AnyAsync(room => room.Id == request.RoomId);
             if (!roomExists)
                 throw new RoomNotFoundException(request.RoomId);
         }
@@ -216,7 +216,7 @@ public class GroupScheduleService(ApplicationDbContext context) : IGroupSchedule
     public async Task DeleteRuleAsync(Guid groupId, Guid ruleId)
     {
         var rule = await _context.GroupScheduleRules
-            .FirstOrDefaultAsync(r => r.Id == ruleId && r.GroupId == groupId);
+            .FirstOrDefaultAsync(rule => rule.Id == ruleId && rule.GroupId == groupId);
 
         if (rule is null)
             return;
@@ -228,19 +228,19 @@ public class GroupScheduleService(ApplicationDbContext context) : IGroupSchedule
     private async Task EnsureTeacherInGroupAsync(Guid groupId, Guid teacherId)
     {
         bool alreadyInGroup = await _context.Groups
-            .Where(g => g.Id == groupId)
-            .SelectMany(g => g.Teachers)
-            .AnyAsync(t => t.Id == teacherId);
+            .Where(group => group.Id == groupId)
+            .SelectMany(group => group.Teachers)
+            .AnyAsync(teacher => teacher.Id == teacherId);
 
         if (alreadyInGroup)
             return;
 
-        var group = await _context.Groups.FirstOrDefaultAsync(g => g.Id == groupId)
+        var group = await _context.Groups.FirstOrDefaultAsync(group => group.Id == groupId)
                     ?? throw new GroupNotFoundException(groupId);
 
         var teacher = await _context.Teachers
-            .Include(t => t.MyGroups)
-            .FirstOrDefaultAsync(t => t.Id == teacherId)
+            .Include(teacher => teacher.MyGroups)
+            .FirstOrDefaultAsync(teacher => teacher.Id == teacherId)
             ?? throw new TeacherNotFoundException(teacherId);
 
         teacher.MyGroups.Add(group);
@@ -272,39 +272,39 @@ public class GroupScheduleService(ApplicationDbContext context) : IGroupSchedule
         var endTime = startTime + duration;
 
         bool teacherConflict = await _context.GroupScheduleRules
-            .Where(r => r.Id != ruleId &&
-                        r.MainTeacherId == teacherId &&
-                        r.DayOfWeek == dayOfWeek &&
-                        r.ValidFrom <= validTo &&
-                        validFrom <= r.ValidTo &&
-                        r.StartTime < endTime &&
-                        startTime < r.StartTime + r.Duration)
+            .Where(rule => rule.Id != ruleId &&
+                        rule.MainTeacherId == teacherId &&
+                        rule.DayOfWeek == dayOfWeek &&
+                        rule.ValidFrom <= validTo &&
+                        validFrom <= rule.ValidTo &&
+                        rule.StartTime < endTime &&
+                        startTime < rule.StartTime + rule.Duration)
             .AnyAsync();
 
         if (teacherConflict)
             throw new TeacherScheduleConflictException(teacherId);
 
         bool roomConflict = await _context.GroupScheduleRules
-            .Where(r => r.Id != ruleId &&
-                        r.RoomId == roomId &&
-                        r.DayOfWeek == dayOfWeek &&
-                        r.ValidFrom <= validTo &&
-                        validFrom <= r.ValidTo &&
-                        r.StartTime < endTime &&
-                        startTime < r.StartTime + r.Duration)
+            .Where(rule => rule.Id != ruleId &&
+                        rule.RoomId == roomId &&
+                        rule.DayOfWeek == dayOfWeek &&
+                        rule.ValidFrom <= validTo &&
+                        validFrom <= rule.ValidTo &&
+                        rule.StartTime < endTime &&
+                        startTime < rule.StartTime + rule.Duration)
             .AnyAsync();
 
         if (roomConflict)
             throw new RoomScheduleConflictException(roomId);
 
         bool groupConflict = await _context.GroupScheduleRules
-            .Where(r => r.Id != ruleId &&
-                        r.GroupId == groupId &&
-                        r.DayOfWeek == dayOfWeek &&
-                        r.ValidFrom <= validTo &&
-                        validFrom <= r.ValidTo &&
-                        r.StartTime < endTime &&
-                        startTime < r.StartTime + r.Duration)
+            .Where(rule => rule.Id != ruleId &&
+                        rule.GroupId == groupId &&
+                        rule.DayOfWeek == dayOfWeek &&
+                        rule.ValidFrom <= validTo &&
+                        validFrom <= rule.ValidTo &&
+                        rule.StartTime < endTime &&
+                        startTime < rule.StartTime + rule.Duration)
             .AnyAsync();
 
         if (groupConflict)

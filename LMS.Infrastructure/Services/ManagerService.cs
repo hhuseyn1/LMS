@@ -86,7 +86,7 @@ public class ManagerService(ApplicationDbContext context) : IManagerService
             .Select(manager => manager.MapToModel())
             .FirstOrDefaultAsync();
 
-        return manager ?? throw new ManagerNotFoundException(managerId);
+        return manager is null ? throw new ManagerNotFoundException(managerId) : manager;
     }
 
     public async Task CreateManagerAsync(CreateManagerRequest request)
@@ -105,7 +105,7 @@ public class ManagerService(ApplicationDbContext context) : IManagerService
 
         var emailExists = await _context.AllUsers
             .AsNoTracking()
-            .AnyAsync(u => u.Email == request.Email);
+            .AnyAsync(user => user.Email == request.Email);
 
         if (emailExists)
             throw new ManagerAlreadyExistsException(request.Email);

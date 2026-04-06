@@ -1,5 +1,4 @@
 using LMS.Application.Interfaces;
-using LMS.Domain.Entities;
 using LMS.Domain.Enums;
 using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
@@ -20,34 +19,36 @@ public class UserService(ApplicationDbContext context) : IUserService
     {
         var user = await _context.AllUsers
             .AsNoTracking()
-            .FirstOrDefaultAsync(u => u.Id == userId)
-            ?? throw new UserNotFoundException(userId);
+            .Where(user => user.Id == userId)
+            .Select(user => user.MapToModel())
+            .FirstOrDefaultAsync();
 
-        return user.MapToModel();
+        return user is null ? throw new UserNotFoundException(userId) : user;
     }
 
     public async Task<UserProfileModel> GetUserProfileAsync(Guid userId)
     {
         var user = await _context.AllUsers
             .AsNoTracking()
-            .FirstOrDefaultAsync(u => u.Id == userId)
-            ?? throw new UserNotFoundException(userId);
+            .Where(user => user.Id == userId)
+            .Select(user => user.MapToProfileModel())
+            .FirstOrDefaultAsync();
 
-        return await MapToProfileAsync(user);
+        return user is null ? throw new UserNotFoundException(userId) : user;
     }
 
     public async Task<UserModel?> GetUserByEmailAsync(string email)
     {
-        var user = await _context.AllUsers
+        return await _context.AllUsers
             .AsNoTracking()
-            .FirstOrDefaultAsync(u => u.Email == email);
-
-        return user?.MapToModel();
+            .Where(user => user.Email == email)
+            .Select(user => user.MapToModel())
+            .FirstOrDefaultAsync();
     }
 
     public async Task UpdateUserAsync(Guid userId, UpdateUserRequest request)
     {
-        var user = await _context.AllUsers.FirstOrDefaultAsync(u => u.Id == userId)
+        var user = await _context.AllUsers.FirstOrDefaultAsync(user => user.Id == userId)
             ?? throw new UserNotFoundException(userId);
 
         if (!string.IsNullOrWhiteSpace(request.Name))
@@ -67,7 +68,7 @@ public class UserService(ApplicationDbContext context) : IUserService
 
     public async Task UploadProfilePhotoAsync(Guid userId, IFormFile photo)
     {
-        var user = await _context.AllUsers.FirstOrDefaultAsync(u => u.Id == userId)
+        var user = await _context.AllUsers.FirstOrDefaultAsync(user => user.Id == userId)
             ?? throw new UserNotFoundException(userId);
 
         var fileName = photo.FileName;
@@ -110,7 +111,7 @@ public class UserService(ApplicationDbContext context) : IUserService
 
     public async Task DeleteProfilePhotoAsync(Guid userId)
     {
-        var user = await _context.AllUsers.FirstOrDefaultAsync(u => u.Id == userId)
+        var user = await _context.AllUsers.FirstOrDefaultAsync(user => user.Id == userId)
             ?? throw new UserNotFoundException(userId);
 
         if (string.IsNullOrEmpty(user.PhotoUrl))
@@ -129,7 +130,7 @@ public class UserService(ApplicationDbContext context) : IUserService
 
     public async Task DisableUserAsync(Guid userId)
     {
-        var user = await _context.AllUsers.FirstOrDefaultAsync(u => u.Id == userId)
+        var user = await _context.AllUsers.FirstOrDefaultAsync(user => user.Id == userId)
             ?? throw new UserNotFoundException(userId);
 
         user.Disabled = DateTime.UtcNow;
@@ -140,7 +141,7 @@ public class UserService(ApplicationDbContext context) : IUserService
 
     public async Task EnableUserAsync(Guid userId)
     {
-        var user = await _context.AllUsers.FirstOrDefaultAsync(u => u.Id == userId)
+        var user = await _context.AllUsers.FirstOrDefaultAsync(user => user.Id == userId)
             ?? throw new UserNotFoundException(userId);
 
         user.Disabled = null;
@@ -151,15 +152,9 @@ public class UserService(ApplicationDbContext context) : IUserService
     {
         return await _context.Sessions
             .AsNoTracking()
-            .Where(x => x.UserId == userId)
-            .OrderByDescending(x => x.Created)
-            .Select(x => new SessionModel
-            {
-                Id = x.Id,
-                Created = x.Created,
-                Expires = x.Expires,
-                Refreshed = x.Refreshed
-            })
+            .Where(session => session.UserId == userId)
+            .OrderByDescending(session => session.Created)
+            .Select(session => session.MapToModel())
             .ToArrayAsync();
     }
 
@@ -175,53 +170,39 @@ public class UserService(ApplicationDbContext context) : IUserService
     public async Task DeleteUserSessionsAsync(Guid userId)
     {
         await _context.Sessions
-            .Where(s => s.UserId == userId)
+            .Where(session => session.UserId == userId)
             .ExecuteDeleteAsync();
     }
 
     public async Task<List<UserModel>> GetAllUsersAsync()
     {
-        var users = await _context.AllUsers
+        return await _context.AllUsers
             .AsNoTracking()
-            .OrderBy(u => u.Name)
-            .ThenBy(u => u.Surname)
+            .OrderBy(user => user.Name)
+            .ThenBy(user => user.Surname)
+            .Select(user => user.MapToModel())
             .ToListAsync();
-
-        return users.Select(u => u.MapToModel()).ToList();
     }
 
     public async Task<List<UserModel>> GetUsersByRoleAsync(Roles role)
     {
-        var users = await _context.AllUsers
+        return await _context.AllUsers
             .AsNoTracking()
-            .Where(u => u.Role == role)
-            .OrderBy(u => u.Name)
-            .ThenBy(u => u.Surname)
+            .Where(user => user.Role == role)
+            .OrderBy(user => user.Name)
+            .ThenBy(user => user.Surname)
+            .Select(user => user.MapToModel())
             .ToListAsync();
-
-        return users.Select(u => u.MapToModel()).ToList();
     }
 
     public async Task<List<StudentModel>> GetStudentsAsync()
     {
         return await _context.Students
             .AsNoTracking()
-            .Include(s => s.Group)
-            .OrderBy(s => s.Name)
-            .ThenBy(s => s.Surname)
-            .Select(s => new StudentModel
-            {
-                Id = s.Id,
-                Name = s.Name,
-                Surname = s.Surname,
-                Patronymic = s.Patronymic,
-                Email = s.Email,
-                PhoneNumber = s.PhoneNumber,
-                GroupId = s.GroupId,
-                GroupName = s.Group != null ? s.Group.Name : "",
-                Created = s.Created,
-                Disabled = s.Disabled
-            })
+            .Include(student => student.Group)
+            .OrderBy(student => student.Name)
+            .ThenBy(student => student.Surname)
+            .Select(student => student.MapToModel())
             .ToListAsync();
     }
 
@@ -229,71 +210,9 @@ public class UserService(ApplicationDbContext context) : IUserService
     {
         return await _context.Teachers
             .AsNoTracking()
-            .OrderBy(t => t.Name)
-            .ThenBy(t => t.Surname)
-            .Select(t => new TeacherModel
-            {
-                Id = t.Id,
-                Name = t.Name,
-                Surname = t.Surname,
-                Patronymic = t.Patronymic,
-                Email = t.Email,
-                Password = null,
-                PhoneNumber = t.PhoneNumber,
-                Created = t.Created
-            })
+            .OrderBy(teacher => teacher.Name)
+            .ThenBy(teacher => teacher.Surname)
+            .Select(teacher => teacher.MapToModel())
             .ToListAsync();
-    }
-
-    private async Task<UserProfileModel> MapToProfileAsync(User user)
-    {
-        var profile = new UserProfileModel
-        {
-            Id = user.Id,
-            Name = user.Name,
-            Surname = user.Surname,
-            Patronymic = user.Patronymic,
-            Email = user.Email,
-            PhoneNumber = user.PhoneNumber,
-            PhotoUrl = user.PhotoUrl,
-            Role = user.Role,
-            Disabled = user.Disabled
-        };
-
-        switch (user.Role)
-        {
-            case Roles.Student:
-                var student = await _context.Students
-                    .AsNoTracking()
-                    .Include(s => s.Group)
-                    .FirstOrDefaultAsync(s => s.Id == user.Id);
-
-                if (student is not null)
-                {
-                    profile.GroupId = student.GroupId;
-                    profile.GroupName = student.Group?.Name;
-                }
-                break;
-
-            case Roles.Teacher:
-                var teacher = await _context.Teachers
-                    .AsNoTracking()
-                    .Include(t => t.MyGroups)
-                    .FirstOrDefaultAsync(t => t.Id == user.Id);
-
-                if (teacher is not null)
-                {
-                    profile.TeachingGroups = teacher.MyGroups
-                        .Select(g => new GroupShortModel
-                        {
-                            Id = g.Id,
-                            Name = g.Name
-                        })
-                        .ToList();
-                }
-                break;
-        }
-
-        return profile;
     }
 }

@@ -1,5 +1,6 @@
 ﻿using LMS.Domain.Entities;
 using LMS.Domain.Models;
+using System.Linq;
 
 namespace LMS.Infrastructure.Extensions;
 
@@ -18,4 +19,40 @@ public static class UserExtensions
         Role = user.Role,
         Disabled = user.Disabled
     };
+
+    public static UserProfileModel MapToProfileModel(this User user)
+    {
+        var profile = new UserProfileModel
+        {
+            Id = user.Id,
+            Name = user.Name,
+            Surname = user.Surname,
+            Patronymic = user.Patronymic,
+            Email = user.Email,
+            PhoneNumber = user.PhoneNumber,
+            PhotoUrl = user.PhotoUrl,
+            Role = user.Role,
+            Disabled = user.Disabled
+        };
+
+        switch (user)
+        {
+            case Student student:
+                profile.GroupId = student.GroupId;
+                profile.GroupName = student.Group?.Name;
+                break;
+
+            case Teacher teacher:
+                profile.TeachingGroups = teacher.MyGroups?
+                    .Select(g => new GroupShortModel
+                    {
+                        Id = g.Id,
+                        Name = g.Name
+                    })
+                    .ToList() ?? [];
+                break;
+        }
+
+        return profile;
+    }
 }

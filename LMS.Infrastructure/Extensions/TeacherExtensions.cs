@@ -10,8 +10,9 @@ public static class TeacherExtensions
         Id = teacher.Id,
         Name = teacher.Name,
         Surname = teacher.Surname,
-        Patronymic = teacher.Patronymic ?? "",
+        Patronymic = teacher.Patronymic,
         Email = teacher.Email,
-        PhoneNumber = teacher.PhoneNumber ?? ""
+        PhoneNumber = teacher.PhoneNumber,
+        Created = teacher.Created
     };
 }

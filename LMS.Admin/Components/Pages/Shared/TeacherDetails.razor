@@ -4,6 +4,7 @@
 @inject NavigationManager Navigation
 @inject TeacherApiClient TeacherApiClient
 @inject GroupApiClient GroupApiClient
+@inject AuthenticationApiClient AuthApiClient
 @inject ToastService Toast
 
 <h3>Teacher details</h3>
@@ -37,6 +38,12 @@ else
             <div>
                 @if (!isEditingInfo)
                 {
+                    <button class="btn btn-sm btn-warning me-2"
+                            @onclick="OpenResetPasswordModal"
+                            title="Şifrə sıfırla">
+                        <span class="bi bi-key me-1"></span>
+                        Reset Password
+                    </button>
                     <button class="btn btn-sm btn-primary me-2" @onclick="StartEditInfo">
                         Edit
                     </button>
@@ -182,6 +189,15 @@ else
     </div>
 }
 
+<ResetPasswordModal IsVisible="_showResetPasswordModal"
+                    Id="TeacherId"
+                    UserName="@teacher?.Name"
+                    UserSurname="@teacher?.Surname"
+                    UserEmail="@teacher?.Email"
+                    UserRole="Teacher"
+                    OnClose="CloseResetPasswordModal"
+                    OnSuccess="HandleResetPasswordAsync" />
+
 @code {
     [Parameter]
     public Guid TeacherId { get; set; }
@@ -203,6 +219,7 @@ else
     private bool _isDeleting;
     private bool _isAssigning;
     private Guid? _removingGroupId;
+    private bool _showResetPasswordModal;
 
     private bool CanAssignToGroup =>
         teacher is not null &&
@@ -400,6 +417,35 @@ else
         finally
         {
             _removingGroupId = null;
+        }
+    }
+
+    private void OpenResetPasswordModal()
+    {
+        _showResetPasswordModal = true;
+    }
+
+    private void CloseResetPasswordModal()
+    {
+        _showResetPasswordModal = false;
+    }
+
+    private async Task HandleResetPasswordAsync(string newPassword)
+    {
+        try
+        {
+            var request = new ResetPasswordRequest
+            {
+                NewPassword = newPassword
+            };
+
+            await AuthApiClient.ResetPasswordAsync(TeacherId, request);
+            Toast.ShowSuccess($"{teacher?.Name} {teacher?.Surname} üçün şifrə uğurla sıfırlandı!");
+            _showResetPasswordModal = false;
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError($"Xəta: {ex.Message}");
         }
     }
 }

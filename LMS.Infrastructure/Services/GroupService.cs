@@ -23,8 +23,8 @@ public class GroupService(ApplicationDbContext context) : IGroupService
             return new Page<GroupModel>();
 
         var query = _context.Groups
-           .Include(g => g.Students)
-           .Include(g => g.Teachers)
+           .Include(group => group.Students)
+           .Include(group => group.Teachers)
            .AsNoTracking();
 
         if (!string.IsNullOrWhiteSpace(filterBy))
@@ -85,26 +85,24 @@ public class GroupService(ApplicationDbContext context) : IGroupService
     {
         var group = await _context.Groups
             .Include(group => group.Students)
-            .Include(g => g.Teachers)
+            .Include(group => group.Teachers)
             .AsNoTracking()
             .Where(group => group.Id == groupId)
             .Select(group => group.MapToModel())
             .FirstOrDefaultAsync();
 
-        return group ?? throw new GroupNotFoundException(groupId);
+        return group is null ? throw new GroupNotFoundException(groupId) : group;
     }
 
     public async Task<GroupModel> GetGroupByStudentIdAsync(Guid studentId)
     {
         var student = await _context.Students
-            .Include(s => s.Group)
-            .ThenInclude(g => g.Students)
-            .FirstOrDefaultAsync(s => s.Id == studentId) ?? throw new UserNotFoundException(studentId);
+            .Include(student => student.Group!)
+            .ThenInclude(group => group.Students)
+            .FirstOrDefaultAsync(student => student.Id == studentId) ?? throw new UserNotFoundException(studentId);
 
-        if (student.Group is null)
-            throw new GroupNotFoundException();
-
-        return student.Group.MapToModel();
+        var group = student.Group ?? throw new GroupNotFoundException();
+        return group.MapToModel();
     }
 
     public async Task<Page<GroupModel>> GetTeacherGroupsAsync(Guid teacherId, int skip = 0, int take = 15)
@@ -115,18 +113,18 @@ public class GroupService(ApplicationDbContext context) : IGroupService
             return new Page<GroupModel>();
 
         var query = _context.Groups
-            .Include(g => g.Students)
-            .Include(g => g.Teachers)
+            .Include(group => group.Students)
+            .Include(group => group.Teachers)
             .AsNoTracking()
-            .Where(g => g.Teachers.Any(t => t.Id == teacherId));
+            .Where(group => group.Teachers.Any(teacher => teacher.Id == teacherId));
 
         var count = await query.CountAsync();
 
         var items = await query
-            .OrderBy(g => g.Name)
+            .OrderBy(group => group.Name)
             .Skip(skip)
             .Take(take)
-            .Select(g => g.MapToModel())
+            .Select(group => group.MapToModel())
             .ToArrayAsync();
 
         return new Page<GroupModel> { Count = count, Items = items };
@@ -135,17 +133,14 @@ public class GroupService(ApplicationDbContext context) : IGroupService
     public async Task<GroupModel> GetTeacherGroupByIdAsync(Guid teacherId, Guid groupId)
     {
         var group = await _context.Groups
-            .Include(g => g.Students)
-            .Include(g => g.Teachers)
+            .Include(group => group.Students)
+            .Include(group => group.Teachers)
             .AsNoTracking()
-            .Where(g => g.Id == groupId && g.Teachers.Any(t => t.Id == teacherId))
-            .Select(g => g.MapToModel())
+            .Where(group => group.Id == groupId && group.Teachers.Any(teacher => teacher.Id == teacherId))
+            .Select(group => group.MapToModel())
             .FirstOrDefaultAsync();
 
-        if (group is null)
-            throw new GroupNotFoundException(groupId);
-
-        return group;
+        return group is null ? throw new GroupNotFoundException(groupId) : group;
     }
 
     public async Task<Page<StudentModel>> GetGroupStudentsAsync(Guid groupId, int skip = 0, int take = 15, string? search = null, string? orderBy = null, bool isDescending = false)
@@ -156,22 +151,22 @@ public class GroupService(ApplicationDbContext context) : IGroupService
         if (take > 30)
             take = 30;
 
-        var groupExists = await _context.Groups.AnyAsync(g => g.Id == groupId);
+        var groupExists = await _context.Groups.AnyAsync(group => group.Id == groupId);
         if (!groupExists)
             throw new GroupNotFoundException(groupId);
 
         var query = _context.Students
-            .Include(s => s.Group)
+            .Include(student => student.Group)
             .AsNoTracking()
-            .Where(s => s.GroupId == groupId);
+            .Where(student => student.GroupId == groupId);
 
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = $"%{search}%";
-            query = query.Where(s =>
-                EF.Functions.Like(s.Name, term) ||
-                EF.Functions.Like(s.Surname, term) ||
-                EF.Functions.Like(s.Email, term));
+            query = query.Where(student =>
+                EF.Functions.Like(student.Name, term) ||
+                EF.Functions.Like(student.Surname, term) ||
+                EF.Functions.Like(student.Email, term));
         }
 
         var count = await query.CountAsync();
@@ -193,13 +188,13 @@ public class GroupService(ApplicationDbContext context) : IGroupService
         }
         else
         {
-            query = query.OrderBy(s => s.Surname).ThenBy(s => s.Name);
+            query = query.OrderBy(student => student.Surname).ThenBy(student => student.Name);
         }
 
         var items = await query
             .Skip(skip)
             .Take(take)
-            .Select(s => s.MapToModel())
+            .Select(student => student.MapToModel())
             .ToArrayAsync();
 
         return new Page<StudentModel>
@@ -250,14 +245,14 @@ public class GroupService(ApplicationDbContext context) : IGroupService
     public async Task AddTeacherToGroupAsync(Guid groupId, Guid teacherId)
     {
         var group = await _context.Groups
-            .Include(g => g.Teachers)
-            .FirstOrDefaultAsync(g => g.Id == groupId)
+            .Include(group => group.Teachers)
+            .FirstOrDefaultAsync(group => group.Id == groupId)
             ?? throw new GroupNotFoundException(groupId);
 
-        var teacher = await _context.Teachers.FirstOrDefaultAsync(t => t.Id == teacherId)
+        var teacher = await _context.Teachers.FirstOrDefaultAsync(teacher => teacher.Id == teacherId)
             ?? throw new TeacherNotFoundException(teacherId);
 
-        if (!group.Teachers.Any(t => t.Id == teacherId))
+        if (!group.Teachers.Any(teacher => teacher.Id == teacherId))
         {
             group.Teachers.Add(teacher);
             await _context.SaveChangesAsync();
@@ -267,11 +262,11 @@ public class GroupService(ApplicationDbContext context) : IGroupService
     public async Task RemoveTeacherFromGroupAsync(Guid groupId, Guid teacherId)
     {
         var group = await _context.Groups
-            .Include(g => g.Teachers)
-            .FirstOrDefaultAsync(g => g.Id == groupId)
+            .Include(group => group.Teachers)
+            .FirstOrDefaultAsync(group => group.Id == groupId)
             ?? throw new GroupNotFoundException(groupId);
 
-        var teacher = group.Teachers.FirstOrDefault(t => t.Id == teacherId);
+        var teacher = group.Teachers.FirstOrDefault(teacher => teacher.Id == teacherId);
         if (teacher is not null)
         {
             group.Teachers.Remove(teacher);

@@ -48,10 +48,10 @@ public class AdminService(ApplicationDbContext context) : IAdminService
             {
                 Year = year,
                 Month = month,
-                NewStudents = studentsByMonth.FirstOrDefault(x => x.Year == year && x.Month == month).Count,
-                NewTeachers = teachersByMonth.FirstOrDefault(x => x.Year == year && x.Month == month).Count,
-                NewManagers = managersByMonth.FirstOrDefault(x => x.Year == year && x.Month == month).Count,
-                NewGroups = groupsByMonth.FirstOrDefault(x => x.Year == year && x.Month == month).Count
+                NewStudents = studentsByMonth.FirstOrDefault(stats => stats.Year == year && stats.Month == month).Count,
+                NewTeachers = teachersByMonth.FirstOrDefault(stats => stats.Year == year && stats.Month == month).Count,
+                NewManagers = managersByMonth.FirstOrDefault(stats => stats.Year == year && stats.Month == month).Count,
+                NewGroups = groupsByMonth.FirstOrDefault(stats => stats.Year == year && stats.Month == month).Count
             });
         }
 
@@ -70,12 +70,12 @@ public class AdminService(ApplicationDbContext context) : IAdminService
         DateTime fromDate) where T : BaseEntity
     {
         return await query
-            .Where(e => e.Created >= fromDate)
-            .GroupBy(e => new { e.Created.Year, e.Created.Month })
-            .Select(g => new ValueTuple<int, int, int>(
-                g.Key.Year,
-                g.Key.Month,
-                g.Count()))
+            .Where(entity => entity.Created >= fromDate)
+            .GroupBy(entity => new { entity.Created.Year, entity.Created.Month })
+            .Select(grouping => new ValueTuple<int, int, int>(
+                grouping.Key.Year,
+                grouping.Key.Month,
+                grouping.Count()))
             .ToListAsync();
     }
 }

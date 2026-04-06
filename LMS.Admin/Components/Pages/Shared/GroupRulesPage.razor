@@ -53,7 +53,7 @@
                             {
                                 <tr class="@(IsRuleActive(r) ? "" : "table-secondary")">
                                     <td>@GetDayName(r.DayOfWeek)</td>
-                                    <td>@r.StartTime.ToString(@"HH\:mm")</td>
+                                    <td>@r.StartTime.ToString(@"hh\:mm")</td>
                                     <td>@r.Duration.ToString(@"hh\:mm")</td>
                                     <td>@r.RoomName</td>
                                     <td>@r.MainTeacherName</td>
@@ -211,7 +211,7 @@
                     <p>Bu qaydanı silmək istədiyinizə əminsiniz?</p>
                     <table class="table table-sm table-bordered">
                         <tr><th>Gün:</th><td>@GetDayName(_ruleToDelete.DayOfWeek)</td></tr>
-                        <tr><th>Vaxt:</th><td>@_ruleToDelete.StartTime.ToString(@"HH\:mm") - @((_ruleToDelete.StartTime + _ruleToDelete.Duration).ToString(@"HH\:mm"))</td></tr>
+                        <tr><th>Vaxt:</th><td>@_ruleToDelete.StartTime.ToString(@"hh\:mm") - @((_ruleToDelete.StartTime + _ruleToDelete.Duration).ToString(@"hh\:mm"))</td></tr>
                         <tr><th>Otaq:</th><td>@_ruleToDelete.RoomName</td></tr>
                         <tr><th>Müəllim:</th><td>@_ruleToDelete.MainTeacherName</td></tr>
                     </table>
@@ -344,7 +344,7 @@
                 <div class="modal-body">
                     <div class="alert alert-info">
                         <strong>@GetDayName(_ruleToChangeFromDate.DayOfWeek)</strong> günü üçün 
-                        <strong>@_ruleToChangeFromDate.StartTime.ToString(@"HH\:mm")</strong> vaxtında olan qaydanı dəyişdirirsiniz.
+                        <strong>@_ruleToChangeFromDate.StartTime.ToString(@"hh\:mm")</strong> vaxtında olan qaydanı dəyişdirirsiniz.
                         <hr class="my-2"/>
                         <small>Köhnə qayda seçdiyiniz tarixə qədər qüvvədə qalacaq, yeni qayda isə seçdiyiniz tarixdən başlayacaq.</small>
                     </div>
@@ -549,7 +549,7 @@
         try
         {
             await RulesClient.DeleteRuleAsync(GroupId, _ruleToDelete.Id);
-            Toast.ShowSuccess($"Qayda silindi: {GetDayName(_ruleToDelete.DayOfWeek)} {_ruleToDelete.StartTime:HH\\:mm}");
+            Toast.ShowSuccess($"Qayda silindi: {GetDayName(_ruleToDelete.DayOfWeek)} {_ruleToDelete.StartTime:hh\\:mm}");
             _ruleToDelete = null;
             await LoadRulesAsync();
         }
@@ -578,7 +578,7 @@
             ValidTo = rule.ValidTo
         };
 
-        _editStartTimeText = rule.StartTime.ToString(@"HH\:mm");
+        _editStartTimeText = rule.StartTime.ToString(@"hh\:mm");
         _editDurationText = rule.Duration.ToString(@"hh\:mm");
     }
 
@@ -650,7 +650,7 @@
             };
 
             await RulesClient.UpdateRuleAsync(GroupId, _ruleToEdit.Id, request);
-            Toast.ShowSuccess($"Qayda yeniləndi: {GetDayName(_editModel.DayOfWeek)} {startTime:HH\\:mm}");
+            Toast.ShowSuccess($"Qayda yeniləndi: {GetDayName(_editModel.DayOfWeek)} {startTime:hh\\:mm}");
             _ruleToEdit = null;
             await LoadRulesAsync();
         }
@@ -672,7 +672,7 @@
         _changeFromDateStartTimeText = string.Empty;
         _changeFromDateDurationText = string.Empty;
 
-        _changeFromDateStartTimePlaceholder = $"Məs: 10:00 (boş qalsa: {rule.StartTime:HH\\:mm})";
+        _changeFromDateStartTimePlaceholder = $"Məs: 10:00 (boş qalsa: {rule.StartTime:hh\\:mm})";
         _changeFromDateDurationPlaceholder = $"Məs: 01:30 (boş qalsa: {rule.Duration:hh\\:mm})";
 
         _changeFromDateModel = new ChangeFromDateModel

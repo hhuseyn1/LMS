@@ -23,7 +23,7 @@ public class StudentService(ApplicationDbContext context) : IStudentService
             return new Page<StudentModel>();
 
         var query = _context.Students
-            .Include(s => s.Group)
+            .Include(student => student.Group)
             .AsNoTracking();
 
         if (!string.IsNullOrWhiteSpace(filterBy))
@@ -78,7 +78,7 @@ public class StudentService(ApplicationDbContext context) : IStudentService
         var items = await query
             .Skip(skip)
             .Take(take)
-            .Select(s => s.MapToModel())
+            .Select(student => student.MapToModel())
             .ToArrayAsync();
 
         return new Page<StudentModel>
@@ -90,12 +90,14 @@ public class StudentService(ApplicationDbContext context) : IStudentService
 
     public async Task<StudentModel> GetStudentByIdAsync(Guid studentId)
     {
-        return await _context.Students
-            .Include(s => s.Group)
+        var student = await _context.Students
+            .Include(student => student.Group)
             .AsNoTracking()
-            .Where(s => s.Id == studentId)
-            .Select(s => s.MapToModel())
-            .FirstOrDefaultAsync() ?? throw new StudentNotFoundException(studentId);
+            .Where(student => student.Id == studentId)
+            .Select(student => student.MapToModel())
+            .FirstOrDefaultAsync();
+
+        return student is null ? throw new StudentNotFoundException(studentId) : student;
     }
 
     public async Task CreateStudentAsync(CreateStudentRequest request)
@@ -120,7 +122,7 @@ public class StudentService(ApplicationDbContext context) : IStudentService
 
         var emailExists = await _context.AllUsers
             .AsNoTracking()
-            .AnyAsync(u => u.Email == request.Email);
+            .AnyAsync(user => user.Email == request.Email);
 
         if (emailExists)
             throw new StudentAlreadyExistsException(request.Email);
@@ -138,7 +140,7 @@ public class StudentService(ApplicationDbContext context) : IStudentService
 
     public async Task UpdateStudentAsync(Guid studentId, UpdateStudentRequest request)
     {
-        var student = await _context.Students.AsNoTracking().FirstOrDefaultAsync(student => student.Id == studentId)
+        var student = await _context.Students.FirstOrDefaultAsync(student => student.Id == studentId)
             ?? throw new StudentNotFoundException(studentId);
 
         if (!string.IsNullOrWhiteSpace(request.Name))
@@ -167,10 +169,10 @@ public class StudentService(ApplicationDbContext context) : IStudentService
 
     public async Task AssignStudentToGroupAsync(Guid studentId, Guid groupId)
     {
-        var student = await _context.Students.FirstOrDefaultAsync(s => s.Id == studentId)
+        var student = await _context.Students.FirstOrDefaultAsync(student => student.Id == studentId)
             ?? throw new StudentNotFoundException(studentId);
 
-        var group = await _context.Groups.FirstOrDefaultAsync(g => g.Id == groupId)
+        var group = await _context.Groups.FirstOrDefaultAsync(group => group.Id == groupId)
             ?? throw new GroupNotFoundException(groupId);
 
         student.GroupId = groupId;
@@ -179,13 +181,13 @@ public class StudentService(ApplicationDbContext context) : IStudentService
 
     public async Task RemoveStudentFromGroupAsync(Guid studentId)
     {
-        var student = await _context.Students.FirstOrDefaultAsync(s => s.Id == studentId)
+        var student = await _context.Students.FirstOrDefaultAsync(student => student.Id == studentId)
             ?? throw new StudentNotFoundException(studentId);
 
-        var defualtGroup = await _context.Groups.FirstOrDefaultAsync(g => g.Name == "Default")
+        var defaultGroup = await _context.Groups.FirstOrDefaultAsync(group => group.Name == "Default")
             ?? throw new GroupNotFoundException();
 
-        student.GroupId = defualtGroup.Id; 
+        student.GroupId = defaultGroup.Id;
         await _context.SaveChangesAsync();
     }
 }
