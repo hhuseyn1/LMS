@@ -86,7 +86,7 @@ public class ManagerService(ApplicationDbContext context) : IManagerService
             .Select(manager => manager.MapToModel())
             .FirstOrDefaultAsync();
 
-        return manager is null ? throw new ManagerNotFoundException(managerId) : manager;
+        return manager ?? throw new ManagerNotFoundException(managerId);
     }
 
     public async Task CreateManagerAsync(CreateManagerRequest request)

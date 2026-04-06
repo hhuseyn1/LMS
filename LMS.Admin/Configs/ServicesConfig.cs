@@ -1,4 +1,4 @@
-﻿using LMS.Admin.Services;
+using LMS.Admin.Services;
 using LMS.Admin.Settings;
 using LMS.Domain.Exceptions;
 using LMS.Domain.Interfaces;
@@ -59,6 +59,10 @@ public static class ServicesConfig
 
         services
             .AddHttpClient<LessonApiClient>(client => client.BaseAddress = baseUri)
+            .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
+
+        services
+            .AddHttpClient<AttendanceApiClient>(client => client.BaseAddress = baseUri)
             .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
 
         services

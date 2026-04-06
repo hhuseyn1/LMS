@@ -1,4 +1,4 @@
-﻿namespace LMS.Domain.Entities;
+namespace LMS.Domain.Entities;
 
 public class Lesson : BaseEntity
 {
@@ -25,4 +25,8 @@ public class Lesson : BaseEntity
 
     public bool IsCancelled { get; set; }
     public string? Note { get; set; }
+
+    public string? Topic { get; set; }
+
+    public ICollection<LessonAttendance> Attendances { get; set; } = [];
 }

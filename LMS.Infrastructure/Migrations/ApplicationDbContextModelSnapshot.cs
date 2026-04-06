@@ -232,6 +232,9 @@ namespace LMS.Infrastructure.Migrations
                     b.Property<Guid?>("SubstituteTeacherId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Topic")
+                        .HasColumnType("text");
+
                     b.HasKey("Id");
 
                     b.HasIndex("GroupId");
@@ -253,6 +256,33 @@ namespace LMS.Infrastructure.Migrations
                     b.HasIndex("Date", "SubstituteTeacherId");
 
                     b.ToTable("Lessons", (string)null);
+                });
+
+            modelBuilder.Entity("LMS.Domain.Entities.LessonAttendance", b =>
+                {
+                    b.Property<Guid>("LessonId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("Mark")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.HasKey("LessonId", "StudentId");
+
+                    b.HasIndex("LessonId");
+
+                    b.HasIndex("StudentId");
+
+                    b.ToTable("LessonAttendances", (string)null);
                 });
 
             modelBuilder.Entity("LMS.Domain.Entities.News", b =>
@@ -565,6 +595,25 @@ namespace LMS.Infrastructure.Migrations
                     b.Navigation("SubstituteTeacher");
                 });
 
+            modelBuilder.Entity("LMS.Domain.Entities.LessonAttendance", b =>
+                {
+                    b.HasOne("LMS.Domain.Entities.Lesson", "Lesson")
+                        .WithMany("Attendances")
+                        .HasForeignKey("LessonId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("LMS.Domain.Entities.Student", "Student")
+                        .WithMany("LessonAttendances")
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Lesson");
+
+                    b.Navigation("Student");
+                });
+
             modelBuilder.Entity("LMS.Domain.Entities.Session", b =>
                 {
                     b.HasOne("LMS.Domain.Entities.User", "User")
@@ -623,6 +672,11 @@ namespace LMS.Infrastructure.Migrations
                     b.Navigation("Submissions");
                 });
 
+            modelBuilder.Entity("LMS.Domain.Entities.Lesson", b =>
+                {
+                    b.Navigation("Attendances");
+                });
+
             modelBuilder.Entity("LMS.Domain.Entities.Room", b =>
                 {
                     b.Navigation("Lessons");
@@ -631,6 +685,11 @@ namespace LMS.Infrastructure.Migrations
             modelBuilder.Entity("LMS.Domain.Entities.User", b =>
                 {
                     b.Navigation("Sessions");
+                });
+
+            modelBuilder.Entity("LMS.Domain.Entities.Student", b =>
+                {
+                    b.Navigation("LessonAttendances");
                 });
 #pragma warning restore 612, 618
         }

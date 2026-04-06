@@ -1,7 +1,7 @@
 @page "/Student/Attendance"
 @attribute [Authorize(Roles = "Student")]
-@inject LessonApiClient LessonsClient
 @inject UserApiClient UserClient
+@inject AttendanceApiClient AttendanceClient
 @inject ToastService Toast
 
 <div class="container-fluid py-4">
@@ -16,15 +16,15 @@
         <div class="card-body">
             <div class="d-flex gap-4 justify-content-center">
                 <div class="d-flex align-items-center">
-                    <div class="bg-success rounded me-2" style="width: 24px; height: 24px;"></div>
+                    <span class="badge bg-success me-2">Present</span>
                     <span>İştirak edib</span>
                 </div>
                 <div class="d-flex align-items-center">
-                    <div class="bg-warning rounded me-2" style="width: 24px; height: 24px;"></div>
+                    <span class="badge bg-warning text-dark me-2">Late</span>
                     <span>Gecikib</span>
                 </div>
                 <div class="d-flex align-items-center">
-                    <div class="bg-danger rounded me-2" style="width: 24px; height: 24px;"></div>
+                    <span class="badge bg-danger me-2">Absent</span>
                     <span>Gəlməyib</span>
                 </div>
             </div>
@@ -39,7 +39,7 @@
             </div>
         </div>
     }
-    else if (_lessons is null || _lessons.Length == 0)
+    else if (_history.Length == 0)
     {
         <div class="alert alert-info">
             <span class="bi bi-info-circle me-2"></span>
@@ -48,153 +48,51 @@
     }
     else
     {
-        <div class="row g-4 mb-4">
-            <div class="col-lg-3 col-md-6">
-                <div class="card border-success border-2 shadow-sm h-100">
-                    <div class="card-body text-center">
-                        <div class="mb-2">
-                            <span class="bi bi-check-circle text-success" style="font-size: 2.5rem;"></span>
-                        </div>
-                        <h2 class="text-success mb-1">@GetAttendedCount()</h2>
-                        <p class="text-muted mb-0">İştirak edib</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-lg-3 col-md-6">
-                <div class="card border-warning border-2 shadow-sm h-100">
-                    <div class="card-body text-center">
-                        <div class="mb-2">
-                            <span class="bi bi-clock text-warning" style="font-size: 2.5rem;"></span>
-                        </div>
-                        <h2 class="text-warning mb-1">@GetLateCount()</h2>
-                        <p class="text-muted mb-0">Gecikib</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-lg-3 col-md-6">
-                <div class="card border-danger border-2 shadow-sm h-100">
-                    <div class="card-body text-center">
-                        <div class="mb-2">
-                            <span class="bi bi-x-circle text-danger" style="font-size: 2.5rem;"></span>
-                        </div>
-                        <h2 class="text-danger mb-1">@GetAbsentCount()</h2>
-                        <p class="text-muted mb-0">Gəlməyib</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-lg-3 col-md-6">
-                <div class="card border-primary border-2 shadow-sm h-100">
-                    <div class="card-body text-center">
-                        <div class="mb-2">
-                            <span class="bi bi-graph-up text-primary" style="font-size: 2.5rem;"></span>
-                        </div>
-                        <h2 class="text-primary mb-1">@GetAverageGrade()</h2>
-                        <p class="text-muted mb-0">Orta qiymət</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-
         <div class="card shadow-sm">
             <div class="card-header bg-white">
                 <h5 class="mb-0">
                     <span class="bi bi-list-ul me-2"></span>
-                    Keçmiş dərslər (@_pastLessons.Length)
+                    Keçmiş dərslər (@_history.Length)
                 </h5>
             </div>
             <div class="card-body p-0">
-                <div class="list-group list-group-flush">
-                    @foreach (var lesson in _pastLessons.OrderByDescending(l => l.Date).ThenByDescending(l => l.StartTime))
-                    {
-                        var attendance = GetAttendanceStatus(lesson);
-                        var grade = attendance == AttendanceStatus.Attended ? GetRandomGrade(lesson.Id) : 0;
-                        
-                        <div class="list-group-item list-group-item-action @GetListItemClass(attendance)">
-                            <div class="row align-items-center g-3">
-                                <div class="col-auto">
-                                    <div class="@GetStatusBoxClass(attendance) rounded-3 d-flex align-items-center justify-content-center" 
-                                         style="width: 80px; height: 80px;">
-                                        <span class="@GetStatusIconClass(attendance) text-white" style="font-size: 2rem;"></span>
-                                    </div>
-                                </div>
-
-                                <div class="col">
-                                    <div class="row g-2">
-                                        <div class="col-12">
-                                            <h6 class="mb-1">
-                                                <span class="bi bi-calendar3 me-2"></span>
-                                                <strong>@lesson.Date.ToString("dd MMMM yyyy") - @GetDayName(lesson.Date.DayOfWeek)</strong>
-                                            </h6>
-                                        </div>
-                                        <div class="col-md-4">
-                                            <small class="text-muted">
-                                                <span class="bi bi-clock me-1"></span>
-                                                <strong>@lesson.StartTime.ToString(@"hh\:mm") - @((lesson.StartTime + lesson.Duration).ToString(@"hh\:mm"))</strong>
-                                            </small>
-                                        </div>
-                                        <div class="col-md-4">
-                                            <small class="text-muted">
-                                                <span class="bi bi-person me-1"></span>
-                                                @lesson.MainTeacherFullName
-                                            </small>
-                                        </div>
-                                        <div class="col-md-4">
-                                            <small class="text-muted">
-                                                <span class="bi bi-door-open me-1"></span>
-                                                Otaq @lesson.RoomId
-                                            </small>
-                                        </div>
-                                    </div>
-
-                                    @if (lesson.IsCancelled)
-                                    {
-                                        <div class="mt-2">
-                                            <span class="badge bg-danger">
-                                                <span class="bi bi-x-circle me-1"></span>
-                                                Ləğv edilib
-                                            </span>
-                                        </div>
-                                    }
-
-                                    @if (!string.IsNullOrEmpty(lesson.Note))
-                                    {
-                                        <div class="mt-2">
-                                            <small class="text-muted fst-italic">
-                                                <span class="bi bi-info-circle me-1"></span>
-                                                @lesson.Note
-                                            </small>
-                                        </div>
-                                    }
-                                </div>
-
-                                <div class="col-auto text-end">
-                                    <div class="mb-2">
-                                        <span class="badge @GetStatusBadgeClass(attendance) fs-6 px-3 py-2">
-                                            @GetStatusText(attendance)
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0 align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Date</th>
+                                <th>Topic</th>
+                                <th>Teacher</th>
+                                <th>Status</th>
+                                <th class="text-end">Mark</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in _history)
+                            {
+                                <tr>
+                                    <td class="text-nowrap">@item.Date.ToString("dd MMM yyyy")</td>
+                                    <td>@(string.IsNullOrWhiteSpace(item.Topic) ? "-" : item.Topic)</td>
+                                    <td>@item.TeacherFullName</td>
+                                    <td>
+                                        <span class="badge @GetStatusBadge(item.Status)">
+                                            @GetStatusText(item.Status)
                                         </span>
-                                    </div>
-                                    @if (attendance == AttendanceStatus.Attended && grade > 0)
-                                    {
-                                        <div class="mt-2">
-                                            <small class="text-muted d-block mb-1">Qiymət:</small>
-                                            @if (grade >= 8)
-                                            {
-                                                <span class="badge bg-success" style="font-size: 1.5rem; padding: 0.5rem 1rem;">@grade</span>
-                                            }
-                                            else if (grade >= 5)
-                                            {
-                                                <span class="badge bg-warning" style="font-size: 1.5rem; padding: 0.5rem 1rem;">@grade</span>
-                                            }
-                                            else
-                                            {
-                                                <span class="badge bg-danger" style="font-size: 1.5rem; padding: 0.5rem 1rem;">@grade</span>
-                                            }
-                                        </div>
-                                    }
-                                </div>
-                            </div>
-                        </div>
-                    }
+                                    </td>
+                                    <td class="text-end">
+                                        @if (item.Mark.HasValue)
+                                        {
+                                            <span class="badge @GetMarkBadge(item.Mark.Value)">@item.Mark</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">-</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </div>
@@ -202,23 +100,14 @@
 </div>
 
 @code {
-    private LessonModel[]? _lessons;
-    private LessonModel[] _pastLessons = Array.Empty<LessonModel>();
+    private StudentAttendanceHistoryItemModel[] _history = [];
     private Guid _studentId;
     private bool _isLoading;
-
-    private enum AttendanceStatus
-    {
-        Attended,    // Yaşıl
-        Late,        // Sarı
-        Absent,      // Qırmızı
-        Upcoming     // Gələcək dərs
-    }
 
     protected override async Task OnInitializedAsync()
     {
         await LoadStudentId();
-        await LoadLessons();
+        await LoadHistory();
     }
 
     private async Task LoadStudentId()
@@ -234,7 +123,7 @@
         }
     }
 
-    private async Task LoadLessons()
+    private async Task LoadHistory()
     {
         if (_studentId == Guid.Empty)
         {
@@ -246,21 +135,7 @@
 
         try
         {
-            // Bütün keçmiş dərsləri yüklə (son 1 il)
-            var from = DateOnly.FromDateTime(DateTime.Today.AddYears(-1));
-            var to = DateOnly.FromDateTime(DateTime.Today);
-            
-            _lessons = await LessonsClient.GetLessonsForStudentAsync(_studentId, from, to);
-            
-            // Yalnız keçmiş dərsləri filter et
-            _pastLessons = _lessons
-                .Where(l => {
-                    var isPast = l.Date < DateOnly.FromDateTime(DateTime.Today) || 
-                                 (l.Date == DateOnly.FromDateTime(DateTime.Today) && 
-                                  l.StartTime.Add(l.Duration) < TimeOnly.FromDateTime(DateTime.Now).ToTimeSpan());
-                    return isPast && !l.IsCancelled;
-                })
-                .ToArray();
+            _history = await AttendanceClient.GetStudentAttendanceHistoryAsync(_studentId);
         }
         catch (Exception ex)
         {
@@ -272,100 +147,26 @@
         }
     }
 
-    // Simulate attendance status (gələcəkdə real API-dən gələcək)
-    private AttendanceStatus GetAttendanceStatus(LessonModel lesson)
+    private static string GetStatusBadge(AttendanceStatus status) => status switch
     {
-        var isPast = lesson.Date < DateOnly.FromDateTime(DateTime.Today) || 
-                     (lesson.Date == DateOnly.FromDateTime(DateTime.Today) && 
-                      lesson.StartTime.Add(lesson.Duration) < TimeOnly.FromDateTime(DateTime.Now).ToTimeSpan());
-
-        if (!isPast || lesson.IsCancelled)
-            return AttendanceStatus.Upcoming;
-
-        // Simulate based on lesson ID hash
-        var hash = lesson.Id.GetHashCode();
-        var mod = Math.Abs(hash % 10);
-
-        if (mod < 7) return AttendanceStatus.Attended;  // 70% attended
-        if (mod < 9) return AttendanceStatus.Late;      // 20% late
-        return AttendanceStatus.Absent;                 // 10% absent
-    }
-
-    private int GetAttendedCount() => 
-        _pastLessons.Count(l => GetAttendanceStatus(l) == AttendanceStatus.Attended);
-
-    private int GetLateCount() => 
-        _pastLessons.Count(l => GetAttendanceStatus(l) == AttendanceStatus.Late);
-
-    private int GetAbsentCount() => 
-        _pastLessons.Count(l => GetAttendanceStatus(l) == AttendanceStatus.Absent);
-
-    private string GetAverageGrade()
-    {
-        var attendedLessons = _pastLessons.Where(l => GetAttendanceStatus(l) == AttendanceStatus.Attended).ToArray();
-        if (attendedLessons.Length == 0) return "N/A";
-        
-        var totalGrade = attendedLessons.Sum(l => GetRandomGrade(l.Id));
-        var average = (double)totalGrade / attendedLessons.Length;
-        return average.ToString("F1");
-    }
-
-    private int GetRandomGrade(Guid lessonId)
-    {
-        // Consistent grade for same lesson
-        var hash = lessonId.GetHashCode();
-        return (Math.Abs(hash) % 8) + 3; // 3-10 arası
-    }
-
-    private static string GetListItemClass(AttendanceStatus status) => status switch
-    {
-        AttendanceStatus.Attended => "border-start border-success border-5",
-        AttendanceStatus.Late => "border-start border-warning border-5",
-        AttendanceStatus.Absent => "border-start border-danger border-5",
-        _ => ""
-    };
-
-    private static string GetStatusBoxClass(AttendanceStatus status) => status switch
-    {
-        AttendanceStatus.Attended => "bg-success",
-        AttendanceStatus.Late => "bg-warning",
-        AttendanceStatus.Absent => "bg-danger",
-        _ => "bg-secondary"
-    };
-
-    private static string GetStatusIconClass(AttendanceStatus status) => status switch
-    {
-        AttendanceStatus.Attended => "bi bi-check-circle-fill",
-        AttendanceStatus.Late => "bi bi-clock-fill",
-        AttendanceStatus.Absent => "bi bi-x-circle-fill",
-        _ => "bi bi-question-circle"
-    };
-
-    private static string GetStatusBadgeClass(AttendanceStatus status) => status switch
-    {
-        AttendanceStatus.Attended => "bg-success",
-        AttendanceStatus.Late => "bg-warning",
+        AttendanceStatus.Present => "bg-success",
+        AttendanceStatus.Late => "bg-warning text-dark",
         AttendanceStatus.Absent => "bg-danger",
         _ => "bg-secondary"
     };
 
     private static string GetStatusText(AttendanceStatus status) => status switch
     {
-        AttendanceStatus.Attended => "İştirak edib",
+        AttendanceStatus.Present => "İştirak edib",
         AttendanceStatus.Late => "Gecikib",
         AttendanceStatus.Absent => "Gəlməyib",
-        _ => "Gələcək"
+        _ => status.ToString()
     };
 
-    private static string GetDayName(DayOfWeek day) => day switch
+    private static string GetMarkBadge(int mark) => mark switch
     {
-        DayOfWeek.Monday => "Bazar ertəsi",
-        DayOfWeek.Tuesday => "Çərşənbə axşamı",
-        DayOfWeek.Wednesday => "Çərşənbə",
-        DayOfWeek.Thursday => "Cümə axşamı",
-        DayOfWeek.Friday => "Cümə",
-        DayOfWeek.Saturday => "Şənbə",
-        DayOfWeek.Sunday => "Bazar",
-        _ => day.ToString()
+        >= 8 => "bg-success",
+        >= 5 => "bg-warning text-dark",
+        _ => "bg-danger"
     };
 }

@@ -97,7 +97,7 @@ public class StudentService(ApplicationDbContext context) : IStudentService
             .Select(student => student.MapToModel())
             .FirstOrDefaultAsync();
 
-        return student is null ? throw new StudentNotFoundException(studentId) : student;
+        return student ?? throw new StudentNotFoundException(studentId);
     }
 
     public async Task CreateStudentAsync(CreateStudentRequest request)

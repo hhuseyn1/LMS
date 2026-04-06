@@ -30,7 +30,7 @@ public class RoomService(ApplicationDbContext context) : IRoomService
             .Select(room => room.MapToModel())
             .FirstOrDefaultAsync();
 
-        return room is null ? throw new RoomNotFoundException(roomId) : room;
+        return room ?? throw new RoomNotFoundException(roomId);
     }
 
     public async Task<int> CreateRoomAsync(CreateRoomRequest request)

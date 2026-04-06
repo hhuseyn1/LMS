@@ -23,7 +23,7 @@ public class UserService(ApplicationDbContext context) : IUserService
             .Select(user => user.MapToModel())
             .FirstOrDefaultAsync();
 
-        return user is null ? throw new UserNotFoundException(userId) : user;
+        return user ?? throw new UserNotFoundException(userId);
     }
 
     public async Task<UserProfileModel> GetUserProfileAsync(Guid userId)
@@ -34,7 +34,7 @@ public class UserService(ApplicationDbContext context) : IUserService
             .Select(user => user.MapToProfileModel())
             .FirstOrDefaultAsync();
 
-        return user is null ? throw new UserNotFoundException(userId) : user;
+        return user ?? throw new UserNotFoundException(userId);
     }
 
     public async Task<UserModel?> GetUserByEmailAsync(string email)

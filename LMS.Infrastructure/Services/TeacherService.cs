@@ -86,7 +86,7 @@ public class TeacherService(ApplicationDbContext context) : ITeacherService
             .Select(teacher => teacher.MapToModel())
             .FirstOrDefaultAsync();
 
-        return teacher is null ? throw new TeacherNotFoundException(teacherId) : teacher;
+        return teacher ?? throw new TeacherNotFoundException(teacherId);
     }
 
     public async Task CreateTeacherAsync(CreateTeacherRequest request)

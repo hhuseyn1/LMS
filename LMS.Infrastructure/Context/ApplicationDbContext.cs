@@ -1,4 +1,4 @@
-﻿using LMS.Domain.Entities;
+using LMS.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace LMS.Infrastructure.Context;
@@ -20,6 +20,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<HomeworkSubmission> HomeworkSubmissions { get; set; } = null!;
     public DbSet<GroupScheduleRule> GroupScheduleRules { get; set; } = null!;
     public DbSet<Lesson> Lessons { get; set; } = null!;
+    public DbSet<LessonAttendance> LessonAttendances { get; set; } = null!;
     public DbSet<Room> Rooms { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -191,6 +192,29 @@ public class ApplicationDbContext : DbContext
             entity.HasIndex(l => new { l.Date, l.MainTeacherId });
             entity.HasIndex(l => new { l.Date, l.SubstituteTeacherId });
             entity.HasIndex(l => new { l.Date, l.RoomId });
+        });
+
+        modelBuilder.Entity<LessonAttendance>(entity =>
+        {
+            entity.ToTable("LessonAttendances");
+
+            entity.HasKey(attendance => new { attendance.LessonId, attendance.StudentId });
+
+            entity.Property(attendance => attendance.Note)
+                .HasMaxLength(1000);
+
+            entity.HasOne(attendance => attendance.Lesson)
+                .WithMany(lesson => lesson.Attendances)
+                .HasForeignKey(attendance => attendance.LessonId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(attendance => attendance.Student)
+                .WithMany(student => student.LessonAttendances)
+                .HasForeignKey(attendance => attendance.StudentId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(attendance => attendance.StudentId);
+            entity.HasIndex(attendance => attendance.LessonId);
         });
 
         modelBuilder.Entity<Room>(entity =>

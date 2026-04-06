@@ -41,7 +41,7 @@ public class GroupScheduleService(ApplicationDbContext context) : IGroupSchedule
            .Select(rule => rule.MapToModel())
            .FirstOrDefaultAsync();
 
-        return rule is null ? throw new ScheduleRuleNotFoundException(ruleId, groupId) : rule;
+        return rule ?? throw new ScheduleRuleNotFoundException(ruleId, groupId);
     }
 
     public async Task CreateRuleAsync(Guid groupId, CreateGroupScheduleRuleRequest request)
@@ -83,6 +83,36 @@ public class GroupScheduleService(ApplicationDbContext context) : IGroupSchedule
         };
 
         _context.GroupScheduleRules.Add(rule);
+
+        var lessonsToCreate = new List<Lesson>();
+        var currentDate = request.ValidFrom;
+
+        while (currentDate <= request.ValidTo)
+        {
+            if (currentDate.DayOfWeek == request.DayOfWeek)
+            {
+                lessonsToCreate.Add(new Lesson
+                {
+                    Id = Guid.NewGuid(),
+                    GroupId = groupId,
+                    Date = currentDate,
+                    StartTime = request.StartTime,
+                    Duration = request.Duration,
+                    RoomId = request.RoomId,
+                    MainTeacherId = request.MainTeacherId,
+                    ScheduleRuleId = rule.Id,
+                    IsCancelled = false
+                });
+            }
+
+            currentDate = currentDate.AddDays(1);
+        }
+
+        if (lessonsToCreate.Any())
+        {
+            _context.Lessons.AddRange(lessonsToCreate);
+        }
+
         await _context.SaveChangesAsync();
     }
 

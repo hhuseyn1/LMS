@@ -16,6 +16,7 @@ public static class ServicesConfig
         services.AddScoped<IGroupService, GroupService>();
         services.AddScoped<IHomeworkService, HomeworkService>();
         services.AddScoped<ILessonService, LessonService>();
+        services.AddScoped<IAttendanceService, AttendanceService>();
         services.AddScoped<INewsService, NewsService>();
         services.AddScoped<IRoomService, RoomService>();
         services.AddScoped<IGroupScheduleService, GroupScheduleService>();

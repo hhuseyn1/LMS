@@ -1,4 +1,4 @@
-﻿using System.Text.Json.Serialization;
+using System.Text.Json.Serialization;
 
 namespace LMS.Domain.Models;
 
@@ -31,9 +31,15 @@ public class LessonModel
     [JsonPropertyName("SubstituteTeacherId")]
     public Guid? SubstituteTeacherId { get; set; }
 
+    [JsonPropertyName("SubstituteTeacherFullName")]
+    public string? SubstituteTeacherFullName { get; set; }
+
     [JsonPropertyName("IsCancelled")]
     public bool IsCancelled { get; set; }
 
     [JsonPropertyName("Note")]
     public string? Note { get; set; }
+
+    [JsonPropertyName("Topic")]
+    public string? Topic { get; set; }
 }

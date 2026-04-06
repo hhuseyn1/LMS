@@ -16,6 +16,7 @@ public class LessonService(ApplicationDbContext context) : ILessonService
     public async Task<LessonModel[]> GetLessonsForGroupAsync(Guid groupId, DateOnly from, DateOnly to)
     {
         var exists = await _context.Groups.AnyAsync(group => group.Id == groupId);
+
         if (!exists)
             throw new GroupNotFoundException(groupId);
 

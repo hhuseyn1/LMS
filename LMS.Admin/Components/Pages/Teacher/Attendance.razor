@@ -1,8 +1,390 @@
-﻿@page "/Teacher/Attendance"
+@page "/Teacher/Attendance"
+@attribute [Authorize(Roles = "Teacher")]
+@inject AttendanceApiClient AttendanceClient
+@inject UserApiClient UserClient
+@inject ToastService Toast
 
-<h3>Attendance</h3>
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3 class="mb-0">
+            <span class="bi bi-clipboard-check me-2"></span>
+            Attendance & Grading
+        </h3>
+        <div class="text-muted small">
+            @DateOnly.FromDateTime(DateTime.Today).ToString("dd MMMM yyyy")
+        </div>
+    </div>
+
+    @if (_isLoadingLessons)
+    {
+        <div class="d-flex justify-content-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+    }
+    else if (_todayLessons.Length == 0)
+    {
+        <div class="alert alert-info">
+            <span class="bi bi-info-circle me-2"></span>
+            No lessons for today.
+        </div>
+    }
+    else
+    {
+        <div class="d-flex gap-3 overflow-auto pb-2 mb-4">
+            @foreach (var lessonCard in _todayLessons)
+            {
+                var isSelected = _selectedLessonId == lessonCard.LessonId;
+                <button class="card shadow-sm border-2 text-start flex-shrink-0 @(isSelected ? "border-primary" : "border-light")"
+                        style="width: 180px; min-height: 180px;"
+                        @onclick="() => SelectLessonAsync(lessonCard.LessonId)">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div>
+                                <div class="fw-semibold">@lessonCard.GroupName</div>
+                                <div class="text-muted small">@lessonCard.RoomName</div>
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(lessonCard.Topic))
+                            {
+                                <span class="badge bg-success">Topic</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">No topic</span>
+                            }
+                        </div>
+
+                        <div class="mt-3">
+                            <div class="fs-5 fw-bold">
+                                @lessonCard.StartTime.ToString(@"hh\:mm") - @lessonCard.EndTime.ToString(@"hh\:mm")
+                            </div>
+                            <div class="text-muted small mt-2">
+                                <div>@lessonCard.MainTeacherFullName</div>
+                                @if (!string.IsNullOrWhiteSpace(lessonCard.SubstituteTeacherFullName))
+                                {
+                                    <div class="text-warning">Sub: @lessonCard.SubstituteTeacherFullName</div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </button>
+            }
+        </div>
+
+        @if (_selectedLessonDetails is not null)
+        {
+            <div class="card shadow-sm">
+                <div class="card-header bg-white">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <div>
+                            <div class="fw-semibold">@_selectedLessonDetails.GroupName</div>
+                            <div class="text-muted small">
+                                @_selectedLessonDetails.StartTime.ToString(@"hh\:mm") -
+                                @(_selectedLessonDetails.StartTime.Add(_selectedLessonDetails.Duration).ToString(@"hh\:mm"))
+                                · @_selectedLessonDetails.RoomName
+                            </div>
+                            <div class="text-muted small">
+                                @_selectedLessonDetails.MainTeacherFullName
+                                @if (!string.IsNullOrWhiteSpace(_selectedLessonDetails.SubstituteTeacherFullName))
+                                {
+                                    <span class="text-warning ms-2">Sub: @_selectedLessonDetails.SubstituteTeacherFullName</span>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="d-flex align-items-center gap-2">
+                            <input class="form-control" style="min-width: 280px;"
+                                   placeholder="Topic..."
+                                   @bind="_topicDraft"
+                                   disabled="@_isSavingTopic" />
+                            <button class="btn btn-primary"
+                                    disabled="@_isSavingTopic"
+                                    @onclick="SaveTopicAsync">
+                                @if (_isSavingTopic)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+                                }
+                                Save
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card-body">
+                    @if (string.IsNullOrWhiteSpace(_selectedLessonDetails.Topic))
+                    {
+                        <div class="alert alert-warning mb-0">
+                            <span class="bi bi-exclamation-triangle me-2"></span>
+                            Please save a non-empty topic before marking attendance.
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table align-middle">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 40%;">Student</th>
+                                        <th style="width: 40%;">Status</th>
+                                        <th style="width: 10%;">Mark</th>
+                                        <th style="width: 10%;"></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var student in _selectedLessonDetails.Students)
+                                    {
+                                        var status = student.Status ?? AttendanceStatus.Present;
+                                        var rowState = GetRowState(student.StudentId);
+
+                                        <tr>
+                                            <td class="fw-semibold">@student.StudentFullName</td>
+                                            <td>
+                                                <div class="btn-group" role="group">
+                                                    <input class="btn-check" type="radio"
+                                                           name="@($"status-{student.StudentId}")"
+                                                           checked="@(status == AttendanceStatus.Present)"
+                                                           @onchange="async _ => await UpdateAttendanceAsync(student.StudentId, AttendanceStatus.Present, student.Mark)" />
+                                                    <label class="btn btn-outline-success">Present</label>
+
+                                                    <input class="btn-check" type="radio"
+                                                           name="@($"status-{student.StudentId}")"
+                                                           checked="@(status == AttendanceStatus.Late)"
+                                                           @onchange="async _ => await UpdateAttendanceAsync(student.StudentId, AttendanceStatus.Late, student.Mark)" />
+                                                    <label class="btn btn-outline-warning">Late</label>
+
+                                                    <input class="btn-check" type="radio"
+                                                           name="@($"status-{student.StudentId}")"
+                                                           checked="@(status == AttendanceStatus.Absent)"
+                                                           @onchange="async _ => await UpdateAttendanceAsync(student.StudentId, AttendanceStatus.Absent, student.Mark)" />
+                                                    <label class="btn btn-outline-danger">Absent</label>
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <input class="form-control form-control-sm" type="number" min="1" max="12"
+                                                       value="@(student.Mark)"
+                                                       @onchange="async changeEventArgs => await UpdateMarkAsync(student.StudentId, changeEventArgs)" />
+                                            </td>
+                                            <td class="text-end">
+                                                @if (rowState == RowSaveState.Saving)
+                                                {
+                                                    <span class="spinner-border spinner-border-sm text-primary" role="status"></span>
+                                                }
+                                                else if (rowState == RowSaveState.Saved)
+                                                {
+                                                    <span class="bi bi-check-circle text-success"></span>
+                                                }
+                                                else if (rowState == RowSaveState.Failed)
+                                                {
+                                                    <span class="bi bi-x-circle text-danger"></span>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    }
+</div>
 
 @code {
+    private Guid _teacherId;
+    private bool _isLoadingLessons;
+    private TeacherLessonCardModel[] _todayLessons = [];
 
+    private Guid? _selectedLessonId;
+    private LessonAttendanceDetailsModel? _selectedLessonDetails;
+
+    private string _topicDraft = string.Empty;
+    private bool _isSavingTopic;
+
+    private readonly Dictionary<Guid, RowSaveState> _rowSaveStates = new();
+    private readonly Dictionary<Guid, CancellationTokenSource> _rowSaveDebounce = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadTeacherIdAsync();
+        await LoadTodayLessonsAsync();
+    }
+
+    private async Task LoadTeacherIdAsync()
+    {
+        try
+        {
+            var profile = await UserClient.GetSelfProfileAsync();
+            _teacherId = profile.Id;
+        }
+        catch (Exception exception)
+        {
+            Toast.ShowError(exception.Message);
+        }
+    }
+
+    private async Task LoadTodayLessonsAsync()
+    {
+        if (_teacherId == Guid.Empty)
+            return;
+
+        _isLoadingLessons = true;
+
+        try
+        {
+            var today = DateOnly.FromDateTime(DateTime.Today);
+            _todayLessons = await AttendanceClient.GetLessonsByDateAsync(_teacherId, today);
+        }
+        catch (Exception exception)
+        {
+            Toast.ShowError(exception.Message);
+        }
+        finally
+        {
+            _isLoadingLessons = false;
+        }
+    }
+
+    private async Task SelectLessonAsync(Guid lessonId)
+    {
+        _selectedLessonId = lessonId;
+        _selectedLessonDetails = null;
+        _topicDraft = string.Empty;
+
+        try
+        {
+            _selectedLessonDetails = await AttendanceClient.GetLessonDetailsAsync(lessonId);
+            _topicDraft = _selectedLessonDetails.Topic ?? string.Empty;
+        }
+        catch (Exception exception)
+        {
+            Toast.ShowError(exception.Message);
+        }
+    }
+
+    private async Task SaveTopicAsync()
+    {
+        if (_selectedLessonDetails is null)
+            return;
+
+        if (string.IsNullOrWhiteSpace(_topicDraft))
+        {
+            Toast.ShowWarning("Topic cannot be empty.");
+            return;
+        }
+
+        _isSavingTopic = true;
+
+        try
+        {
+            await AttendanceClient.UpdateLessonTopicAsync(_selectedLessonDetails.LessonId, _topicDraft);
+            _selectedLessonDetails.Topic = _topicDraft.Trim();
+            Toast.ShowSuccess("Topic saved.");
+        }
+        catch (Exception exception)
+        {
+            Toast.ShowError(exception.Message);
+        }
+        finally
+        {
+            _isSavingTopic = false;
+        }
+    }
+
+    private RowSaveState GetRowState(Guid studentId)
+    {
+        return _rowSaveStates.TryGetValue(studentId, out var state) ? state : RowSaveState.None;
+    }
+
+    private async Task UpdateAttendanceAsync(Guid studentId, AttendanceStatus status, int? mark)
+    {
+        if (_selectedLessonDetails is null)
+            return;
+
+        if (string.IsNullOrWhiteSpace(_selectedLessonDetails.Topic))
+            return;
+
+        await AutoSaveAsync(studentId, status, mark);
+    }
+
+    private async Task UpdateMarkAsync(Guid studentId, ChangeEventArgs changeEventArgs)
+    {
+        if (_selectedLessonDetails is null)
+            return;
+
+        if (string.IsNullOrWhiteSpace(_selectedLessonDetails.Topic))
+            return;
+
+        var student = _selectedLessonDetails.Students.FirstOrDefault(student => student.StudentId == studentId);
+        if (student is null)
+            return;
+
+        int? mark = null;
+        if (int.TryParse(changeEventArgs.Value?.ToString(), out var parsedMark))
+            mark = parsedMark;
+
+        var status = student.Status ?? AttendanceStatus.Present;
+        await AutoSaveAsync(studentId, status, mark);
+    }
+
+    private async Task AutoSaveAsync(Guid studentId, AttendanceStatus status, int? mark)
+    {
+        if (_selectedLessonDetails is null)
+            return;
+
+        if (_rowSaveDebounce.TryGetValue(studentId, out var existingCts))
+        {
+            existingCts.Cancel();
+            existingCts.Dispose();
+        }
+
+        var cts = new CancellationTokenSource();
+        _rowSaveDebounce[studentId] = cts;
+        var token = cts.Token;
+
+        _rowSaveStates[studentId] = RowSaveState.Saving;
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            await Task.Delay(150, token);
+
+            await AttendanceClient.UpdateStudentAttendanceAsync(
+                _selectedLessonDetails.LessonId,
+                studentId,
+                new UpdateStudentAttendanceRequest { Status = status, Mark = mark });
+
+            var student = _selectedLessonDetails.Students.FirstOrDefault(student => student.StudentId == studentId);
+            if (student is not null)
+            {
+                student.Status = status;
+                student.Mark = mark;
+            }
+
+            _rowSaveStates[studentId] = RowSaveState.Saved;
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception exception)
+        {
+            _rowSaveStates[studentId] = RowSaveState.Failed;
+            Toast.ShowError(exception.Message);
+        }
+        finally
+        {
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private enum RowSaveState
+    {
+        None = 0,
+        Saving = 1,
+        Saved = 2,
+        Failed = 3
+    }
 }
     

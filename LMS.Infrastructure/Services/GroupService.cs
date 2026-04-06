@@ -91,7 +91,7 @@ public class GroupService(ApplicationDbContext context) : IGroupService
             .Select(group => group.MapToModel())
             .FirstOrDefaultAsync();
 
-        return group is null ? throw new GroupNotFoundException(groupId) : group;
+        return group ?? throw new GroupNotFoundException(groupId);
     }
 
     public async Task<GroupModel> GetGroupByStudentIdAsync(Guid studentId)
@@ -140,7 +140,7 @@ public class GroupService(ApplicationDbContext context) : IGroupService
             .Select(group => group.MapToModel())
             .FirstOrDefaultAsync();
 
-        return group is null ? throw new GroupNotFoundException(groupId) : group;
+        return group ?? throw new GroupNotFoundException(groupId);
     }
 
     public async Task<Page<StudentModel>> GetGroupStudentsAsync(Guid groupId, int skip = 0, int take = 15, string? search = null, string? orderBy = null, bool isDescending = false)

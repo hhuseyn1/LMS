@@ -1,4 +1,4 @@
-﻿using LMS.Domain.Enums;
+using LMS.Domain.Enums;
 
 namespace LMS.Domain.Entities;
 
@@ -13,4 +13,6 @@ public class Student : User
 
     public Guid GroupId { get; set; }
     public Group? Group { get; set; }
+
+    public ICollection<LessonAttendance> LessonAttendances { get; set; } = [];
 }
