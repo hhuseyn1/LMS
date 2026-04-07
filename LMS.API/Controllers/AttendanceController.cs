@@ -33,6 +33,13 @@ public class AttendanceController(IAttendanceService attendanceService) : Contro
         await _attendanceService.UpdateLessonTopicAsync(lessonId, request.Topic ?? string.Empty);
     }
 
+    [HttpPut("Lesson/{lessonId}/Substitute")]
+    [Authorize(Roles = "Teacher,Manager,Admin")]
+    public async Task UpdateSubstituteTeacher(Guid lessonId, [FromBody] UpdateSubstituteTeacherRequest request)
+    {
+        await _attendanceService.UpdateSubstituteTeacherAsync(lessonId, request.SubstituteTeacherId);
+    }
+
     [HttpPut("Lesson/{lessonId}/Student/{studentId}")]
     [Authorize(Roles = "Teacher,Manager,Admin")]
     public async Task UpdateStudentAttendance(Guid lessonId, Guid studentId, [FromBody] UpdateStudentAttendanceRequest request)

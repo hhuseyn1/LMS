@@ -28,6 +28,9 @@ public class LessonAttendanceDetailsModel
     [JsonPropertyName("MainTeacherFullName")]
     public string? MainTeacherFullName { get; set; }
 
+    [JsonPropertyName("SubstituteTeacherId")]
+    public Guid? SubstituteTeacherId { get; set; }
+
     [JsonPropertyName("SubstituteTeacherFullName")]
     public string? SubstituteTeacherFullName { get; set; }
 

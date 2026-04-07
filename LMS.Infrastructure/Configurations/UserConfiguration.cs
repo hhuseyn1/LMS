@@ -1,6 +1,6 @@
+using LMS.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using LMS.Domain.Entities;
 
 namespace LMS.Infrastructure.Configurations;
 
@@ -8,12 +8,9 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
 {
     public void Configure(EntityTypeBuilder<User> builder)
     {
-        builder.ToTable("Users");
+        builder.UseTpcMappingStrategy();
 
         builder.HasKey(user => user.Id);
-
-        builder.Property(user => user.Created)
-               .HasDefaultValueSql("now()");
 
         builder.Property(user => user.Name)
                .IsRequired()
@@ -40,9 +37,7 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(user => user.Role)
                .IsRequired();
 
-        builder.HasMany(user => user.Sessions)
-               .WithOne(session => session.User)
-               .HasForeignKey(session => session.UserId)
-               .OnDelete(DeleteBehavior.Cascade);
+        builder.Property(user => user.Created)
+               .HasDefaultValueSql("now()");
     }
 }

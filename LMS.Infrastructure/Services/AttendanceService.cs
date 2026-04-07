@@ -87,6 +87,26 @@ public class AttendanceService(ApplicationDbContext context) : IAttendanceServic
         await _context.SaveChangesAsync();
     }
 
+    public async Task UpdateSubstituteTeacherAsync(Guid lessonId, Guid? substituteTeacherId)
+    {
+        var lesson = await _context.Lessons
+            .FirstOrDefaultAsync(lesson => lesson.Id == lessonId)
+            ?? throw new LessonNotFoundException(lessonId);
+
+        if (substituteTeacherId.HasValue)
+        {
+            var teacherExists = await _context.Teachers
+                .AsNoTracking()
+                .AnyAsync(teacher => teacher.Id == substituteTeacherId.Value);
+
+            if (!teacherExists)
+                throw new TeacherNotFoundException(substituteTeacherId.Value);
+        }
+
+        lesson.SubstituteTeacherId = substituteTeacherId;
+        await _context.SaveChangesAsync();
+    }
+
     public async Task UpdateStudentAttendanceAsync(Guid lessonId, Guid studentId, AttendanceStatus status, int? mark)
     {
         if (mark.HasValue && (mark.Value < 1 || mark.Value > 12))

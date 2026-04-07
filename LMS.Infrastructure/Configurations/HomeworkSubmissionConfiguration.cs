@@ -1,6 +1,6 @@
+using LMS.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using LMS.Domain.Entities;
 
 namespace LMS.Infrastructure.Configurations;
 
@@ -8,8 +8,6 @@ public class HomeworkSubmissionConfiguration : IEntityTypeConfiguration<Homework
 {
     public void Configure(EntityTypeBuilder<HomeworkSubmission> builder)
     {
-        builder.ToTable("HomeworkSubmissions");
-
         builder.HasKey(submission => submission.Id);
 
         builder.Property(submission => submission.File)
@@ -24,9 +22,6 @@ public class HomeworkSubmissionConfiguration : IEntityTypeConfiguration<Homework
                .HasForeignKey(submission => submission.HomeworkId)
                .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasOne(submission => submission.Student)
-               .WithMany()
-               .HasForeignKey(submission => submission.StudentId)
-               .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(submission => submission.StudentId);
     }
 }

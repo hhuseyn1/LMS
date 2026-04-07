@@ -37,15 +37,6 @@ public class UserService(ApplicationDbContext context) : IUserService
         return user ?? throw new UserNotFoundException(userId);
     }
 
-    public async Task<UserModel?> GetUserByEmailAsync(string email)
-    {
-        return await _context.AllUsers
-            .AsNoTracking()
-            .Where(user => user.Email == email)
-            .Select(user => user.MapToModel())
-            .FirstOrDefaultAsync();
-    }
-
     public async Task UpdateUserAsync(Guid userId, UpdateUserRequest request)
     {
         var user = await _context.AllUsers.FirstOrDefaultAsync(user => user.Id == userId)

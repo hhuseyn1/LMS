@@ -9,7 +9,6 @@ public interface IUserService
 {
     Task<UserModel> GetUserAsync(Guid userId);
     Task<UserProfileModel> GetUserProfileAsync(Guid userId);
-    Task<UserModel?> GetUserByEmailAsync(string email);
     Task UpdateUserAsync(Guid userId, UpdateUserRequest request);
     Task UploadProfilePhotoAsync(Guid userId, IFormFile photo);
     Task DeleteProfilePhotoAsync(Guid userId);

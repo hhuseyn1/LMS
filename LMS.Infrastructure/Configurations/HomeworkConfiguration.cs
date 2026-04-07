@@ -1,6 +1,6 @@
+using LMS.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using LMS.Domain.Entities;
 
 namespace LMS.Infrastructure.Configurations;
 
@@ -8,8 +8,6 @@ public class HomeworkConfiguration : IEntityTypeConfiguration<Homework>
 {
     public void Configure(EntityTypeBuilder<Homework> builder)
     {
-        builder.ToTable("Homeworks");
-
         builder.HasKey(homework => homework.Id);
 
         builder.Property(homework => homework.Title)

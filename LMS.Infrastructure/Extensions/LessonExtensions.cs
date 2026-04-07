@@ -57,6 +57,7 @@ public static class LessonExtensions
             Duration = lesson.Duration,
             RoomName = lesson.Room.Name,
             MainTeacherFullName = $"{lesson.MainTeacher.Name} {lesson.MainTeacher.Surname}",
+            SubstituteTeacherId = lesson.SubstituteTeacherId,
             SubstituteTeacherFullName = lesson.SubstituteTeacherId.HasValue && lesson.SubstituteTeacher != null
                 ? $"{lesson.SubstituteTeacher.Name} {lesson.SubstituteTeacher.Surname}"
                 : null,

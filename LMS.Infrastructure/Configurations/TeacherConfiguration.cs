@@ -1,6 +1,6 @@
+using LMS.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using LMS.Domain.Entities;
 
 namespace LMS.Infrastructure.Configurations;
 
@@ -10,8 +10,24 @@ public class TeacherConfiguration : IEntityTypeConfiguration<Teacher>
     {
         builder.ToTable("Teachers");
 
+        builder.HasIndex(teacher => teacher.Email).IsUnique();
+
         builder.HasMany(teacher => teacher.MyGroups)
-               .WithOne()
-               .OnDelete(DeleteBehavior.Restrict);
+               .WithMany(group => group.Teachers)
+               .UsingEntity<Dictionary<string, object>>(
+                   "TeacherGroups",
+                   join => join.HasOne<Group>()
+                               .WithMany()
+                               .HasForeignKey("GroupId")
+                               .OnDelete(DeleteBehavior.Cascade),
+                   join => join.HasOne<Teacher>()
+                               .WithMany()
+                               .HasForeignKey("TeacherId")
+                               .OnDelete(DeleteBehavior.Cascade),
+                   join =>
+                   {
+                       join.HasKey("TeacherId", "GroupId");
+                       join.ToTable("TeacherGroups");
+                   });
     }
 }

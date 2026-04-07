@@ -1,6 +1,6 @@
+using LMS.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using LMS.Domain.Entities;
 
 namespace LMS.Infrastructure.Configurations;
 

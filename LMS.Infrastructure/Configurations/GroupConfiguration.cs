@@ -1,6 +1,6 @@
+using LMS.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using LMS.Domain.Entities;
 
 namespace LMS.Infrastructure.Configurations;
 
@@ -14,6 +14,16 @@ public class GroupConfiguration : IEntityTypeConfiguration<Group>
 
         builder.Property(group => group.Name)
                .IsRequired()
-               .HasMaxLength(100);
+               .HasMaxLength(200);
+
+        builder.HasMany(group => group.ScheduleRules)
+               .WithOne(rule => rule.Group)
+               .HasForeignKey(rule => rule.GroupId)
+               .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasMany(group => group.Lessons)
+               .WithOne(lesson => lesson.Group)
+               .HasForeignKey(lesson => lesson.GroupId)
+               .OnDelete(DeleteBehavior.Cascade);
     }
 }

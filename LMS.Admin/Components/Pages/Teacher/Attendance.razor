@@ -1,6 +1,7 @@
 @page "/Teacher/Attendance"
 @attribute [Authorize(Roles = "Teacher")]
 @inject AttendanceApiClient AttendanceClient
+@inject TeacherApiClient TeacherClient
 @inject UserApiClient UserClient
 @inject ToastService Toast
 
@@ -8,11 +9,11 @@
     <div class="d-flex justify-content-between align-items-center mb-3">
         <h3 class="mb-0">
             <span class="bi bi-clipboard-check me-2"></span>
-            Attendance & Grading
+            Attendance &amp; Grading
         </h3>
-        <div class="text-muted small">
-            @DateOnly.FromDateTime(DateTime.Today).ToString("dd MMMM yyyy")
-        </div>
+        <input type="date" class="form-control" style="width: auto;"
+               value="@_selectedDate.ToString("yyyy-MM-dd")"
+               @onchange="OnDateChangedAsync" />
     </div>
 
     @if (_isLoadingLessons)
@@ -23,17 +24,17 @@
             </div>
         </div>
     }
-    else if (_todayLessons.Length == 0)
+    else if (_lessons.Length == 0)
     {
         <div class="alert alert-info">
             <span class="bi bi-info-circle me-2"></span>
-            No lessons for today.
+            No lessons for @_selectedDate.ToString("dd MMMM yyyy").
         </div>
     }
     else
     {
         <div class="d-flex gap-3 overflow-auto pb-2 mb-4">
-            @foreach (var lessonCard in _todayLessons)
+            @foreach (var lessonCard in _lessons)
             {
                 var isSelected = _selectedLessonId == lessonCard.LessonId;
                 <button class="card shadow-sm border-2 text-start flex-shrink-0 @(isSelected ? "border-primary" : "border-light")"
@@ -93,7 +94,7 @@
                             </div>
                         </div>
 
-                        <div class="d-flex align-items-center gap-2">
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
                             <input class="form-control" style="min-width: 280px;"
                                    placeholder="Topic..."
                                    @bind="_topicDraft"
@@ -108,6 +109,28 @@
                                 Save
                             </button>
                         </div>
+                    </div>
+
+                    <div class="d-flex align-items-center gap-2 mt-3 flex-wrap">
+                        <label class="form-label mb-0 text-muted small fw-semibold">Substitute Teacher</label>
+                        <select class="form-select form-select-sm" style="max-width: 280px;"
+                                value="@(_substituteDraft?.ToString() ?? "")"
+                                @onchange="OnSubstituteChangedAsync"
+                                disabled="@_isSavingSubstitute">
+                            <option value="">— None —</option>
+                            @foreach (var teacher in _allTeachers)
+                            {
+                                <option value="@teacher.Id">@teacher.Name @teacher.Surname</option>
+                            }
+                        </select>
+                        @if (_isSavingSubstitute)
+                        {
+                            <span class="spinner-border spinner-border-sm text-primary" role="status"></span>
+                        }
+                        else if (_substituteSaved)
+                        {
+                            <span class="bi bi-check-circle text-success small"></span>
+                        }
                     </div>
                 </div>
 
@@ -125,45 +148,49 @@
                             <table class="table align-middle">
                                 <thead>
                                     <tr>
-                                        <th style="width: 40%;">Student</th>
+                                        <th style="width: 35%;">Student</th>
                                         <th style="width: 40%;">Status</th>
-                                        <th style="width: 10%;">Mark</th>
+                                        <th style="width: 15%;">Mark</th>
                                         <th style="width: 10%;"></th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @foreach (var student in _selectedLessonDetails.Students)
                                     {
-                                        var status = student.Status ?? AttendanceStatus.Present;
+                                        var currentStatus = student.Status ?? AttendanceStatus.Present;
                                         var rowState = GetRowState(student.StudentId);
 
                                         <tr>
                                             <td class="fw-semibold">@student.StudentFullName</td>
                                             <td>
-                                                <div class="btn-group" role="group">
-                                                    <input class="btn-check" type="radio"
-                                                           name="@($"status-{student.StudentId}")"
-                                                           checked="@(status == AttendanceStatus.Present)"
-                                                           @onchange="async _ => await UpdateAttendanceAsync(student.StudentId, AttendanceStatus.Present, student.Mark)" />
-                                                    <label class="btn btn-outline-success">Present</label>
-
-                                                    <input class="btn-check" type="radio"
-                                                           name="@($"status-{student.StudentId}")"
-                                                           checked="@(status == AttendanceStatus.Late)"
-                                                           @onchange="async _ => await UpdateAttendanceAsync(student.StudentId, AttendanceStatus.Late, student.Mark)" />
-                                                    <label class="btn btn-outline-warning">Late</label>
-
-                                                    <input class="btn-check" type="radio"
-                                                           name="@($"status-{student.StudentId}")"
-                                                           checked="@(status == AttendanceStatus.Absent)"
-                                                           @onchange="async _ => await UpdateAttendanceAsync(student.StudentId, AttendanceStatus.Absent, student.Mark)" />
-                                                    <label class="btn btn-outline-danger">Absent</label>
+                                                <div class="btn-group btn-group-sm" role="group">
+                                                    <button type="button"
+                                                            class="btn @(currentStatus == AttendanceStatus.Present ? "btn-success" : "btn-outline-success")"
+                                                            @onclick="async () => await UpdateAttendanceAsync(student.StudentId, AttendanceStatus.Present, student.Mark)">
+                                                        Present
+                                                    </button>
+                                                    <button type="button"
+                                                            class="btn @(currentStatus == AttendanceStatus.Late ? "btn-warning" : "btn-outline-warning")"
+                                                            @onclick="async () => await UpdateAttendanceAsync(student.StudentId, AttendanceStatus.Late, student.Mark)">
+                                                        Late
+                                                    </button>
+                                                    <button type="button"
+                                                            class="btn @(currentStatus == AttendanceStatus.Absent ? "btn-danger" : "btn-outline-danger")"
+                                                            @onclick="async () => await UpdateAttendanceAsync(student.StudentId, AttendanceStatus.Absent, student.Mark)">
+                                                        Absent
+                                                    </button>
                                                 </div>
                                             </td>
                                             <td>
-                                                <input class="form-control form-control-sm" type="number" min="1" max="12"
-                                                       value="@(student.Mark)"
-                                                       @onchange="async changeEventArgs => await UpdateMarkAsync(student.StudentId, changeEventArgs)" />
+                                                <select class="form-select form-select-sm"
+                                                        value="@(student.Mark?.ToString() ?? "")"
+                                                        @onchange="async e => await UpdateMarkAsync(student.StudentId, e)">
+                                                    <option value="">No Mark</option>
+                                                    @for (var i = 1; i <= 12; i++)
+                                                    {
+                                                        <option value="@i">@i</option>
+                                                    }
+                                                </select>
                                             </td>
                                             <td class="text-end">
                                                 @if (rowState == RowSaveState.Saving)
@@ -194,7 +221,8 @@
 @code {
     private Guid _teacherId;
     private bool _isLoadingLessons;
-    private TeacherLessonCardModel[] _todayLessons = [];
+    private DateOnly _selectedDate = DateOnly.FromDateTime(DateTime.Today);
+    private TeacherLessonCardModel[] _lessons = [];
 
     private Guid? _selectedLessonId;
     private LessonAttendanceDetailsModel? _selectedLessonDetails;
@@ -202,13 +230,21 @@
     private string _topicDraft = string.Empty;
     private bool _isSavingTopic;
 
+    private Guid? _substituteDraft;
+    private bool _isSavingSubstitute;
+    private bool _substituteSaved;
+
+    private TeacherModel[] _allTeachers = [];
+
     private readonly Dictionary<Guid, RowSaveState> _rowSaveStates = new();
     private readonly Dictionary<Guid, CancellationTokenSource> _rowSaveDebounce = new();
 
     protected override async Task OnInitializedAsync()
     {
         await LoadTeacherIdAsync();
-        await LoadTodayLessonsAsync();
+        await Task.WhenAll(
+            LoadLessonsForDateAsync(),
+            LoadAllTeachersAsync());
     }
 
     private async Task LoadTeacherIdAsync()
@@ -224,7 +260,20 @@
         }
     }
 
-    private async Task LoadTodayLessonsAsync()
+    private async Task LoadAllTeachersAsync()
+    {
+        try
+        {
+            var page = await TeacherClient.GetTeachersAsync(skip: 0, take: 1000);
+            _allTeachers = page.Items?.ToArray() ?? [];
+        }
+        catch (Exception exception)
+        {
+            Toast.ShowError(exception.Message);
+        }
+    }
+
+    private async Task LoadLessonsForDateAsync()
     {
         if (_teacherId == Guid.Empty)
             return;
@@ -233,8 +282,7 @@
 
         try
         {
-            var today = DateOnly.FromDateTime(DateTime.Today);
-            _todayLessons = await AttendanceClient.GetLessonsByDateAsync(_teacherId, today);
+            _lessons = await AttendanceClient.GetLessonsByDateAsync(_teacherId, _selectedDate);
         }
         catch (Exception exception)
         {
@@ -246,16 +294,34 @@
         }
     }
 
+    private async Task OnDateChangedAsync(ChangeEventArgs e)
+    {
+        if (!DateOnly.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", out var date))
+            return;
+
+        _selectedDate = date;
+        _selectedLessonId = null;
+        _selectedLessonDetails = null;
+        _topicDraft = string.Empty;
+        _rowSaveStates.Clear();
+
+        await LoadLessonsForDateAsync();
+    }
+
     private async Task SelectLessonAsync(Guid lessonId)
     {
         _selectedLessonId = lessonId;
         _selectedLessonDetails = null;
         _topicDraft = string.Empty;
+        _substituteDraft = null;
+        _substituteSaved = false;
+        _rowSaveStates.Clear();
 
         try
         {
             _selectedLessonDetails = await AttendanceClient.GetLessonDetailsAsync(lessonId);
             _topicDraft = _selectedLessonDetails.Topic ?? string.Empty;
+            _substituteDraft = _selectedLessonDetails.SubstituteTeacherId;
         }
         catch (Exception exception)
         {
@@ -292,6 +358,40 @@
         }
     }
 
+    private async Task OnSubstituteChangedAsync(ChangeEventArgs e)
+    {
+        if (_selectedLessonDetails is null)
+            return;
+
+        var raw = e.Value?.ToString();
+        _substituteDraft = string.IsNullOrEmpty(raw) ? null : Guid.Parse(raw);
+        _substituteSaved = false;
+        _isSavingSubstitute = true;
+
+        try
+        {
+            await AttendanceClient.UpdateSubstituteTeacherAsync(_selectedLessonDetails.LessonId, _substituteDraft);
+
+            _selectedLessonDetails.SubstituteTeacherId = _substituteDraft;
+            _selectedLessonDetails.SubstituteTeacherFullName = _substituteDraft.HasValue
+                ? _allTeachers.FirstOrDefault(t => t.Id == _substituteDraft.Value) is { } t
+                    ? $"{t.Name} {t.Surname}"
+                    : null
+                : null;
+
+            _substituteSaved = true;
+        }
+        catch (Exception exception)
+        {
+            Toast.ShowError(exception.Message);
+        }
+        finally
+        {
+            _isSavingSubstitute = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
     private RowSaveState GetRowState(Guid studentId)
     {
         return _rowSaveStates.TryGetValue(studentId, out var state) ? state : RowSaveState.None;
@@ -299,30 +399,30 @@
 
     private async Task UpdateAttendanceAsync(Guid studentId, AttendanceStatus status, int? mark)
     {
-        if (_selectedLessonDetails is null)
+        if (_selectedLessonDetails is null || string.IsNullOrWhiteSpace(_selectedLessonDetails.Topic))
             return;
 
-        if (string.IsNullOrWhiteSpace(_selectedLessonDetails.Topic))
-            return;
+        var student = _selectedLessonDetails.Students.FirstOrDefault(s => s.StudentId == studentId);
+        if (student is not null)
+            student.Status = status;
 
         await AutoSaveAsync(studentId, status, mark);
     }
 
-    private async Task UpdateMarkAsync(Guid studentId, ChangeEventArgs changeEventArgs)
+    private async Task UpdateMarkAsync(Guid studentId, ChangeEventArgs e)
     {
-        if (_selectedLessonDetails is null)
+        if (_selectedLessonDetails is null || string.IsNullOrWhiteSpace(_selectedLessonDetails.Topic))
             return;
 
-        if (string.IsNullOrWhiteSpace(_selectedLessonDetails.Topic))
-            return;
-
-        var student = _selectedLessonDetails.Students.FirstOrDefault(student => student.StudentId == studentId);
+        var student = _selectedLessonDetails.Students.FirstOrDefault(s => s.StudentId == studentId);
         if (student is null)
             return;
 
         int? mark = null;
-        if (int.TryParse(changeEventArgs.Value?.ToString(), out var parsedMark))
-            mark = parsedMark;
+        if (int.TryParse(e.Value?.ToString(), out var parsed))
+            mark = parsed;
+
+        student.Mark = mark;
 
         var status = student.Status ?? AttendanceStatus.Present;
         await AutoSaveAsync(studentId, status, mark);
@@ -355,7 +455,7 @@
                 studentId,
                 new UpdateStudentAttendanceRequest { Status = status, Mark = mark });
 
-            var student = _selectedLessonDetails.Students.FirstOrDefault(student => student.StudentId == studentId);
+            var student = _selectedLessonDetails.Students.FirstOrDefault(s => s.StudentId == studentId);
             if (student is not null)
             {
                 student.Status = status;
@@ -387,4 +487,3 @@
         Failed = 3
     }
 }
-    

@@ -5,6 +5,7 @@ using LMS.API.Configs;
 using LMS.API.Middlewares;
 using LMS.Domain.Enums;
 using LMS.Domain.Exceptions;
+using LMS.Application.Interfaces;
 using LMS.Infrastructure.Context;
 using LMS.Infrastructure.Settings;
 using Microsoft.EntityFrameworkCore;
@@ -82,9 +83,13 @@ app.UseStaticFiles();
 if (app.Environment.IsDevelopment())
 {
     app.EnableSwagger();
+
     using var scope = app.Services.CreateScope();
-    var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-    await db.Database.MigrateAsync();
+    var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    var passwordService = scope.ServiceProvider.GetRequiredService<IPasswordService>();
+
+    await context.Database.MigrateAsync();
+    await DbSeeder.SeedAsync(context, passwordService);
 }
 
 app.MapControllers();
