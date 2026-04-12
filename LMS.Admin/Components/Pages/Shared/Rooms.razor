@@ -4,19 +4,19 @@
 @inject RoomApiClient RoomsClient
 @inject ToastService Toast
 
-<h3>Otaqlar</h3>
+<h3>Rooms</h3>
 
 @if (_isLoading)
 {
     <div class="d-flex justify-content-center py-5">
         <div class="spinner-border text-primary" role="status">
-            <span class="visually-hidden">Yüklənir...</span>
+            <span class="visually-hidden">Loading...</span>
         </div>
     </div>
 }
 else if (_rooms is null || _rooms.Length == 0)
 {
-    <p class="text-muted">Otaq tapılmadı.</p>
+    <p class="text-muted">No rooms found.</p>
 }
 else
 {
@@ -24,33 +24,33 @@ else
         <thead>
             <tr>
                 <th>Id</th>
-                <th>Ad</th>
-                <th>Mövcuddur?</th>
+                <th>Name</th>
+                <th>Available?</th>
                 <th></th>
             </tr>
         </thead>
         <tbody>
-            @foreach (var r in _rooms)
+            @foreach (var room in _rooms)
             {
                 <tr>
-                    <td>@r.Id</td>
-                    <td>@r.Name</td>
+                    <td>@room.Id</td>
+                    <td>@room.Name</td>
                     <td>
                         <div class="d-flex align-items-center">
                             <div class="form-check form-switch">
                                 <input class="form-check-input"
                                        type="checkbox"
                                        role="switch"
-                                       checked="@r.IsAvailable"
-                                       disabled="@(_togglingRoomId == r.Id)"
-                                       @onchange="async _ => await ToggleAvailability(r)" />
+                                       checked="@room.IsAvailable"
+                                       disabled="@(_togglingRoomId == room.Id)"
+                                       @onchange="async _ => await ToggleAvailability(room)" />
                             </div>
                             <span class="ms-2">
-                                @if (_togglingRoomId == r.Id)
+                                @if (_togglingRoomId == room.Id)
                                 {
                                     <span class="spinner-border spinner-border-sm"></span>
                                 }
-                                else if (r.IsAvailable)
+                                else if (room.IsAvailable)
                                 {
                                     <span class="badge bg-success">Available</span>
                                 }
@@ -63,15 +63,15 @@ else
                     </td>
                     <td>
                         <button class="btn btn-sm btn-outline-danger"
-                                @onclick="() => DeleteRoom(r)"
-                                disabled="@(_deletingRoomId == r.Id)">
-                            @if (_deletingRoomId == r.Id)
+                                @onclick="() => DeleteRoom(room)"
+                                disabled="@(_deletingRoomId == room.Id)">
+                            @if (_deletingRoomId == room.Id)
                             {
                                 <span class="spinner-border spinner-border-sm"></span>
                             }
                             else
                             {
-                                <span>Sil</span>
+                                <span>Delete</span>
                             }
                         </button>
                     </td>
@@ -81,16 +81,16 @@ else
     </table>
 }
 
-<h5 class="mt-4">Yeni otaq əlavə et</h5>
+<h5 class="mt-4">Add new room</h5>
 
 <EditForm Model="_createRequest" OnValidSubmit="CreateRoom">
     <div class="row g-2">
         <div class="col-md-4">
-            <label>Ad</label>
+            <label>Name</label>
             <InputText @bind-Value="_createRequest.Name" class="form-control" />
         </div>
         <div class="col-md-2">
-            <label>Mövcuddur?</label><br />
+            <label>Available?</label><br />
             <InputCheckbox @bind-Value="_createRequest.IsAvailable" />
         </div>
     </div>
@@ -99,7 +99,7 @@ else
         {
             <span class="spinner-border spinner-border-sm me-1"></span>
         }
-        @(_isSaving ? "Yaradılır..." : "Yarat")
+        @(_isSaving ? "Creating..." : "Create")
     </button>
 </EditForm>
 
@@ -138,7 +138,7 @@ else
     {
         if (string.IsNullOrWhiteSpace(_createRequest.Name))
         {
-            Toast.ShowWarning("Otaq adı boş ola bilməz.");
+            Toast.ShowWarning("Room name cannot be empty.");
             return;
         }
 
@@ -147,7 +147,7 @@ else
         try
         {
             await RoomsClient.CreateRoomAsync(_createRequest);
-            Toast.ShowSuccess($"Otaq yaradıldı: {_createRequest.Name}");
+            Toast.ShowSuccess($"Room created: {_createRequest.Name}");
             _createRequest = new() { IsAvailable = true };
             await LoadRooms();
         }
@@ -173,7 +173,7 @@ else
             };
 
             await RoomsClient.UpdateRoomAsync(room.Id, req);
-            Toast.ShowSuccess($"Otaq statusu dəyişdirildi: {room.Name}");
+            Toast.ShowSuccess($"Room status updated: {room.Name}");
             await LoadRooms();
         }
         catch (Exception ex)
@@ -193,7 +193,7 @@ else
         try
         {
             await RoomsClient.DeleteRoomAsync(room.Id);
-            Toast.ShowSuccess($"Otaq silindi: {room.Name}");
+            Toast.ShowSuccess($"Room deleted: {room.Name}");
             await LoadRooms();
         }
         catch (Exception ex)

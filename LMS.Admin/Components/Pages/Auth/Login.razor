@@ -39,11 +39,11 @@
             @if (_isLoading)
             {
                 <span class="spinner-border spinner-border-sm me-2"></span>
-                <span>Daxil olunur...</span>
+                <span>Signing in...</span>
             }
             else
             {
-                <span>Daxil ol</span>
+                <span>Sign in</span>
             }
         </button>
     </div>
@@ -74,13 +74,13 @@
     {
         if (string.IsNullOrWhiteSpace(_loginRequest.Email))
         {
-            ShowError("Email daxil edin!");
+            ShowError("Please enter your email.");
             return;
         }
 
         if (string.IsNullOrWhiteSpace(_loginRequest.Password))
         {
-            ShowError("Şifrə daxil edin!");
+            ShowError("Please enter your password.");
             return;
         }
 
@@ -100,16 +100,16 @@
             }
             else
             {
-                ShowError("Email və ya şifrə yanlışdır!");
+                ShowError("Invalid email or password.");
             }
         }
         catch (HttpRequestException)
         {
-            ShowError("Server ilə əlaqə qurulmadı. Yenidən cəhd edin.");
+            ShowError("Could not reach the server. Please try again.");
         }
         catch (Exception ex)
         {
-            ShowError($"Xəta baş verdi: {ex.Message}");
+            ShowError($"An error occurred: {ex.Message}");
         }
         finally
         {

@@ -1,0 +1,12 @@
+using System.Text.Json.Serialization;
+
+namespace LMS.Domain.Models.Requests;
+
+public class UpdateGroupSettingsRequest
+{
+    [JsonPropertyName("IsDefault")]
+    public bool? IsDefault { get; set; }
+
+    [JsonPropertyName("MaxStudent")]
+    public int? MaxStudent { get; set; }
+}

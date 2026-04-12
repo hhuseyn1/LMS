@@ -42,7 +42,7 @@ public class RoomService(ApplicationDbContext context) : IRoomService
             .AnyAsync(room => room.Name == request.Name);
 
         if (exists)
-            throw new ParameterValidationException("Bu adda otaq artıq mövcuddur.");
+            throw new ParameterValidationException("A room with this name already exists.");
 
         var room = new Room(request.Name);
 

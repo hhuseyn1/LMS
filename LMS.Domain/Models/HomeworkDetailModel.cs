@@ -23,8 +23,8 @@ public class HomeworkDetailModel
     public List<HomeworkSubmissionModel> Submissions { get; set; } = [];
     public int TotalStudentsInGroup { get; set; }
     public int TotalSubmissions => Submissions.Count;
-    public int GradedSubmissions => Submissions.Count(s => s.Status == SubmissionStatus.Graded);
-    public int PendingSubmissions => Submissions.Count(s => s.Status == SubmissionStatus.Pending);
-    public int RejectedSubmissions => Submissions.Count(s => s.Status == SubmissionStatus.Rejected);
-    public double? AverageGrade => Submissions.Where(s => s.Point.HasValue).Select(s => s.Point!.Value).DefaultIfEmpty().Average();
+    public int GradedSubmissions => Submissions.Count(submission => submission.Status == SubmissionStatus.Graded);
+    public int PendingSubmissions => Submissions.Count(submission => submission.Status == SubmissionStatus.Pending);
+    public int RejectedSubmissions => Submissions.Count(submission => submission.Status == SubmissionStatus.Rejected);
+    public double? AverageGrade => Submissions.Where(submission => submission.Point.HasValue).Select(submission => submission.Point!.Value).DefaultIfEmpty().Average();
 }

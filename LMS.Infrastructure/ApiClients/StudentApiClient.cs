@@ -53,6 +53,22 @@ public class StudentApiClient
             ?? throw new ApiRequestException("Failed to parse response data.");
     }
 
+    public async Task<StudentModel[]> GetMyStudentsAsync()
+    {
+        const string uri = "/Api/V1.0/Students/MyStudents";
+
+        var response = await _http.GetAsync(uri);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions);
+            throw new ApiRequestException(error?.Message);
+        }
+
+        return await response.Content.ReadFromJsonAsync<StudentModel[]>(_serializerOptions)
+            ?? throw new ApiRequestException("Failed to parse response data.");
+    }
+
     public async Task<StudentModel> GetStudentByIdAsync(Guid studentId)
     {
         var uri = $"/Api/V1.0/Students/{studentId}";
@@ -132,5 +148,33 @@ public class StudentApiClient
             var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions);
             throw new ApiRequestException(error?.Message);
         }
+    }
+
+    public async Task RecordGraduationAsync(Guid studentId)
+    {
+        var uri = $"/Api/V1.0/Students/{studentId}/Graduation";
+
+        var response = await _http.PostAsync(uri, null);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions);
+            throw new ApiRequestException(error?.Message);
+        }
+    }
+
+    public async Task<byte[]> DownloadTranscriptAsync(Guid studentId)
+    {
+        var uri = $"/Api/V1.0/Students/{studentId}/Transcript.pdf";
+
+        var response = await _http.GetAsync(uri);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions);
+            throw new ApiRequestException(error?.Message);
+        }
+
+        return await response.Content.ReadAsByteArrayAsync();
     }
 }

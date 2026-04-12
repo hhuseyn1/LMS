@@ -1,4 +1,5 @@
 using LMS.Domain.Entities;
+using LMS.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -9,6 +10,10 @@ public class HomeworkSubmissionConfiguration : IEntityTypeConfiguration<Homework
     public void Configure(EntityTypeBuilder<HomeworkSubmission> builder)
     {
         builder.HasKey(submission => submission.Id);
+
+        builder.Property(submission => submission.Status)
+               .IsRequired()
+               .HasDefaultValue(SubmissionStatus.Pending);
 
         builder.Property(submission => submission.File)
                .IsRequired()

@@ -1,7 +1,6 @@
 ﻿using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
-using System.Web;
 using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
@@ -22,19 +21,19 @@ public class GroupApiClient
         _serializerOptions.Converters.Add(new LocalDateTimeConverter());
     }
 
-    public async Task<Page<GroupModel>> GetGroupsAsync(int skip, int take, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool? isDescending = null)
+    public async Task<Page<GroupModel>> GetGroupsAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool? isDescending = null)
     {
         var sb = new StringBuilder("/Api/V1.0/Groups");
         sb.Append($"?skip={skip}&take={take}");
 
         if (!string.IsNullOrWhiteSpace(filterBy))
-            sb.Append($"&filterBy={HttpUtility.UrlEncode(filterBy)}");
+            sb.Append($"&filterBy={Uri.EscapeDataString(filterBy)}");
 
         if (!string.IsNullOrWhiteSpace(filterValue))
-            sb.Append($"&filterValue={HttpUtility.UrlEncode(filterValue)}");
+            sb.Append($"&filterValue={Uri.EscapeDataString(filterValue)}");
 
         if (!string.IsNullOrWhiteSpace(orderBy))
-            sb.Append($"&orderBy={HttpUtility.UrlEncode(orderBy)}");
+            sb.Append($"&orderBy={Uri.EscapeDataString(orderBy)}");
 
         if (isDescending.HasValue)
             sb.Append($"&isDescending={isDescending}");
@@ -122,10 +121,10 @@ public class GroupApiClient
         sb.Append($"?skip={skip}&take={take}");
 
         if (!string.IsNullOrWhiteSpace(search))
-            sb.Append($"&search={HttpUtility.UrlEncode(search)}");
+            sb.Append($"&search={Uri.EscapeDataString(search)}");
 
         if (!string.IsNullOrWhiteSpace(orderBy))
-            sb.Append($"&orderBy={HttpUtility.UrlEncode(orderBy)}");
+            sb.Append($"&orderBy={Uri.EscapeDataString(orderBy)}");
 
         if (isDescending.HasValue)
             sb.Append($"&isDescending={isDescending}");
@@ -160,6 +159,22 @@ public class GroupApiClient
         var uri = $"/Api/V1.0/Groups/{groupId}";
 
         var response = await _http.PutAsJsonAsync(uri, request, _serializerOptions);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions);
+            throw new ApiRequestException(error?.Message);
+        }
+    }
+
+    public async Task UpdateSettingsAsync(Guid groupId, UpdateGroupSettingsRequest request)
+    {
+        var uri = $"/Api/V1.0/Groups/{groupId}/Settings";
+
+        var json = JsonSerializer.Serialize(request, _serializerOptions);
+        var content = new StringContent(json, Encoding.UTF8, "application/json");
+
+        var response = await _http.PatchAsync(uri, content);
 
         if (!response.IsSuccessStatusCode)
         {

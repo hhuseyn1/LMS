@@ -4,7 +4,13 @@ namespace LMS.Domain.Entities;
 
 public class News : BaseEntity
 {
-    public News(string title, string description, string? banner, NewsTypes type)
+    public News()
+    {
+        Title = null!;
+        Description = null!;
+    }
+
+    public News(string title, string description, string? banner, NewsTypes type) : this()
     {
         Title = title;
         Description = description;
@@ -14,8 +20,8 @@ public class News : BaseEntity
     }
 
     public Guid Id { get; set; }
-    public string Title { get; set; } 
-    public string Description { get; set; } 
+    public string Title { get; set; }
+    public string Description { get; set; }
     public string? Banner { get; set; }
     public NewsTypes Type { get; set; }
 }

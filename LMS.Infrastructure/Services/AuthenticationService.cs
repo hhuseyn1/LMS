@@ -17,10 +17,12 @@ namespace LMS.Infrastructure.Services;
 
 public class AuthenticationService(
     ApplicationDbContext context,
-    IOptions<AuthenticationSettings> authOptions) : IAuthenticationService
+    IOptions<AuthenticationSettings> authOptions,
+    IStudentService studentService) : IAuthenticationService
 {
     private readonly ApplicationDbContext _context = context;
     private readonly AuthenticationSettings _settings = authOptions.Value;
+    private readonly IStudentService _studentService = studentService;
 
     public async Task<TokenResponse> LoginAsync(LoginRequest request)
     {
@@ -87,17 +89,24 @@ public class AuthenticationService(
     {
         await ValidateRegisterRequestAsync(request);
 
+        Group group;
         if (request.GroupId == Guid.Empty)
-            throw new ParameterValidationException(nameof(request.GroupId));
-
-        var groupExists = await _context.Groups.AnyAsync(group => group.Id == request.GroupId);
-        if (!groupExists)
-            throw new GroupNotFoundException(request.GroupId);
+        {
+            var defaultGroupId = await _studentService.GetDefaultGroupIdForNewEnrollmentAsync();
+            group = await _context.Groups.FirstOrDefaultAsync(dbGroup => dbGroup.Id == defaultGroupId)
+                ?? throw new GroupNotFoundException(defaultGroupId);
+        }
+        else
+        {
+            group = await _context.Groups.FirstOrDefaultAsync(dbGroup => dbGroup.Id == request.GroupId)
+                ?? throw new GroupNotFoundException(request.GroupId);
+        }
 
         var hashedPassword = PasswordHasher.HashPassword(request.Password);
         var newStudent = new Student(request.Name, request.Surname, request.Email, hashedPassword)
         {
-            GroupId = request.GroupId
+            GroupId = group.Id,
+            Group = group
         };
 
         _context.Students.Add(newStudent);

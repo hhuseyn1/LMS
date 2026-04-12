@@ -12,6 +12,9 @@ public class GroupScheduleRuleConfiguration : IEntityTypeConfiguration<GroupSche
 
         builder.HasKey(rule => rule.Id);
 
+        builder.Property(rule => rule.Created)
+               .HasDefaultValueSql("now()");
+
         builder.HasOne(rule => rule.Group)
                .WithMany(group => group.ScheduleRules)
                .HasForeignKey(rule => rule.GroupId)

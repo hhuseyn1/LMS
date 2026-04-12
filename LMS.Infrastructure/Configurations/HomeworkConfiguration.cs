@@ -10,6 +10,9 @@ public class HomeworkConfiguration : IEntityTypeConfiguration<Homework>
     {
         builder.HasKey(homework => homework.Id);
 
+        builder.Property(homework => homework.Created)
+               .HasDefaultValueSql("now()");
+
         builder.Property(homework => homework.Title)
                .IsRequired()
                .HasMaxLength(200);

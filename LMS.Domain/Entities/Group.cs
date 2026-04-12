@@ -2,22 +2,32 @@
 
 public class Group : BaseEntity
 {
-    public Group(string name)
+    public Group()
     {
-        Name = name;
         Students = [];
         Teachers = [];
         Homeworks = [];
+        Exams = [];
+        ScheduleRules = [];
+        Lessons = [];
+        Name = null!;
+    }
+
+    public Group(string name) : this()
+    {
+        Name = name;
         Created = DateTime.UtcNow;
     }
-    private Group() { }
 
     public Guid Id { get; set; }
-    public string Name { get; set; } = null!;
+    public string Name { get; set; }
+    public bool IsDefault { get; set; }
+    public int MaxStudent { get; set; }
 
-    public ICollection<Student> Students { get; set; } = [];
-    public ICollection<Teacher> Teachers { get; set; } = [];  
-    public ICollection<Homework> Homeworks { get; set; } = [];
-    public ICollection<GroupScheduleRule> ScheduleRules { get; set; } = [];
-    public ICollection<Lesson> Lessons { get; set; } = [];
+    public ICollection<Student> Students { get; set; }
+    public ICollection<Teacher> Teachers { get; set; }
+    public ICollection<Homework> Homeworks { get; set; }
+    public ICollection<Exam> Exams { get; set; }
+    public ICollection<GroupScheduleRule> ScheduleRules { get; set; }
+    public ICollection<Lesson> Lessons { get; set; }
 }

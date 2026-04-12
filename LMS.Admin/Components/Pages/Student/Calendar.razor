@@ -8,7 +8,7 @@
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h3 class="mb-0">
             <span class="bi bi-calendar-month me-2"></span>
-            Mənim cədvəlim
+            My schedule
         </h3>
     </div>
 
@@ -16,17 +16,17 @@
     <div class="card shadow-sm mb-4">
         <div class="card-body">
             <div class="d-flex justify-content-between align-items-center">
-                <button class="btn btn-outline-primary" @onclick="PreviousMonth">
+                <button class="btn btn-outline-primary" @onclick="PreviousMonth" disabled="@(!CanGoToPreviousMonth)">
                     <span class="bi bi-chevron-left me-2"></span>
-                    Əvvəlki ay
+                    Previous month
                 </button>
                 
                 <h4 class="mb-0">
-                    @_currentMonth.ToString("MMMM yyyy", new System.Globalization.CultureInfo("az-AZ"))
+                    @_currentMonth.ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture)
                 </h4>
                 
-                <button class="btn btn-outline-primary" @onclick="NextMonth">
-                    Növbəti ay
+                <button class="btn btn-outline-primary" @onclick="NextMonth" disabled="@(!CanGoToNextMonth)">
+                    Next month
                     <span class="bi bi-chevron-right ms-2"></span>
                 </button>
             </div>
@@ -37,7 +37,7 @@
     {
         <div class="d-flex justify-content-center py-5">
             <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Yüklənir...</span>
+                <span class="visually-hidden">Loading...</span>
             </div>
         </div>
     }
@@ -48,13 +48,13 @@
             <div class="card-body p-2">
                 <!-- Weekday Headers -->
                 <div class="row g-2 mb-2">
-                    <div class="col text-center fw-bold text-muted small">B.e</div>
-                    <div class="col text-center fw-bold text-muted small">Ç.a</div>
-                    <div class="col text-center fw-bold text-muted small">Çər</div>
-                    <div class="col text-center fw-bold text-muted small">C.a</div>
-                    <div class="col text-center fw-bold text-muted small">Cüm</div>
-                    <div class="col text-center fw-bold text-muted small">Şən</div>
-                    <div class="col text-center fw-bold text-muted small">Baz</div>
+                    <div class="col text-center fw-bold text-muted small">Mon</div>
+                    <div class="col text-center fw-bold text-muted small">Tue</div>
+                    <div class="col text-center fw-bold text-muted small">Wed</div>
+                    <div class="col text-center fw-bold text-muted small">Thu</div>
+                    <div class="col text-center fw-bold text-muted small">Fri</div>
+                    <div class="col text-center fw-bold text-muted small">Sat</div>
+                    <div class="col text-center fw-bold text-muted small">Sun</div>
                 </div>
 
                 <!-- Calendar Days -->
@@ -101,7 +101,7 @@
                                                 @if (dayLessons.Count() > 2)
                                                 {
                                                     <div class="text-muted" style="font-size: 0.65rem;">
-                                                        +@(dayLessons.Count() - 2) daha
+                                                        +@(dayLessons.Count() - 2) more
                                                     </div>
                                                 }
                                             </div>
@@ -122,7 +122,7 @@
                 <div class="card-header bg-white">
                     <h5 class="mb-0">
                         <span class="bi bi-list-ul me-2"></span>
-                        Bu ay dərslər (@_lessons.Count())
+                        Lessons this month (@_lessons.Count())
                     </h5>
                 </div>
                 <div class="card-body">
@@ -130,16 +130,16 @@
                         <table class="table table-hover align-middle">
                             <thead class="table-light">
                                 <tr>
-                                    <th>Tarix</th>
-                                    <th>Gün</th>
-                                    <th>Saat</th>
-                                    <th>Müəllim</th>
-                                    <th>Otaq</th>
+                                    <th>Date</th>
+                                    <th>Day</th>
+                                    <th>Time</th>
+                                    <th>Teacher</th>
+                                    <th>Room</th>
                                     <th>Status</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                @foreach (var lesson in _lessons.OrderBy(l => l.Date).ThenBy(l => l.StartTime))
+                                @foreach (var lesson in _lessons.OrderBy(lesson => lesson.Date).ThenBy(lesson => lesson.StartTime))
                                 {
                                     <tr class="@(lesson.IsCancelled ? "table-danger" : "")">
                                         <td>
@@ -152,20 +152,20 @@
                                             </span>
                                         </td>
                                         <td>@lesson.MainTeacherFullName</td>
-                                        <td>Otaq @lesson.RoomId</td>
+                                        <td>@FormatRoom(lesson)</td>
                                         <td>
                                             @if (lesson.IsCancelled)
                                             {
                                                 <span class="badge bg-danger">
                                                     <span class="bi bi-x-circle me-1"></span>
-                                                    Ləğv olunub
+                                                    Cancelled
                                                 </span>
                                             }
                                             else
                                             {
                                                 <span class="badge bg-success">
                                                     <span class="bi bi-check-circle me-1"></span>
-                                                    Aktiv
+                                                    Active
                                                 </span>
                                             }
                                         </td>
@@ -189,13 +189,13 @@
                 <div class="modal-header bg-primary text-white">
                     <h5 class="modal-title">
                         <span class="bi bi-calendar-day me-2"></span>
-                        @_selectedDay.Value.ToString("dd MMMM yyyy, dddd", new System.Globalization.CultureInfo("az-AZ"))
+                        @_selectedDay.Value.ToString("dd MMMM yyyy, dddd", System.Globalization.CultureInfo.InvariantCulture)
                     </h5>
                     <button type="button" class="btn-close btn-close-white" @onclick="CloseDayDetails"></button>
                 </div>
                 <div class="modal-body">
                     <div class="list-group">
-                        @foreach (var lesson in _selectedDayLessons.OrderBy(l => l.StartTime))
+                        @foreach (var lesson in _selectedDayLessons.OrderBy(lesson => lesson.StartTime))
                         {
                             <div class="list-group-item @(lesson.IsCancelled ? "list-group-item-danger" : "")">
                                 <div class="d-flex w-100 justify-content-between align-items-start">
@@ -206,22 +206,22 @@
                                             </span>
                                             @if (lesson.IsCancelled)
                                             {
-                                                <span class="badge bg-danger">Ləğv olunub</span>
+                                                <span class="badge bg-danger">Cancelled</span>
                                             }
                                         </h5>
                                         <p class="mb-1">
                                             <strong>
                                                 <span class="bi bi-person me-1"></span>
-                                                Müəllim:
+                                                Teacher:
                                             </strong>
                                             @lesson.MainTeacherFullName
                                         </p>
                                         <p class="mb-1">
                                             <strong>
                                                 <span class="bi bi-door-open me-1"></span>
-                                                Otaq:
+                                                Room:
                                             </strong>
-                                            @lesson.RoomId
+                                            @FormatRoom(lesson)
                                         </p>
                                         @if (!string.IsNullOrEmpty(lesson.Note))
                                         {
@@ -239,7 +239,7 @@
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" @onclick="CloseDayDetails">Bağla</button>
+                    <button type="button" class="btn btn-secondary" @onclick="CloseDayDetails">Close</button>
                 </div>
             </div>
         </div>
@@ -278,7 +278,7 @@
     {
         if (_studentId == Guid.Empty)
         {
-            Toast.ShowWarning("StudentId tapılmadı.");
+            Toast.ShowWarning("Student ID was not found.");
             return;
         }
 
@@ -305,17 +305,30 @@
         }
     }
 
+    private DateTime EarliestAllowedMonth => new(DateTime.Today.AddMonths(-3).Year, DateTime.Today.AddMonths(-3).Month, 1);
+    private DateTime LatestAllowedMonth => new(DateTime.Today.AddMonths(6).Year, DateTime.Today.AddMonths(6).Month, 1);
+
+    private bool CanGoToPreviousMonth => _currentMonth > EarliestAllowedMonth;
+    private bool CanGoToNextMonth => _currentMonth < LatestAllowedMonth;
+
     private async Task PreviousMonth()
     {
+        if (!CanGoToPreviousMonth)
+            return;
         _currentMonth = _currentMonth.AddMonths(-1);
         await LoadLessons();
     }
 
     private async Task NextMonth()
     {
+        if (!CanGoToNextMonth)
+            return;
         _currentMonth = _currentMonth.AddMonths(1);
         await LoadLessons();
     }
+
+    private static string FormatRoom(LessonModel lesson) =>
+        string.IsNullOrWhiteSpace(lesson.RoomName) ? $"Room {lesson.RoomId}" : lesson.RoomName!;
 
     private List<List<DateTime>> GetCalendarWeeks()
     {
@@ -358,7 +371,7 @@
         if (_lessons == null) return Array.Empty<LessonModel>();
         
         var dateOnly = DateOnly.FromDateTime(day);
-        return _lessons.Where(l => l.Date == dateOnly).ToArray();
+        return _lessons.Where(lesson => lesson.Date == dateOnly).ToArray();
     }
 
     private void ShowDayDetails(DateTime day, LessonModel[] lessons)
@@ -378,13 +391,13 @@
 
     private static string GetDayName(DayOfWeek day) => day switch
     {
-        DayOfWeek.Monday => "Bazar ertəsi",
-        DayOfWeek.Tuesday => "Çərşənbə axşamı",
-        DayOfWeek.Wednesday => "Çərşənbə",
-        DayOfWeek.Thursday => "Cümə axşamı",
-        DayOfWeek.Friday => "Cümə",
-        DayOfWeek.Saturday => "Şənbə",
-        DayOfWeek.Sunday => "Bazar",
+        DayOfWeek.Monday => "Monday",
+        DayOfWeek.Tuesday => "Tuesday",
+        DayOfWeek.Wednesday => "Wednesday",
+        DayOfWeek.Thursday => "Thursday",
+        DayOfWeek.Friday => "Friday",
+        DayOfWeek.Saturday => "Saturday",
+        DayOfWeek.Sunday => "Sunday",
         _ => day.ToString()
     };
 }

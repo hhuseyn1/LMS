@@ -128,7 +128,7 @@
 
         try
         {
-            var groupsPage = await GroupApiClient.GetGroupsAsync(0, 1000);
+            var groupsPage = await GroupApiClient.GetGroupsAsync(0, 15);
             _groups = groupsPage.Items.ToList();
         }
         catch (Exception ex)
@@ -178,7 +178,7 @@
 
             await StudentApiClient.CreateStudentAsync(request);
 
-            Toast.ShowSuccess($"Tələbə yaradıldı: {createName} {createSurname}");
+            Toast.ShowSuccess($"Student created: {createName} {createSurname}");
 
             showCreateForm = false;
             createName = createSurname = createEmail = createPassword = createGroupId = null;

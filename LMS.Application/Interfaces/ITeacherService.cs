@@ -9,5 +9,8 @@ public interface ITeacherService
     Task<TeacherModel> GetTeacherByIdAsync(Guid teacherId);
     Task CreateTeacherAsync(CreateTeacherRequest request);
     Task UpdateTeacherAsync(Guid teacherId, UpdateTeacherRequest request);
+
+    Task UpdateProfileAsync(Guid teacherUserId, UpdateTeacherProfileRequest request);
+
     Task DeleteTeacherAsync(Guid teacherId);
 }

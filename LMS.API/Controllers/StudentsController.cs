@@ -8,9 +8,17 @@ namespace LMS.API.Controllers;
 
 [Route("Api/V1.0/Students")]
 [Authorize]
-public class StudentsController(IStudentService studentService) : BaseApiController
+public class StudentsController(IStudentService studentService, ITranscriptPdfService transcriptPdfService) : BaseApiController
 {
     private readonly IStudentService _studentService = studentService;
+    private readonly ITranscriptPdfService _transcriptPdfService = transcriptPdfService;
+
+    [HttpGet("MyStudents")]
+    [Authorize(Roles = "Teacher")]
+    public async Task<StudentModel[]> GetMyStudentsAsync()
+    {
+        return await _studentService.GetMyStudentsAsync(GetUserId());
+    }
 
     [HttpGet]
     [Authorize(Roles = "Admin,Manager")]
@@ -59,5 +67,20 @@ public class StudentsController(IStudentService studentService) : BaseApiControl
     public Task RemoveStudentFromGroup(Guid studentId)
     {
         return _studentService.RemoveStudentFromGroupAsync(studentId);
+    }
+
+    [HttpPost("{studentId}/Graduation")]
+    [Authorize(Roles = "Admin,Manager")]
+    public Task RecordGraduationAsync(Guid studentId)
+    {
+        return _studentService.RecordGraduationAsync(studentId);
+    }
+
+    [HttpGet("{studentId}/Transcript.pdf")]
+    [Authorize(Roles = "Admin,Manager")]
+    public async Task<FileContentResult> DownloadTranscriptPdfAsync(Guid studentId)
+    {
+        var pdf = await _transcriptPdfService.GenerateTranscriptAsync(studentId);
+        return File(pdf, "application/pdf", $"transcript-{studentId}.pdf");
     }
 }

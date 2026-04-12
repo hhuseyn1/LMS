@@ -13,7 +13,7 @@ public class ManagersController(IManagerService managerService) : BaseApiControl
     private readonly IManagerService _managerService = managerService;
 
     [HttpGet]
-    public async Task<Page<ManagerModel>> GetAllManagersAsync(int skip, int take, string? filterBy, string? filterValue, string? orderBy, bool isDescending)
+    public async Task<Page<ManagerModel>> GetAllManagersAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false)
     {
         return await _managerService.GetManagersAsync(skip, take, filterBy, filterValue, orderBy, isDescending);
     }

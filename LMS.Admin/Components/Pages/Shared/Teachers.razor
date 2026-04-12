@@ -144,7 +144,7 @@
 
             await TeacherApiClient.CreateTeacherAsync(request);
 
-            Toast.ShowSuccess($"Müəllim yaradıldı: {createName} {createSurname}");
+            Toast.ShowSuccess($"Teacher created: {createName} {createSurname}");
 
             showCreateForm = false;
             createName = createSurname = createEmail = createPassword = null;

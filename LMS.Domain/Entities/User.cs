@@ -4,13 +4,21 @@ namespace LMS.Domain.Entities;
 
 public abstract class User : BaseEntity
 {
-    protected User(string name, string surname, string email, string password)
+    protected User()
+    {
+        Sessions = [];
+        Name = null!;
+        Surname = null!;
+        Email = null!;
+        Password = null!;
+    }
+
+    protected User(string name, string surname, string email, string password) : this()
     {
         Name = name;
         Surname = surname;
         Email = email;
         Password = password;
-        Sessions = [];
         Created = DateTime.UtcNow;
     }
 

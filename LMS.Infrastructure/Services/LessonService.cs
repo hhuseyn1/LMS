@@ -23,6 +23,7 @@ public class LessonService(ApplicationDbContext context) : ILessonService
         return await _context.Lessons
             .AsNoTracking()
             .Include(lesson => lesson.Group)
+            .Include(lesson => lesson.Room)
             .Include(lesson => lesson.MainTeacher)
             .Include(lesson => lesson.SubstituteTeacher)
             .Where(lesson => lesson.GroupId == groupId && lesson.Date >= from && lesson.Date <= to)
@@ -41,9 +42,13 @@ public class LessonService(ApplicationDbContext context) : ILessonService
         if (student is null)
             throw new StudentNotFoundException(studentId);
 
+        if (student.GroupId is null)
+            return [];
+
         return await _context.Lessons
             .AsNoTracking()
             .Include(lesson => lesson.Group)
+            .Include(lesson => lesson.Room)
             .Include(lesson => lesson.MainTeacher)
             .Include(lesson => lesson.SubstituteTeacher)
             .Where(lesson => lesson.GroupId == student.GroupId && lesson.Date >= from && lesson.Date <= to)
@@ -65,17 +70,41 @@ public class LessonService(ApplicationDbContext context) : ILessonService
         return await _context.Lessons
             .AsNoTracking()
             .Include(lesson => lesson.Group)
+            .Include(lesson => lesson.Room)
             .Include(lesson => lesson.MainTeacher)
             .Include(lesson => lesson.SubstituteTeacher)
             .Where(lesson =>
                 lesson.Date >= from &&
                 lesson.Date <= to &&
-                (lesson.MainTeacherId == teacherId ||
-                 lesson.SubstituteTeacherId == teacherId))
+                (lesson.MainTeacherId == teacherId || lesson.SubstituteTeacherId == teacherId))
             .OrderBy(lesson => lesson.Date)
             .ThenBy(lesson => lesson.StartTime)
             .Select(lesson => lesson.MapToModel())
             .ToArrayAsync();
+    }
+
+    public async Task AssignSubstituteAsync(Guid lessonId, Guid? substituteTeacherId)
+    {
+        var lesson = await _context.Lessons
+            .FirstOrDefaultAsync(lesson => lesson.Id == lessonId)
+            ?? throw new LessonNotFoundException(lessonId);
+
+        if (substituteTeacherId.HasValue && substituteTeacherId.Value == lesson.MainTeacherId)
+        {
+            throw new ParameterValidationException(
+                nameof(substituteTeacherId),
+                "The substitute teacher cannot be the same person as the main teacher.");
+        }
+
+        if (substituteTeacherId.HasValue)
+        {
+            var substituteExists = await _context.Teachers.AnyAsync(teacher => teacher.Id == substituteTeacherId.Value);
+            if (!substituteExists)
+                throw new TeacherNotFoundException(substituteTeacherId.Value);
+        }
+
+        lesson.SubstituteTeacherId = substituteTeacherId;
+        await _context.SaveChangesAsync();
     }
 
     public async Task OverrideLessonAsync(OverrideLessonRequest request)
@@ -106,10 +135,18 @@ public class LessonService(ApplicationDbContext context) : ILessonService
 
         if (request.SubstituteTeacherId.HasValue)
         {
+            if (request.SubstituteTeacherId.Value == request.MainTeacherId)
+            {
+                throw new ParameterValidationException(
+                    nameof(request.SubstituteTeacherId),
+                    "The substitute teacher cannot be the same person as the main teacher.");
+            }
+
             var subExists = await _context.Teachers.AnyAsync(teacher => teacher.Id == request.SubstituteTeacherId.Value);
             if (!subExists)
                 throw new TeacherNotFoundException(request.SubstituteTeacherId.Value);
         }
+
         await EnsureTeacherInGroupAsync(request.GroupId, request.MainTeacherId);
 
         await ValidateLessonConflictsAsync(
@@ -187,8 +224,15 @@ public class LessonService(ApplicationDbContext context) : ILessonService
         teacher.MyGroups.Add(group);
     }
 
-
-    private async Task ValidateLessonConflictsAsync(Guid? lessonId, Guid groupId, Guid teacherId, int roomId, DateOnly date, TimeSpan startTime, TimeSpan duration, Guid? substituteTeacherId = null)
+    private async Task ValidateLessonConflictsAsync(
+        Guid? lessonId,
+        Guid groupId,
+        Guid teacherId,
+        int roomId,
+        DateOnly date,
+        TimeSpan startTime,
+        TimeSpan duration,
+        Guid? substituteTeacherId = null)
     {
         var endTime = startTime + duration;
 
@@ -202,7 +246,6 @@ public class LessonService(ApplicationDbContext context) : ILessonService
                    lesson.SubstituteTeacherId == substituteTeacherId.Value)))
              .Where(lesson => lesson.StartTime < endTime && startTime < lesson.StartTime + lesson.Duration)
              .AnyAsync();
-
 
         if (teacherConflict)
             throw new TeacherScheduleConflictException(teacherId);

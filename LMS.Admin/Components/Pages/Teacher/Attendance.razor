@@ -1,7 +1,6 @@
 @page "/Teacher/Attendance"
 @attribute [Authorize(Roles = "Teacher")]
 @inject AttendanceApiClient AttendanceClient
-@inject TeacherApiClient TeacherClient
 @inject UserApiClient UserClient
 @inject ToastService Toast
 
@@ -111,27 +110,6 @@
                         </div>
                     </div>
 
-                    <div class="d-flex align-items-center gap-2 mt-3 flex-wrap">
-                        <label class="form-label mb-0 text-muted small fw-semibold">Substitute Teacher</label>
-                        <select class="form-select form-select-sm" style="max-width: 280px;"
-                                value="@(_substituteDraft?.ToString() ?? "")"
-                                @onchange="OnSubstituteChangedAsync"
-                                disabled="@_isSavingSubstitute">
-                            <option value="">— None —</option>
-                            @foreach (var teacher in _allTeachers)
-                            {
-                                <option value="@teacher.Id">@teacher.Name @teacher.Surname</option>
-                            }
-                        </select>
-                        @if (_isSavingSubstitute)
-                        {
-                            <span class="spinner-border spinner-border-sm text-primary" role="status"></span>
-                        }
-                        else if (_substituteSaved)
-                        {
-                            <span class="bi bi-check-circle text-success small"></span>
-                        }
-                    </div>
                 </div>
 
                 <div class="card-body">
@@ -144,6 +122,23 @@
                     }
                     else
                     {
+                        <div class="border rounded p-3 mb-3 bg-light">
+                            <div class="fw-semibold small text-muted mb-2">Who conducted this lesson?</div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="lesson-conductor" id="cond-main"
+                                       checked="@(!_isConductedBySubstitute)"
+                                       @onchange="@(() => OnConductorChanged(false))" />
+                                <label class="form-check-label" for="cond-main">Conducted by main teacher</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="lesson-conductor" id="cond-sub"
+                                       checked="@_isConductedBySubstitute"
+                                       disabled="@(!_selectedLessonDetails.SubstituteTeacherId.HasValue)"
+                                       @onchange="@(() => OnConductorChanged(true))" />
+                                <label class="form-check-label" for="cond-sub">Conducted by substitute teacher</label>
+                            </div>
+                        </div>
+
                         <div class="table-responsive">
                             <table class="table align-middle">
                                 <thead>
@@ -230,11 +225,7 @@
     private string _topicDraft = string.Empty;
     private bool _isSavingTopic;
 
-    private Guid? _substituteDraft;
-    private bool _isSavingSubstitute;
-    private bool _substituteSaved;
-
-    private TeacherModel[] _allTeachers = [];
+    private bool _isConductedBySubstitute;
 
     private readonly Dictionary<Guid, RowSaveState> _rowSaveStates = new();
     private readonly Dictionary<Guid, CancellationTokenSource> _rowSaveDebounce = new();
@@ -242,9 +233,7 @@
     protected override async Task OnInitializedAsync()
     {
         await LoadTeacherIdAsync();
-        await Task.WhenAll(
-            LoadLessonsForDateAsync(),
-            LoadAllTeachersAsync());
+        await LoadLessonsForDateAsync();
     }
 
     private async Task LoadTeacherIdAsync()
@@ -253,19 +242,6 @@
         {
             var profile = await UserClient.GetSelfProfileAsync();
             _teacherId = profile.Id;
-        }
-        catch (Exception exception)
-        {
-            Toast.ShowError(exception.Message);
-        }
-    }
-
-    private async Task LoadAllTeachersAsync()
-    {
-        try
-        {
-            var page = await TeacherClient.GetTeachersAsync(skip: 0, take: 1000);
-            _allTeachers = page.Items?.ToArray() ?? [];
         }
         catch (Exception exception)
         {
@@ -313,15 +289,13 @@
         _selectedLessonId = lessonId;
         _selectedLessonDetails = null;
         _topicDraft = string.Empty;
-        _substituteDraft = null;
-        _substituteSaved = false;
         _rowSaveStates.Clear();
 
         try
         {
             _selectedLessonDetails = await AttendanceClient.GetLessonDetailsAsync(lessonId);
             _topicDraft = _selectedLessonDetails.Topic ?? string.Empty;
-            _substituteDraft = _selectedLessonDetails.SubstituteTeacherId;
+            _isConductedBySubstitute = _selectedLessonDetails.SubstituteTeacherId == _teacherId;
         }
         catch (Exception exception)
         {
@@ -358,38 +332,12 @@
         }
     }
 
-    private async Task OnSubstituteChangedAsync(ChangeEventArgs e)
+    private void OnConductorChanged(bool isSubstitute)
     {
-        if (_selectedLessonDetails is null)
+        if (isSubstitute && _selectedLessonDetails?.SubstituteTeacherId is null)
             return;
 
-        var raw = e.Value?.ToString();
-        _substituteDraft = string.IsNullOrEmpty(raw) ? null : Guid.Parse(raw);
-        _substituteSaved = false;
-        _isSavingSubstitute = true;
-
-        try
-        {
-            await AttendanceClient.UpdateSubstituteTeacherAsync(_selectedLessonDetails.LessonId, _substituteDraft);
-
-            _selectedLessonDetails.SubstituteTeacherId = _substituteDraft;
-            _selectedLessonDetails.SubstituteTeacherFullName = _substituteDraft.HasValue
-                ? _allTeachers.FirstOrDefault(t => t.Id == _substituteDraft.Value) is { } t
-                    ? $"{t.Name} {t.Surname}"
-                    : null
-                : null;
-
-            _substituteSaved = true;
-        }
-        catch (Exception exception)
-        {
-            Toast.ShowError(exception.Message);
-        }
-        finally
-        {
-            _isSavingSubstitute = false;
-            await InvokeAsync(StateHasChanged);
-        }
+        _isConductedBySubstitute = isSubstitute;
     }
 
     private RowSaveState GetRowState(Guid studentId)
@@ -453,7 +401,12 @@
             await AttendanceClient.UpdateStudentAttendanceAsync(
                 _selectedLessonDetails.LessonId,
                 studentId,
-                new UpdateStudentAttendanceRequest { Status = status, Mark = mark });
+                new UpdateStudentAttendanceRequest
+                {
+                    Status = status,
+                    Mark = mark,
+                    IsConductedBySubstitute = _isConductedBySubstitute
+                });
 
             var student = _selectedLessonDetails.Students.FirstOrDefault(s => s.StudentId == studentId);
             if (student is not null)

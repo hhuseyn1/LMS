@@ -10,6 +10,9 @@ public class SessionConfiguration : IEntityTypeConfiguration<Session>
     {
         builder.HasKey(session => session.Id);
 
+        builder.Property(session => session.Created)
+               .HasDefaultValueSql("now()");
+
         builder.HasIndex(session => session.UserId);
         builder.HasIndex(session => session.Expires);
 

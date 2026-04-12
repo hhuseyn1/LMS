@@ -3,6 +3,7 @@ using LMS.Domain.Entities;
 using LMS.Domain.Enums;
 using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
+using LMS.Domain.Models.Requests;
 using LMS.Infrastructure.Context;
 using LMS.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
@@ -61,7 +62,7 @@ public class AttendanceService(ApplicationDbContext context) : IAttendanceServic
             {
                 Student = student,
                 Attendance = _context.LessonAttendances
-                    .FirstOrDefault(a => a.LessonId == lessonId && a.StudentId == student.Id)
+                    .FirstOrDefault(attendance => attendance.LessonId == lessonId && attendance.StudentId == student.Id)
             })
             .Select(lessonStudent => new LessonAttendanceStudentModel
             {
@@ -87,29 +88,14 @@ public class AttendanceService(ApplicationDbContext context) : IAttendanceServic
         await _context.SaveChangesAsync();
     }
 
-    public async Task UpdateSubstituteTeacherAsync(Guid lessonId, Guid? substituteTeacherId)
+    public async Task UpdateStudentAttendanceAsync(
+        Guid lessonId,
+        Guid studentId,
+        UpdateStudentAttendanceRequest request,
+        Guid currentUserId,
+        bool enforceConductingTeacherValidation)
     {
-        var lesson = await _context.Lessons
-            .FirstOrDefaultAsync(lesson => lesson.Id == lessonId)
-            ?? throw new LessonNotFoundException(lessonId);
-
-        if (substituteTeacherId.HasValue)
-        {
-            var teacherExists = await _context.Teachers
-                .AsNoTracking()
-                .AnyAsync(teacher => teacher.Id == substituteTeacherId.Value);
-
-            if (!teacherExists)
-                throw new TeacherNotFoundException(substituteTeacherId.Value);
-        }
-
-        lesson.SubstituteTeacherId = substituteTeacherId;
-        await _context.SaveChangesAsync();
-    }
-
-    public async Task UpdateStudentAttendanceAsync(Guid lessonId, Guid studentId, AttendanceStatus status, int? mark)
-    {
-        if (mark.HasValue && (mark.Value < 1 || mark.Value > 12))
+        if (request.Mark.HasValue && (request.Mark.Value < 1 || request.Mark.Value > 12))
             throw new ParameterValidationException("Mark must be between 1 and 12.");
 
         var lesson = await _context.Lessons
@@ -117,12 +103,33 @@ public class AttendanceService(ApplicationDbContext context) : IAttendanceServic
             .FirstOrDefaultAsync(lesson => lesson.Id == lessonId)
             ?? throw new LessonNotFoundException(lessonId);
 
+        if (enforceConductingTeacherValidation)
+        {
+            if (request.IsConductedBySubstitute)
+            {
+                if (lesson.SubstituteTeacherId is null)
+                {
+                    throw new ParameterValidationException(
+                        nameof(request.IsConductedBySubstitute),
+                        "This lesson does not have a substitute teacher assigned.");
+                }
+
+                if (lesson.SubstituteTeacherId != currentUserId)
+                    throw new ForbiddenException();
+            }
+            else
+            {
+                if (lesson.MainTeacherId != currentUserId)
+                    throw new ForbiddenException();
+            }
+        }
+
         var student = await _context.Students
             .AsNoTracking()
             .FirstOrDefaultAsync(student => student.Id == studentId)
             ?? throw new StudentNotFoundException(studentId);
 
-        if (student.GroupId != lesson.GroupId)
+        if (student.GroupId is null || student.GroupId != lesson.GroupId)
             throw new ForbiddenException();
 
         var attendance = await _context.LessonAttendances
@@ -134,8 +141,8 @@ public class AttendanceService(ApplicationDbContext context) : IAttendanceServic
             {
                 LessonId = lessonId,
                 StudentId = studentId,
-                Status = status,
-                Mark = mark,
+                Status = request.Status,
+                Mark = request.Mark,
                 Note = null
             };
 
@@ -143,8 +150,8 @@ public class AttendanceService(ApplicationDbContext context) : IAttendanceServic
         }
         else
         {
-            attendance.Status = status;
-            attendance.Mark = mark;
+            attendance.Status = request.Status;
+            attendance.Mark = request.Mark;
         }
 
         await _context.SaveChangesAsync();
@@ -172,4 +179,3 @@ public class AttendanceService(ApplicationDbContext context) : IAttendanceServic
             .ToArrayAsync();
     }
 }
-

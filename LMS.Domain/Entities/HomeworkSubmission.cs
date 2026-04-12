@@ -1,9 +1,18 @@
 ﻿using LMS.Domain.Enums;
 
 namespace LMS.Domain.Entities;
+
 public class HomeworkSubmission : BaseEntity
 {
-    public HomeworkSubmission(Guid homeworkId, Guid studentId, string file, string? note = null)
+    public HomeworkSubmission()
+    {
+        Homework = null!;
+        Student = null!;
+        GradedByTeacher = null!;
+        File = null!;
+    }
+
+    public HomeworkSubmission(Guid homeworkId, Guid studentId, string file, string? note = null) : this()
     {
         HomeworkId = homeworkId;
         StudentId = studentId;
@@ -16,14 +25,14 @@ public class HomeworkSubmission : BaseEntity
     public Guid Id { get; set; }
     public Guid HomeworkId { get; set; }
     public Guid StudentId { get; set; }
-    public string File { get; set; } 
+    public string File { get; set; }
     public string? Note { get; set; }
     public int? Point { get; set; }
-    public string? TeacherNote { get; set; } 
+    public string? TeacherNote { get; set; }
     public DateTime? GradedAt { get; set; }
     public Guid? GradedByTeacherId { get; set; }
     public SubmissionStatus Status { get; set; }
-    public string? RejectionReason { get; set; } 
+    public string? RejectionReason { get; set; }
     public DateTime? RejectedAt { get; set; }
     public DateTime? Modified { get; set; }
 

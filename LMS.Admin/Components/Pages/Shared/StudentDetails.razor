@@ -4,8 +4,11 @@
 @inject NavigationManager Navigation
 @inject StudentApiClient StudentApiClient
 @inject GroupApiClient GroupApiClient
+@inject ExamApiClient ExamClient
+@inject IJSRuntime JS
 @inject AuthenticationApiClient AuthApiClient
 @inject ToastService Toast
+@inject IJSRuntime JS
 
 <h3>Student details</h3>
 
@@ -40,7 +43,7 @@ else
                 {
                     <button class="btn btn-sm btn-warning me-2"
                             @onclick="OpenResetPasswordModal"
-                            title="Şifrə sıfırla">
+                            title="Reset password">
                         <span class="bi bi-key me-1"></span>
                         Reset Password
                     </button>
@@ -175,6 +178,140 @@ else
                     Remove from group
                 </button>
             </div>
+
+            <hr />
+
+            <h5>Graduation &amp; transcript</h5>
+            @if (student.GraduatedAt is { } graduatedAt)
+            {
+                <p class="text-muted small mb-3">Graduation recorded (UTC): @graduatedAt.ToString("u")</p>
+            }
+            else
+            {
+                <p class="text-muted small mb-3">Transcript download is available after graduation is recorded.</p>
+            }
+
+            <hr />
+            <h5>Exams (read-only)</h5>
+            <p class="text-muted small">View this student’s exam activity for their current group. Only the student can upload submissions from their own profile.</p>
+            @if (student.GroupId is null)
+            {
+                <p class="text-muted mb-0">No group assigned — no exams to show.</p>
+            }
+            else if (_isLoadingStudentExams)
+            {
+                <div class="text-center py-3">
+                    <div class="spinner-border spinner-border-sm text-primary"></div>
+                </div>
+            }
+            else if (_adminExamRows.Count == 0)
+            {
+                <p class="text-muted mb-0">No exams for this group.</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-sm table-striped align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Title</th>
+                                <th>Deadline (UTC)</th>
+                                <th>Status</th>
+                                <th>Grade</th>
+                                <th>Guide</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in _adminExamRows)
+                            {
+                                var sub = row.Submission;
+                                var graded = sub?.Grade.HasValue == true;
+                                <tr>
+                                    <td>@row.Exam.Title</td>
+                                    <td>@row.Exam.Deadline.ToString("u")</td>
+                                    <td>
+                                        @if (graded)
+                                        {
+                                            <span class="badge bg-success">Graded</span>
+                                        }
+                                        else if (sub is not null)
+                                        {
+                                            <span class="badge bg-info text-dark">Submitted</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary">Not submitted</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        @if (sub?.Grade is { } g)
+                                        {
+                                            <span class="fw-bold">@g</span><span class="text-muted">/12</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">—</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        @if (row.Exam.HasProjectGuide)
+                                        {
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-primary"
+                                                    @onclick="() => DownloadExamGuideAdminAsync(row.Exam.Id)"
+                                                    disabled="@(_adminDownloadingGuideExamId.HasValue)">
+                                                @if (_adminDownloadingGuideExamId == row.Exam.Id)
+                                                {
+                                                    <span class="spinner-border spinner-border-sm"></span>
+                                                }
+                                                else
+                                                {
+                                                    <span>Download</span>
+                                                }
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">—</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+
+            <AuthorizeView Roles="Admin,Manager">
+                <Authorized>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button"
+                                class="btn btn-outline-success"
+                                @onclick="RecordGraduationAsync"
+                                disabled="@(student.GraduatedAt.HasValue || _isGraduating)"
+                                title="Record graduation for this student">
+                            @if (_isGraduating)
+                            {
+                                <span class="spinner-border spinner-border-sm me-1"></span>
+                            }
+                            <span class="bi bi-mortarboard me-1"></span>
+                            Graduate student
+                        </button>
+                        <button type="button"
+                                class="btn btn-outline-primary"
+                                @onclick="DownloadTranscriptAsync"
+                                disabled="@(!student.GraduatedAt.HasValue || _isDownloadingTranscript)"
+                                title="Download PDF transcript">
+                            @if (_isDownloadingTranscript)
+                            {
+                                <span class="spinner-border spinner-border-sm me-1"></span>
+                            }
+                            <span class="bi bi-file-earmark-pdf me-1"></span>
+                            Download transcript
+                        </button>
+                    </div>
+                </Authorized>
+            </AuthorizeView>
         </div>
     </div>
 }
@@ -210,6 +347,19 @@ else
     private bool _isRemovingFromGroup;
     private bool _showResetPasswordModal;
 
+    private bool _isGraduating;
+    private bool _isDownloadingTranscript;
+
+    private bool _isLoadingStudentExams;
+    private Guid? _adminDownloadingGuideExamId;
+    private List<AdminExamRowModel> _adminExamRows = new();
+
+    private sealed class AdminExamRowModel
+    {
+        public required ExamModel Exam { get; init; }
+        public ExamSubmissionModel? Submission { get; init; }
+    }
+
     protected override async Task OnInitializedAsync()
     {
         await LoadStudentAsync();
@@ -231,10 +381,12 @@ else
             editPatronymic = student.Patronymic;
             editPhoneNumber = student.PhoneNumber;
 
-            var groupsPage = await GroupApiClient.GetGroupsAsync(0, 1000);
+            var groupsPage = await GroupApiClient.GetGroupsAsync(0, 15);
             _allGroups = groupsPage.Items.ToList();
 
             _selectedGroupIdToAssign = student.GroupId?.ToString();
+
+            await LoadStudentExamsForAdminAsync();
         }
         catch (Exception ex)
         {
@@ -243,6 +395,69 @@ else
         finally
         {
             isLoading = false;
+        }
+    }
+
+    private async Task LoadStudentExamsForAdminAsync()
+    {
+        if (student?.GroupId is null)
+        {
+            _adminExamRows = new();
+            return;
+        }
+
+        _isLoadingStudentExams = true;
+        StateHasChanged();
+
+        try
+        {
+            var examsTask = ExamClient.GetExamsByGroupIdAsync(student.GroupId.Value, 0, 15);
+            var subsTask = ExamClient.GetExamSubmissionsForStudentAsync(student.Id, 0, 15);
+            await Task.WhenAll(examsTask, subsTask);
+
+            var exams = (await examsTask).Items.ToList();
+            var subsByExam = (await subsTask).Items.GroupBy(s => s.ExamId).ToDictionary(g => g.Key, g => g.First());
+
+            _adminExamRows = exams
+                .OrderBy(e => e.Deadline)
+                .Select(e => new AdminExamRowModel
+                {
+                    Exam = e,
+                    Submission = subsByExam.GetValueOrDefault(e.Id)
+                })
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+            _adminExamRows = new();
+        }
+        finally
+        {
+            _isLoadingStudentExams = false;
+        }
+    }
+
+    private async Task DownloadExamGuideAdminAsync(Guid examId)
+    {
+        _adminDownloadingGuideExamId = examId;
+        StateHasChanged();
+
+        try
+        {
+            var bytes = await ExamClient.DownloadExamGuideAsync(examId);
+            var base64 = Convert.ToBase64String(bytes);
+            await JS.InvokeVoidAsync("downloadFile", $"ExamGuide_{examId}.bin", base64, "application/octet-stream");
+            Toast.ShowSuccess("Download started.");
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _adminDownloadingGuideExamId = null;
+            StateHasChanged();
         }
     }
 
@@ -296,7 +511,7 @@ else
             student.PhoneNumber = editPhoneNumber;
 
             isEditingInfo = false;
-            Toast.ShowSuccess("Tələbə məlumatları yeniləndi.");
+            Toast.ShowSuccess("Student details updated.");
         }
         catch (Exception ex)
         {
@@ -317,7 +532,7 @@ else
         try
         {
             await StudentApiClient.DeleteStudentAsync(student.Id);
-            Toast.ShowSuccess("Tələbə silindi.");
+            Toast.ShowSuccess("Student deleted.");
             GoBack();
         }
         catch (Exception ex)
@@ -343,7 +558,7 @@ else
         try
         {
             await StudentApiClient.AssignToGroupAsync(student.Id, groupId);
-            Toast.ShowSuccess("Tələbə qrupa təyin edildi.");
+            Toast.ShowSuccess("Student assigned to group.");
             await LoadStudentAsync();
         }
         catch (Exception ex)
@@ -366,7 +581,7 @@ else
         try
         {
             await StudentApiClient.RemoveFromGroupAsync(student.Id);
-            Toast.ShowSuccess("Tələbə qrupdan çıxarıldı.");
+            Toast.ShowSuccess("Student removed from group.");
             await LoadStudentAsync();
         }
         catch (Exception ex)
@@ -377,6 +592,66 @@ else
         {
             _isRemovingFromGroup = false;
         }
+    }
+
+    private async Task RecordGraduationAsync()
+    {
+        if (student is null || student.GraduatedAt.HasValue)
+            return;
+
+        _isGraduating = true;
+
+        try
+        {
+            await StudentApiClient.RecordGraduationAsync(student.Id);
+            Toast.ShowSuccess("Graduation recorded.");
+            await LoadStudentAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isGraduating = false;
+        }
+    }
+
+    private async Task DownloadTranscriptAsync()
+    {
+        if (student is null || !student.GraduatedAt.HasValue)
+            return;
+
+        _isDownloadingTranscript = true;
+
+        try
+        {
+            var bytes = await StudentApiClient.DownloadTranscriptAsync(student.Id);
+            var base64 = Convert.ToBase64String(bytes);
+            var fileName = BuildTranscriptFileName(student);
+            await JS.InvokeVoidAsync("downloadFile", fileName, base64, "application/pdf");
+            Toast.ShowSuccess("Transcript download started.");
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isDownloadingTranscript = false;
+        }
+    }
+
+    private static string BuildTranscriptFileName(StudentModel s)
+    {
+        var raw = $"{s.Name}_{s.Surname}_{s.Id}";
+        foreach (var c in Path.GetInvalidFileNameChars())
+            raw = raw.Replace(c, '_');
+
+        if (string.IsNullOrWhiteSpace(raw))
+            raw = s.Id.ToString();
+
+        return $"Transcript_{raw}.pdf";
     }
 
     private void OpenResetPasswordModal()
@@ -399,12 +674,12 @@ else
             };
 
             await AuthApiClient.ResetPasswordAsync(StudentId, request);
-            Toast.ShowSuccess($"{student?.Name} {student?.Surname} üçün şifrə uğurla sıfırlandı!");
+            Toast.ShowSuccess($"Password reset successfully for {student?.Name} {student?.Surname}.");
             _showResetPasswordModal = false;
         }
         catch (Exception ex)
         {
-            Toast.ShowError($"Xəta: {ex.Message}");
+            Toast.ShowError($"Error: {ex.Message}");
         }
     }
 }

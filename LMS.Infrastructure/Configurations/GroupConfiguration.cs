@@ -16,6 +16,18 @@ public class GroupConfiguration : IEntityTypeConfiguration<Group>
                .IsRequired()
                .HasMaxLength(200);
 
+        builder.Property(group => group.IsDefault)
+               .IsRequired()
+               .HasDefaultValue(false);
+
+        builder.Property(group => group.MaxStudent)
+               .IsRequired()
+               .HasDefaultValue(30);
+
+        builder.HasIndex(group => group.IsDefault)
+               .IsUnique()
+               .HasFilter("\"IsDefault\" = TRUE");
+
         builder.HasMany(group => group.ScheduleRules)
                .WithOne(rule => rule.Group)
                .HasForeignKey(rule => rule.GroupId)

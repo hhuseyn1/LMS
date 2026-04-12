@@ -30,11 +30,32 @@ public class UserService(ApplicationDbContext context) : IUserService
     {
         var user = await _context.AllUsers
             .AsNoTracking()
-            .Where(user => user.Id == userId)
-            .Select(user => user.MapToProfileModel())
-            .FirstOrDefaultAsync();
+            .FirstOrDefaultAsync(user => user.Id == userId)
+            ?? throw new UserNotFoundException(userId);
 
-        return user ?? throw new UserNotFoundException(userId);
+        if (user.Role == Roles.Student)
+        {
+            var student = await _context.Students
+                .AsNoTracking()
+                .Include(student => student.Group)
+                .FirstOrDefaultAsync(student => student.Id == userId)
+                ?? throw new UserNotFoundException(userId);
+
+            return student.MapToProfileModel();
+        }
+
+        if (user.Role == Roles.Teacher)
+        {
+            var teacher = await _context.Teachers
+                .AsNoTracking()
+                .Include(teacher => teacher.MyGroups)
+                .FirstOrDefaultAsync(teacher => teacher.Id == userId)
+                ?? throw new UserNotFoundException(userId);
+
+            return teacher.MapToProfileModel();
+        }
+
+        return user.MapToProfileModel();
     }
 
     public async Task UpdateUserAsync(Guid userId, UpdateUserRequest request)
@@ -69,11 +90,11 @@ public class UserService(ApplicationDbContext context) : IUserService
         var extension = Path.GetExtension(fileName).ToLowerInvariant();
 
         if (!allowedExtensions.Contains(extension))
-            throw new ValidationException("Yalnız JPG, PNG və WEBP formatları dəstəklənir.");
+            throw new ValidationException("Only JPG, PNG, and WebP formats are supported.");
 
         const long maxSize = 5 * 1024 * 1024;
         if (photoStream.Length > maxSize)
-            throw new ValidationException("Şəkil ölçüsü 5MB-dan böyük ola bilməz.");
+            throw new ValidationException("Image size cannot exceed 5 MB.");
 
         var uniqueFileName = $"{userId}_{DateTime.UtcNow:yyyyMMddHHmmss}{extension}";
 

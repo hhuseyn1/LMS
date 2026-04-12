@@ -4,11 +4,17 @@ namespace LMS.Domain.Entities;
 
 public class LessonAttendance
 {
+    public LessonAttendance()
+    {
+        Lesson = null!;
+        Student = null!;
+    }
+
     public Guid LessonId { get; set; }
-    public Lesson Lesson { get; set; } = null!;
+    public Lesson Lesson { get; set; }
 
     public Guid StudentId { get; set; }
-    public Student Student { get; set; } = null!;
+    public Student Student { get; set; }
 
     public AttendanceStatus Status { get; set; }
     public int? Mark { get; set; }

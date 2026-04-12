@@ -22,6 +22,9 @@ public class LessonModel
     [JsonPropertyName("RoomId")]
     public int RoomId { get; set; }
 
+    [JsonPropertyName("RoomName")]
+    public string? RoomName { get; set; }
+
     [JsonPropertyName("MainTeacherId")]
     public Guid MainTeacherId { get; set; }
 

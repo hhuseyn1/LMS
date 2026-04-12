@@ -1,20 +1,22 @@
 @page "/Student/Profile"
 @attribute [Authorize(Roles = "Student")]
 @inject UserApiClient UserClient
+@inject ExamApiClient ExamClient
+@inject IJSRuntime JS
 @inject PhotoUrlHelper PhotoHelper
 @inject ToastService Toast
 
 <div class="container-fluid py-4">
     <h3 class="mb-4">
         <span class="bi bi-person-circle me-2"></span>
-        Şəxsi məlumatlar
+        My profile
     </h3>
 
     @if (_isLoading)
     {
         <div class="d-flex justify-content-center py-5">
             <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Yüklənir...</span>
+                <span class="visually-hidden">Loading...</span>
             </div>
         </div>
     }
@@ -22,7 +24,7 @@
     {
         <div class="alert alert-danger">
             <span class="bi bi-exclamation-triangle me-2"></span>
-            Məlumatlar yüklənmədi. Zəhmət olmasa səhifəni yeniləyin.
+            Could not load profile data. Please refresh the page.
         </div>
     }
     else
@@ -60,18 +62,25 @@
                         <h4 class="mb-1">@_user.Name @_user.Surname</h4>
                         <p class="text-muted mb-3">@_user.Patronymic</p>
 
-                        @if (!string.IsNullOrEmpty(_user.GroupName))
+                        @if (_user.GroupId.HasValue && !string.IsNullOrWhiteSpace(_user.GroupName))
                         {
                             <div class="badge bg-primary fs-6 mb-3">
                                 <span class="bi bi-people me-2"></span>
                                 @_user.GroupName
                             </div>
                         }
+                        else if (_user.GroupId.HasValue)
+                        {
+                            <div class="badge bg-secondary fs-6 mb-3">
+                                <span class="bi bi-people me-2"></span>
+                                Group @(_user.GroupId.Value.ToString("N")[..8])…
+                            </div>
+                        }
                         else
                         {
                             <div class="badge bg-warning fs-6 mb-3">
                                 <span class="bi bi-exclamation-circle me-2"></span>
-                                Qrupa təyin edilməyib
+                                Not assigned to a group
                             </div>
                         }
 
@@ -85,11 +94,11 @@
                                     @if (_isUploading)
                                     {
                                         <span class="spinner-border spinner-border-sm me-1"></span>
-                                        <span>Yüklənir...</span>
+                                        <span>Uploading...</span>
                                     }
                                     else
                                     {
-                                        <span>Şəkil dəyiş</span>
+                                        <span>Change photo</span>
                                     }
                                     <InputFile OnChange="HandlePhotoUploadAsync"
                                                class="position-absolute opacity-0"
@@ -108,11 +117,11 @@
                                             <span class="spinner-border spinner-border-sm me-1"></span>
                                         }
                                         <span class="bi bi-trash me-1"></span>
-                                        Sil
+                                        Delete
                                     </button>
                                 }
                             </div>
-                            <p class="text-muted small mt-2 mb-0">JPG, PNG, WebP (max 5MB)</p>
+                            <p class="text-muted small mt-2 mb-0">JPG, PNG, WebP (max 5 MB)</p>
                         </div>
                     </div>
                 </div>
@@ -124,7 +133,7 @@
                     <div class="card-header bg-white">
                         <h5 class="mb-0">
                             <span class="bi bi-info-circle me-2"></span>
-                            Şəxsi məlumatlar
+                            Personal information
                         </h5>
                     </div>
                     <div class="card-body">
@@ -145,7 +154,7 @@
 
                             <div class="col-md-6">
                                 <label class="text-muted small mb-1">
-                                    <span class="bi bi-person me-1"></span>Ata adı
+                                    <span class="bi bi-person me-1"></span>Patronymic
                                 </label>
                                 <div class="form-control-plaintext fw-bold">@(_user.Patronymic ?? "-")</div>
                             </div>
@@ -184,20 +193,160 @@
 
                             <div class="col-md-6">
                                 <label class="text-muted small mb-1">
-                                    <span class="bi bi-people me-1"></span>Qrup
+                                    <span class="bi bi-people me-1"></span>Group
                                 </label>
                                 <div class="form-control-plaintext fw-bold">
-                                    @if (!string.IsNullOrEmpty(_user.GroupName))
+                                    @if (_user.GroupId.HasValue && !string.IsNullOrWhiteSpace(_user.GroupName))
                                     {
                                         <span class="badge bg-primary fs-6">@_user.GroupName</span>
                                     }
+                                    else if (_user.GroupId.HasValue)
+                                    {
+                                        <span class="badge bg-secondary fs-6">Group (id: @_user.GroupId)</span>
+                                    }
                                     else
                                     {
-                                        <span class="badge bg-warning fs-6">Qrupa təyin edilməyib</span>
+                                        <span class="badge bg-warning fs-6">Not assigned to a group</span>
                                     }
                                 </div>
                             </div>
                         </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4 mt-1">
+            <div class="col-12">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <h5 class="mb-0">
+                            <span class="bi bi-journal-text me-2"></span>
+                            Exams
+                        </h5>
+                        <button type="button"
+                                class="btn btn-sm btn-outline-secondary"
+                                @onclick="LoadExamsSectionAsync"
+                                disabled="@_isLoadingExams">
+                            @if (_isLoadingExams)
+                            {
+                                <span class="spinner-border spinner-border-sm me-1"></span>
+                            }
+                            Refresh
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        @if (_user.GroupId is null)
+                        {
+                            <p class="text-muted mb-0">Join a group to see exams assigned to your class.</p>
+                        }
+                        else if (_isLoadingExams)
+                        {
+                            <div class="text-center py-3">
+                                <div class="spinner-border spinner-border-sm text-primary"></div>
+                            </div>
+                        }
+                        else if (_examRows.Count == 0)
+                        {
+                            <p class="text-muted mb-0">No exams for your group yet.</p>
+                        }
+                        else
+                        {
+                            <div class="table-responsive">
+                                <table class="table table-sm table-striped align-middle">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Title</th>
+                                            <th>Deadline (UTC)</th>
+                                            <th>Status</th>
+                                            <th>Grade</th>
+                                            <th>Guide</th>
+                                            <th>Your file</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var row in _examRows)
+                                        {
+                                            var sub = row.Submission;
+                                            var pastDeadline = DateTime.UtcNow > row.Exam.Deadline;
+                                            var graded = sub?.Grade.HasValue == true;
+                                            <tr>
+                                                <td>@row.Exam.Title</td>
+                                                <td>@row.Exam.Deadline.ToString("u")</td>
+                                                <td>
+                                                    @if (graded)
+                                                    {
+                                                        <span class="badge bg-success">Graded</span>
+                                                    }
+                                                    else if (sub is not null)
+                                                    {
+                                                        <span class="badge bg-info text-dark">Submitted</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="badge bg-secondary">Not submitted</span>
+                                                    }
+                                                </td>
+                                                <td>
+                                                    @if (sub?.Grade is { } g)
+                                                    {
+                                                        <span class="fw-bold fs-5 text-primary">@g</span>
+                                                        <span class="text-muted">/ 12</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="text-muted">—</span>
+                                                    }
+                                                </td>
+                                                <td>
+                                                    @if (row.Exam.HasProjectGuide)
+                                                    {
+                                                        <button type="button"
+                                                                class="btn btn-sm btn-outline-primary"
+                                                                @onclick="() => DownloadGuideAsync(row.Exam.Id)"
+                                                                disabled="@_downloadingGuideExamId.HasValue">
+                                                            @if (_downloadingGuideExamId == row.Exam.Id)
+                                                            {
+                                                                <span class="spinner-border spinner-border-sm"></span>
+                                                            }
+                                                            else
+                                                            {
+                                                                <span>Download</span>
+                                                            }
+                                                        </button>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="text-muted">—</span>
+                                                    }
+                                                </td>
+                                                <td>
+                                                    <div class="d-flex flex-column gap-1" style="min-width: 12rem;">
+                                                        <InputFile OnChange="e => OnExamFileSelected(row.Exam.Id, e)"
+                                                                   class="form-control form-control-sm"
+                                                                   disabled="@(pastDeadline || _submittingExamId == row.Exam.Id)" />
+                                                        <button type="button"
+                                                                class="btn btn-sm btn-primary"
+                                                                @onclick="() => SubmitExamAsync(row.Exam.Id)"
+                                                                disabled="@(pastDeadline || _submittingExamId == row.Exam.Id || !_pendingFiles.ContainsKey(row.Exam.Id))">
+                                                            @if (_submittingExamId == row.Exam.Id)
+                                                            {
+                                                                <span class="spinner-border spinner-border-sm me-1"></span>
+                                                            }
+                                                            Upload / update
+                                                        </button>
+                                                        @if (pastDeadline)
+                                                        {
+                                                            <span class="text-danger small">Deadline has passed.</span>
+                                                        }
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
                     </div>
                 </div>
             </div>
@@ -210,6 +359,18 @@
     private bool _isLoading = true;
     private bool _isUploading;
     private bool _isDeleting;
+
+    private bool _isLoadingExams;
+    private Guid? _downloadingGuideExamId;
+    private Guid? _submittingExamId;
+    private readonly Dictionary<Guid, IBrowserFile> _pendingFiles = new();
+    private List<ExamRowModel> _examRows = new();
+
+    private sealed class ExamRowModel
+    {
+        public required ExamModel Exam { get; init; }
+        public ExamSubmissionModel? Submission { get; init; }
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -224,6 +385,7 @@
         try
         {
             _user = await UserClient.GetSelfProfileAsync();
+            await LoadExamsSectionAsync();
         }
         catch (Exception ex)
         {
@@ -236,6 +398,109 @@
         }
     }
 
+    private async Task LoadExamsSectionAsync()
+    {
+        if (_user?.GroupId is null)
+        {
+            _examRows = new();
+            return;
+        }
+
+        _isLoadingExams = true;
+        StateHasChanged();
+
+        try
+        {
+            var examsTask = ExamClient.GetExamsForStudentAsync(0, 15);
+            var subsTask = ExamClient.GetMyExamSubmissionsAsync(0, 15);
+            await Task.WhenAll(examsTask, subsTask);
+
+            var exams = (await examsTask).Items.ToList();
+            var subsByExam = (await subsTask).Items.GroupBy(s => s.ExamId).ToDictionary(g => g.Key, g => g.First());
+
+            _examRows = exams
+                .OrderBy(e => e.Deadline)
+                .Select(e => new ExamRowModel
+                {
+                    Exam = e,
+                    Submission = subsByExam.GetValueOrDefault(e.Id)
+                })
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+            _examRows = new();
+        }
+        finally
+        {
+            _isLoadingExams = false;
+            StateHasChanged();
+        }
+    }
+
+    private Task OnExamFileSelected(Guid examId, InputFileChangeEventArgs e)
+    {
+        _pendingFiles.Remove(examId);
+        if (e.FileCount > 0 && e.File is not null)
+            _pendingFiles[examId] = e.File;
+        return Task.CompletedTask;
+    }
+
+    private async Task SubmitExamAsync(Guid examId)
+    {
+        if (!_pendingFiles.TryGetValue(examId, out var file))
+        {
+            Toast.ShowWarning("Choose a file first.");
+            return;
+        }
+
+        _submittingExamId = examId;
+        StateHasChanged();
+
+        try
+        {
+            await using var stream = file.OpenReadStream(maxAllowedSize: 20 * 1024 * 1024);
+            await ExamClient.SubmitExamAsync(examId, stream, file.Name, null);
+            Toast.ShowSuccess("Exam file submitted.");
+            _pendingFiles.Remove(examId);
+            await LoadExamsSectionAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _submittingExamId = null;
+            StateHasChanged();
+        }
+    }
+
+    private async Task DownloadGuideAsync(Guid examId)
+    {
+        _downloadingGuideExamId = examId;
+        StateHasChanged();
+
+        try
+        {
+            var bytes = await ExamClient.DownloadExamGuideAsync(examId);
+            var base64 = Convert.ToBase64String(bytes);
+            var name = $"ExamGuide_{examId}.bin";
+            await JS.InvokeVoidAsync("downloadFile", name, base64, "application/octet-stream");
+            Toast.ShowSuccess("Download started.");
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _downloadingGuideExamId = null;
+            StateHasChanged();
+        }
+    }
+
     private async Task HandlePhotoUploadAsync(InputFileChangeEventArgs e)
     {
         var file = e.File;
@@ -244,7 +509,7 @@
         const long maxFileSize = 5 * 1024 * 1024;
         if (file.Size > maxFileSize)
         {
-            Toast.ShowError("Şəkil ölçüsü 5MB-dan çox olmamalıdır.");
+            Toast.ShowError("Image size must not exceed 5 MB.");
             return;
         }
 
@@ -252,7 +517,7 @@
         var extension = Path.GetExtension(file.Name).ToLowerInvariant();
         if (!allowedExtensions.Contains(extension))
         {
-            Toast.ShowError("Yalnız JPG, PNG və WebP formatları qəbul edilir.");
+            Toast.ShowError("Only JPG, PNG, and WebP files are allowed.");
             return;
         }
 
@@ -263,12 +528,12 @@
         {
             await using var stream = file.OpenReadStream(maxFileSize);
             await UserClient.UploadProfilePhotoAsync(stream, file.Name);
-            Toast.ShowSuccess("Şəkil uğurla yükləndi!");
+            Toast.ShowSuccess("Photo uploaded successfully.");
             await LoadUserDataAsync();
         }
         catch (Exception ex)
         {
-            Toast.ShowError($"Şəkil yüklənərkən xəta: {ex.Message}");
+            Toast.ShowError($"Error uploading photo: {ex.Message}");
         }
         finally
         {
@@ -285,12 +550,12 @@
         try
         {
             await UserClient.DeleteProfilePhotoAsync();
-            Toast.ShowSuccess("Şəkil silindi!");
+            Toast.ShowSuccess("Photo deleted.");
             await LoadUserDataAsync();
         }
         catch (Exception ex)
         {
-            Toast.ShowError($"Şəkil silinərkən xəta: {ex.Message}");
+            Toast.ShowError($"Error deleting photo: {ex.Message}");
         }
         finally
         {

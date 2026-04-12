@@ -2,8 +2,10 @@
 @attribute [Authorize(Roles = "Student")]
 @inject UserApiClient UserClient
 @inject GroupApiClient GroupsClient
+@inject AttendanceApiClient AttendanceClient
 @inject PhotoUrlHelper PhotoHelper
 @inject ToastService Toast
+@using LMS.Domain.Enums
 
 <div class="container-fluid py-4">
     <h3 class="mb-4">
@@ -15,7 +17,7 @@
     {
         <div class="d-flex justify-content-center py-5">
             <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Yüklənir...</span>
+                <span class="visually-hidden">Loading...</span>
             </div>
         </div>
     }
@@ -23,7 +25,7 @@
     {
         <div class="alert alert-danger">
             <span class="bi bi-exclamation-triangle me-2"></span>
-            Məlumatlar yüklənmədi. Zəhmət olmasa səhifəni yeniləyin.
+            Could not load data. Please refresh the page.
         </div>
     }
     else
@@ -67,7 +69,7 @@
                         {
                             <div class="alert alert-warning mb-0">
                                 <span class="bi bi-exclamation-circle me-2"></span>
-                                Qrupa təyin edilməyib
+                                Not assigned to a group
                             </div>
                         }
                     </div>
@@ -77,13 +79,13 @@
             <!-- Stats Cards -->
             <div class="col-lg-8">
                 <div class="row g-4">
-                    <!-- Qrup yoldaşları sayı -->
+                    <!-- Groupmates count -->
                     <div class="col-md-6">
                         <div class="card border-start border-primary border-4 shadow-sm h-100">
                             <div class="card-body">
                                 <div class="d-flex justify-content-between align-items-center">
                                     <div>
-                                        <h6 class="text-muted mb-1">Qrup yoldaşlarım</h6>
+                                        <h6 class="text-muted mb-1">Groupmates</h6>
                                         <h3 class="mb-0">@(_groupmates?.Length ?? 0)</h3>
                                     </div>
                                     <div class="text-primary" style="font-size: 2rem;">
@@ -94,14 +96,14 @@
                         </div>
                     </div>
 
-                    <!-- Davamiyyət -->
+                    <!-- Attendance -->
                     <div class="col-md-6">
                         <div class="card border-start border-warning border-4 shadow-sm h-100">
                             <div class="card-body">
                                 <div class="d-flex justify-content-between align-items-center">
                                     <div>
-                                        <h6 class="text-muted mb-1">Davamiyyət</h6>
-                                        <h3 class="mb-0">-%</h3>
+                                        <h6 class="text-muted mb-1">Attendance</h6>
+                                        <h3 class="mb-0">@_attendancePercentText</h3>
                                     </div>
                                     <div class="text-warning" style="font-size: 2rem;">
                                         <span class="bi bi-graph-up"></span>
@@ -121,7 +123,7 @@
                     <div class="card-header bg-white d-flex justify-content-between align-items-center">
                         <h5 class="mb-0">
                             <span class="bi bi-people-fill me-2"></span>
-                            Qrup yoldaşlarım
+                            Groupmates
                             @if (_groupmates != null)
                             {
                                 <span class="badge bg-primary ms-2">@_groupmates.Length</span>
@@ -133,14 +135,14 @@
                         {
                             <div class="alert alert-warning mb-0">
                                 <span class="bi bi-info-circle me-2"></span>
-                                Siz hələ heç bir qrupa təyin edilməmisiniz.
+                                You are not assigned to any group yet.
                             </div>
                         }
                         else if (_groupmates is null || _groupmates.Length == 0)
                         {
                             <div class="alert alert-info mb-0">
                                 <span class="bi bi-info-circle me-2"></span>
-                                Bu qrupda başqa tələbə yoxdur.
+                                There are no other students in this group.
                             </div>
                         }
                         else
@@ -199,6 +201,7 @@
 @code {
     private UserProfileModel? _currentUser;
     private StudentModel[]? _groupmates;
+    private string _attendancePercentText = "—";
     private bool _isLoading = true;
 
     protected override async Task OnInitializedAsync()
@@ -214,14 +217,38 @@
         {
             _currentUser = await UserClient.GetSelfProfileAsync();
 
-            if (_currentUser.GroupId.HasValue)
+            if (_currentUser is not null)
+            {
+                try
+                {
+                    var history = await AttendanceClient.GetStudentAttendanceHistoryAsync(_currentUser.Id);
+                    var totalLessons = history.Length;
+                    if (totalLessons == 0)
+                    {
+                        _attendancePercentText = "0%";
+                    }
+                    else
+                    {
+                        var attended = history.Count(item =>
+                            item.Status == AttendanceStatus.Present || item.Status == AttendanceStatus.Late);
+                        var percent = (attended * 100) / totalLessons;
+                        _attendancePercentText = $"{percent}%";
+                    }
+                }
+                catch
+                {
+                    _attendancePercentText = "—";
+                }
+            }
+
+            if (_currentUser?.GroupId.HasValue == true)
             {
                 var group = await GroupsClient.GetGroupByStudentIdAsync();
 
                 _groupmates = group.Students
-                    .Where(s => s.Id != _currentUser.Id && s.Disabled == null)
-                    .OrderBy(s => s.Surname)
-                    .ThenBy(s => s.Name)
+                    .Where(student => student.Id != _currentUser!.Id && student.Disabled == null)
+                    .OrderBy(student => student.Surname)
+                    .ThenBy(student => student.Name)
                     .ToArray();
             }
         }

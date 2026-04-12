@@ -2,11 +2,17 @@
 
 public class Room : BaseEntity
 {
-    public Room(string name)
+    public Room()
+    {
+        Lessons = [];
+        Name = null!;
+    }
+
+    public Room(string name) : this()
     {
         Name = name;
-        IsAvailable = true;
         Created = DateTime.UtcNow;
+        IsAvailable = true;
     }
 
     public int Id { get; set; }
@@ -15,5 +21,5 @@ public class Room : BaseEntity
 
     public bool IsAvailable { get; set; }
 
-    public ICollection<Lesson> Lessons { get; set; } = [];
+    public ICollection<Lesson> Lessons { get; set; }
 }

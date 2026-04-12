@@ -13,7 +13,7 @@ public class TeachersController(ITeacherService teacherService) : BaseApiControl
     private readonly ITeacherService _teacherService = teacherService;
 
     [HttpGet]
-    [Authorize(Roles = "Admin,Manager")]
+    [Authorize(Roles = "Admin,Manager,Teacher")]
     public async Task<Page<TeacherModel>> GetAllTeachersAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false)
     {
         return await _teacherService.GetTeachersAsync(skip, take, filterBy, filterValue, orderBy, isDescending);
@@ -38,6 +38,13 @@ public class TeachersController(ITeacherService teacherService) : BaseApiControl
     public async Task UpdateTeacherAsync(Guid teacherId, UpdateTeacherRequest request)
     {
         await _teacherService.UpdateTeacherAsync(teacherId, request);
+    }
+
+    [HttpPatch("Profile")]
+    [Authorize(Roles = "Teacher")]
+    public async Task UpdateTeacherProfileAsync([FromBody] UpdateTeacherProfileRequest request)
+    {
+        await _teacherService.UpdateProfileAsync(GetUserId(), request);
     }
 
     [HttpDelete("{teacherId}")]

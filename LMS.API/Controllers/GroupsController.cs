@@ -71,6 +71,13 @@ public class GroupsController(IGroupService groupService) : BaseApiController
         await _groupService.UpdateGroupAsync(groupId, request);
     }
 
+    [HttpPatch("{groupId}/Settings")]
+    [Authorize(Roles = "Admin,Manager")]
+    public Task UpdateGroupSettingsAsync(Guid groupId, [FromBody] UpdateGroupSettingsRequest request)
+    {
+        return _groupService.UpdateGroupSettingsAsync(groupId, request);
+    }
+
     [HttpDelete("{groupId}")]
     [Authorize(Roles = "Admin,Manager")]
     public async Task DeleteGroupAsync(Guid groupId)

@@ -10,5 +10,8 @@ public class UpdateStudentAttendanceRequest
 
     [JsonPropertyName("Mark")]
     public int? Mark { get; set; }
+
+    [JsonPropertyName("IsConductedBySubstitute")]
+    public bool IsConductedBySubstitute { get; set; }
 }
 

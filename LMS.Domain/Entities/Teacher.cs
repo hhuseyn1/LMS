@@ -7,8 +7,10 @@ public class Teacher : User
     public Teacher(string name, string surname, string email, string password) : base(name, surname, email, password)
     {
         Role = Roles.Teacher;
-        Created = DateTime.UtcNow;
+        MyGroups = [];
+        GradedExamSubmissions = [];
     }
 
-    public ICollection<Group> MyGroups { get; set; } = [];
+    public ICollection<Group> MyGroups { get; set; }
+    public ICollection<ExamSubmission> GradedExamSubmissions { get; set; }
 }

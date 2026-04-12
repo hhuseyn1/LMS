@@ -25,10 +25,13 @@ else if (group is null)
 }
 else
 {
-    <div class="mb-3">
+    <div class="mb-3 d-flex flex-wrap gap-2 align-items-center">
         <button class="btn btn-link" @onclick="GoBack">
             <span class="bi bi-arrow-left"></span> Back to groups
         </button>
+        <a class="btn btn-outline-primary btn-sm" href="@($"{GetBasePrefix()}/Exams?groupId={GroupId}")">
+            <span class="bi bi-journal-text me-1"></span> Exams
+        </a>
     </div>
 
     <div class="card">
@@ -75,6 +78,39 @@ else
         </div>
 
         <div class="card-body">
+            <AuthorizeView Roles="Admin,Manager">
+                <Authorized>
+                    <section class="mb-4">
+                        <h5>Group settings</h5>
+                        <div class="row g-3 align-items-end">
+                            <div class="col-md-4">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" id="groupIsDefault" @bind="_settingsIsDefault" />
+                                    <label class="form-check-label" for="groupIsDefault">Default group</label>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label" for="groupMaxStudent">Max students</label>
+                                <input id="groupMaxStudent" type="number" class="form-control" min="1" @bind="_settingsMaxStudent" />
+                            </div>
+                            <div class="col-md-4">
+                                <button type="button"
+                                        class="btn btn-primary"
+                                        @onclick="SaveGroupSettingsAsync"
+                                        disabled="@_isSavingSettings">
+                                    @if (_isSavingSettings)
+                                    {
+                                        <span class="spinner-border spinner-border-sm me-1"></span>
+                                    }
+                                    Save settings
+                                </button>
+                            </div>
+                        </div>
+                    </section>
+                    <hr />
+                </Authorized>
+            </AuthorizeView>
+
             <section class="mb-4">
                 <h5>Students</h5>
 
@@ -234,6 +270,7 @@ else
                                 <th>Room</th>
                                 <th>Main teacher</th>
                                 <th>Substitute</th>
+                                <th>Assign substitute</th>
                                 <th>Cancelled</th>
                             </tr>
                         </thead>
@@ -245,8 +282,38 @@ else
                                     <td>@l.StartTime.ToString(@"hh\:mm")</td>
                                     <td>@l.Duration.ToString(@"hh\:mm")</td>
                                     <td>@l.RoomId</td>
-                                    <td>@l.MainTeacherId</td>
-                                    <td>@(l.SubstituteTeacherId?.ToString() ?? "-")</td>
+                                    <td>@(string.IsNullOrWhiteSpace(l.MainTeacherFullName) ? l.MainTeacherId.ToString() : l.MainTeacherFullName)</td>
+                                    <td>@(string.IsNullOrWhiteSpace(l.SubstituteTeacherFullName) ? "—" : l.SubstituteTeacherFullName)</td>
+                                    <td>
+                                        <div class="d-flex flex-wrap gap-1 align-items-center">
+                                            <select class="form-select form-select-sm"
+                                                    style="min-width: 180px; max-width: 220px;"
+                                                    value="@GetSubstitutePickValue(l.Id)"
+                                                    @onchange="e => OnSubstitutePickChanged(l.Id, e)"
+                                                    disabled="@(l.IsCancelled)">
+                                                <option value="">— None —</option>
+                                                @foreach (var teacher in _teachersForSubstitute)
+                                                {
+                                                    <option value="@teacher.Id" disabled="@(teacher.Id == l.MainTeacherId)">
+                                                        @teacher.Name @teacher.Surname
+                                                    </option>
+                                                }
+                                            </select>
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-primary"
+                                                    disabled="@(l.IsCancelled || _assigningLessonId == l.Id)"
+                                                    @onclick="() => AssignSubstituteAsync(l)">
+                                                @if (_assigningLessonId == l.Id)
+                                                {
+                                                    <span class="spinner-border spinner-border-sm" role="status"></span>
+                                                }
+                                                else
+                                                {
+                                                    <span>Apply</span>
+                                                }
+                                            </button>
+                                        </div>
+                                    </td>
                                     <td>@(l.IsCancelled ? "Yes" : "No")</td>
                                 </tr>
                             }
@@ -282,12 +349,24 @@ else
     private bool _isLoadingLessons;
     private Guid? _removingTeacherId;
 
+    private bool _settingsIsDefault;
+    private int _settingsMaxStudent;
+    private bool _isSavingSettings;
+
+    private TeacherModel[] _teachersForSubstitute = [];
+    private readonly Dictionary<Guid, Guid?> _substitutePicks = new();
+    private Guid? _assigningLessonId;
+
     private bool CanLoadLessons => group is not null && fromDate <= toDate;
+
+    private string GetBasePrefix() =>
+        Navigation.Uri.Contains("/Manager/", StringComparison.OrdinalIgnoreCase) ? "/Manager" : "/Admin";
 
     protected override async Task OnInitializedAsync()
     {
         _studentsDataSource = new StudentTableDataSource(StudentApiClient, GroupId);
         await LoadGroupAsync();
+        await LoadTeachersForSubstituteAsync();
         await LoadScheduleAsync();
         await LoadLessonsAsync();
     }
@@ -303,6 +382,8 @@ else
         {
             group = await GroupApiClient.GetGroupByIdAsync(GroupId);
             editName = group.Name;
+            _settingsIsDefault = group.IsDefault;
+            _settingsMaxStudent = group.MaxStudent;
         }
         catch (Exception ex)
         {
@@ -324,11 +405,24 @@ else
         }
         catch (Exception ex)
         {
-            Toast.ShowError($"Schedule rules yüklənmədi: {ex.Message}");
+            Toast.ShowError($"Could not load schedule rules: {ex.Message}");
         }
         finally
         {
             _isLoadingRules = false;
+        }
+    }
+
+    private async Task LoadTeachersForSubstituteAsync()
+    {
+        try
+        {
+            var page = await TeacherApiClient.GetTeachersAsync(skip: 0, take: 30);
+            _teachersForSubstitute = page.Items?.ToArray() ?? [];
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError($"Could not load teachers: {ex.Message}");
         }
     }
 
@@ -345,10 +439,11 @@ else
             var to = DateOnly.FromDateTime(toDate);
 
             lessons = await LessonApiClient.GetLessonsForGroupAsync(GroupId, from, to);
+            SyncSubstitutePicksFromLessons();
         }
         catch (Exception ex)
         {
-            Toast.ShowError($"Dərslər yüklənmədi: {ex.Message}");
+            Toast.ShowError($"Could not load lessons: {ex.Message}");
         }
         finally
         {
@@ -356,20 +451,97 @@ else
         }
     }
 
+    private void SyncSubstitutePicksFromLessons()
+    {
+        _substitutePicks.Clear();
+        if (lessons is null)
+            return;
+
+        foreach (var lesson in lessons)
+            _substitutePicks[lesson.Id] = lesson.SubstituteTeacherId;
+    }
+
+    private string GetSubstitutePickValue(Guid lessonId)
+    {
+        if (!_substitutePicks.TryGetValue(lessonId, out var substituteId) || !substituteId.HasValue)
+            return string.Empty;
+
+        return substituteId.Value.ToString();
+    }
+
+    private void OnSubstitutePickChanged(Guid lessonId, ChangeEventArgs eventArgs)
+    {
+        var raw = eventArgs.Value?.ToString();
+        if (string.IsNullOrEmpty(raw))
+            _substitutePicks[lessonId] = null;
+        else
+            _substitutePicks[lessonId] = Guid.Parse(raw);
+    }
+
+    private async Task AssignSubstituteAsync(LessonModel lesson)
+    {
+        _assigningLessonId = lesson.Id;
+
+        try
+        {
+            var substituteId = _substitutePicks.TryGetValue(lesson.Id, out var pick) ? pick : lesson.SubstituteTeacherId;
+            await LessonApiClient.AssignSubstituteAsync(lesson.Id, substituteId);
+            Toast.ShowSuccess("Substitute teacher assignment saved.");
+            await LoadLessonsAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _assigningLessonId = null;
+        }
+    }
+
+    private async Task SaveGroupSettingsAsync()
+    {
+        if (group is null)
+            return;
+
+        if (_settingsMaxStudent < 1)
+        {
+            Toast.ShowWarning("Max students must be at least 1.");
+            return;
+        }
+
+        _isSavingSettings = true;
+
+        try
+        {
+            await GroupApiClient.UpdateSettingsAsync(group.Id, new UpdateGroupSettingsRequest
+            {
+                IsDefault = _settingsIsDefault,
+                MaxStudent = _settingsMaxStudent
+            });
+
+            Toast.ShowSuccess("Group settings updated.");
+            await LoadGroupAsync();
+            _studentsDataSource = new StudentTableDataSource(StudentApiClient, GroupId);
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isSavingSettings = false;
+        }
+    }
+
     private void GoBack()
     {
-        var basePrefix = Navigation.Uri.Contains("/Manager/", StringComparison.OrdinalIgnoreCase)
-            ? "/Manager"
-            : "/Admin";
-        Navigation.NavigateTo($"{basePrefix}/Groups");
+        Navigation.NavigateTo($"{GetBasePrefix()}/Groups");
     }
 
     private void GoToRules()
     {
-        var basePrefix = Navigation.Uri.Contains("/Manager/", StringComparison.OrdinalIgnoreCase)
-            ? "/Manager"
-            : "/Admin";
-        Navigation.NavigateTo($"{basePrefix}/Groups/{GroupId}/Rules");
+        Navigation.NavigateTo($"{GetBasePrefix()}/Groups/{GroupId}/Rules");
     }
 
     private void StartEditName()
@@ -388,7 +560,7 @@ else
     {
         if (group is null || string.IsNullOrWhiteSpace(editName))
         {
-            Toast.ShowWarning("Qrup adı boş ola bilməz.");
+            Toast.ShowWarning("Group name cannot be empty.");
             return;
         }
 
@@ -403,7 +575,7 @@ else
 
             group.Name = editName;
             isEditingName = false;
-            Toast.ShowSuccess("Qrup adı yeniləndi.");
+            Toast.ShowSuccess("Group name updated.");
         }
         catch (Exception ex)
         {
@@ -425,7 +597,7 @@ else
         try
         {
             await GroupApiClient.DeleteGroupAsync(group.Id);
-            Toast.ShowSuccess("Qrup silindi.");
+            Toast.ShowSuccess("Group deleted.");
             GoBack();
         }
         catch (Exception ex)
@@ -440,10 +612,7 @@ else
 
     private void OpenStudent(StudentTableItem student)
     {
-        var basePrefix = Navigation.Uri.Contains("/Manager/", StringComparison.OrdinalIgnoreCase)
-            ? "/Manager"
-            : "/Admin";
-        Navigation.NavigateTo($"{basePrefix}/Students/{student.Id}");
+        Navigation.NavigateTo($"{GetBasePrefix()}/Students/{student.Id}");
     }
 
     private async Task RemoveTeacherFromGroupAsync(Guid teacherId)
@@ -456,7 +625,7 @@ else
         try
         {
             await GroupApiClient.RemoveTeacherFromGroupAsync(group.Id, teacherId);
-            Toast.ShowSuccess("Müəllim qrupdan çıxarıldı.");
+            Toast.ShowSuccess("Teacher removed from group.");
             await LoadGroupAsync();
         }
         catch (Exception ex)

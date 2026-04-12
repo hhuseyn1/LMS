@@ -50,6 +50,10 @@ public static class ServicesConfig
             .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
 
         services
+            .AddHttpClient<ExamApiClient>(client => client.BaseAddress = baseUri)
+            .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
+
+        services
             .AddHttpClient<HomeworkApiClient>(client => client.BaseAddress = baseUri)
             .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
 

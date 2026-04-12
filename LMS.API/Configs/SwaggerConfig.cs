@@ -8,9 +8,9 @@ public static class SwaggerConfig
     public static IServiceCollection SetupSwagger(this IServiceCollection services, string serviceName)
     {
         services.AddEndpointsApiExplorer();
-        services.AddSwaggerGen(c =>
+        services.AddSwaggerGen(swaggerGenOptions =>
         {
-            c.SwaggerDoc(
+            swaggerGenOptions.SwaggerDoc(
                 "v1",
                 new OpenApiInfo
                 {
@@ -21,7 +21,7 @@ public static class SwaggerConfig
                 }
             );
 
-            c.AddSecurityDefinition(
+            swaggerGenOptions.AddSecurityDefinition(
                 JwtBearerDefaults.AuthenticationScheme,
                 new OpenApiSecurityScheme
                 {
@@ -34,7 +34,7 @@ public static class SwaggerConfig
                 }
             );
 
-            c.AddSecurityRequirement(
+            swaggerGenOptions.AddSecurityRequirement(
                 new OpenApiSecurityRequirement()
                 {
                     {

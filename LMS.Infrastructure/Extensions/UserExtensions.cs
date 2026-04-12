@@ -44,10 +44,10 @@ public static class UserExtensions
 
             case Teacher teacher:
                 profile.TeachingGroups = teacher.MyGroups?
-                    .Select(g => new GroupShortModel
+                    .Select(group => new GroupShortModel
                     {
-                        Id = g.Id,
-                        Name = g.Name
+                        Id = group.Id,
+                        Name = group.Name
                     })
                     .ToList() ?? [];
                 break;

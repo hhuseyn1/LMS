@@ -17,6 +17,7 @@ public static class StudentExtensions
         GroupId = student.GroupId,
         GroupName = student.Group?.Name,
         Created = student.Created,
-        Disabled = student.Disabled
+        Disabled = student.Disabled,
+        GraduatedAt = student.GraduatedAt
     };
 }

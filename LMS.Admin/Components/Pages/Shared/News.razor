@@ -133,7 +133,7 @@
 
             await NewsApiClient.CreateNewsAsync(request);
 
-            Toast.ShowSuccess($"Xəbər yaradıldı: {createTitle}");
+            Toast.ShowSuccess($"News created: {createTitle}");
 
             showCreateForm = false;
             createTitle = createDescription = createBanner = createType = null;

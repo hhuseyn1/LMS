@@ -8,14 +8,14 @@
 
 <h3 class="mb-3">
     <span class="bi bi-journal-text me-2"></span>
-    Ev Tapşırıqları
+    Homework
 </h3>
 
 <div class="row mb-3">
     <div class="col-md-4">
-        <label class="form-label">Qrup</label>
+        <label class="form-label">Group</label>
         <select class="form-select" @bind="_selectedGroupId" @bind:after="LoadHomeworksAsync">
-            <option value="">-- Bütün qruplar --</option>
+            <option value="">-- All groups --</option>
             @foreach (var group in _groups)
             {
                 <option value="@group.Id">@group.Name</option>
@@ -25,14 +25,14 @@
     <div class="col-md-3">
         <label class="form-label">Status</label>
         <select class="form-select" @bind="_activeOnly" @bind:after="LoadHomeworksAsync">
-            <option value="">Hamısı</option>
-            <option value="true">Aktiv</option>
-            <option value="false">Bitmiş</option>
+            <option value="">All</option>
+            <option value="true">Active</option>
+            <option value="false">Ended</option>
         </select>
     </div>
     <div class="col-md-5 d-flex align-items-end">
         <button class="btn btn-success" @onclick="OpenCreateModal">
-            <span class="bi bi-plus-lg me-1"></span> Yeni tapşırıq
+            <span class="bi bi-plus-lg me-1"></span> New homework
         </button>
     </div>
 </div>
@@ -47,7 +47,7 @@
         }
         else if (!_homeworks.Items.Any())
         {
-            <p class="text-muted text-center py-4">Ev tapşırığı tapılmadı.</p>
+            <p class="text-muted text-center py-4">No homework found.</p>
         }
         else
         {
@@ -55,44 +55,44 @@
                 <table class="table table-hover align-middle">
                     <thead class="table-light">
                         <tr>
-                            <th>Başlıq</th>
-                            <th>Qrup</th>
+                            <th>Title</th>
+                            <th>Group</th>
                             <th>Deadline</th>
-                            <th>Təslim</th>
-                            <th>Qiymət</th>
-                            <th>Gözləyən</th>
-                            <th style="width: 150px;">Əməliyyat</th>
+                            <th>Submissions</th>
+                            <th>Graded</th>
+                            <th>Pending</th>
+                            <th style="width: 150px;">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach (var hw in _homeworks.Items)
+                        @foreach (var homework in _homeworks.Items)
                         {
-                            var isExpired = hw.Deadline < DateTime.UtcNow;
+                            var isExpired = homework.Deadline < DateTime.UtcNow;
                             <tr class="@(isExpired ? "table-secondary" : "")">
                                 <td>
-                                    <strong>@hw.Title</strong>
-                                    @if (!string.IsNullOrEmpty(hw.FileName))
+                                    <strong>@homework.Title</strong>
+                                    @if (!string.IsNullOrEmpty(homework.FileName))
                                     {
                                         <br>
-                                        <small class="text-muted">📎 @hw.FileName</small>
+                                        <small class="text-muted">📎 @homework.FileName</small>
                                     }
                                 </td>
-                                <td>@hw.GroupName</td>
+                                <td>@homework.GroupName</td>
                                 <td>
                                     <span class="@(isExpired ? "text-danger" : "")">
-                                        @hw.Deadline.ToString("dd.MM.yyyy")
+                                        @homework.Deadline.ToString("dd.MM.yyyy")
                                     </span>
                                     @if (isExpired)
                                     {
-                                        <span class="badge bg-danger ms-1">Bitib</span>
+                                        <span class="badge bg-danger ms-1">Overdue</span>
                                     }
                                 </td>
-                                <td><span class="badge bg-info">@hw.TotalSubmissions</span></td>
-                                <td><span class="badge bg-success">@hw.GradedSubmissions</span></td>
+                                <td><span class="badge bg-info">@homework.TotalSubmissions</span></td>
+                                <td><span class="badge bg-success">@homework.GradedSubmissions</span></td>
                                 <td>
-                                    @if (hw.PendingSubmissions > 0)
+                                    @if (homework.PendingSubmissions > 0)
                                     {
-                                        <span class="badge bg-warning text-dark">@hw.PendingSubmissions</span>
+                                        <span class="badge bg-warning text-dark">@homework.PendingSubmissions</span>
                                     }
                                     else
                                     {
@@ -101,13 +101,13 @@
                                 </td>
                                 <td>
                                     <div class="btn-group btn-group-sm">
-                                        <button class="btn btn-outline-primary" title="Bax" @onclick="() => ViewHomework(hw.Id)">
+                                        <button class="btn btn-outline-primary" title="View" @onclick="() => ViewHomework(homework.Id)">
                                             <span class="bi bi-eye"></span>
                                         </button>
-                                        <button class="btn btn-outline-secondary" title="Yüklə"
-                                                @onclick="() => DownloadHomeworkFile(hw.Id, hw.FileName)"
-                                                disabled="@(_downloadingId == hw.Id)">
-                                            @if (_downloadingId == hw.Id)
+                                        <button class="btn btn-outline-secondary" title="Download"
+                                                @onclick="() => DownloadHomeworkFile(homework.Id, homework.FileName)"
+                                                disabled="@(_downloadingId == homework.Id)">
+                                            @if (_downloadingId == homework.Id)
                                             {
                                                 <span class="spinner-border spinner-border-sm"></span>
                                             }
@@ -116,10 +116,10 @@
                                                 <span class="bi bi-download"></span>
                                             }
                                         </button>
-                                        <button class="btn btn-outline-warning" title="Redaktə" @onclick="() => OpenEditModal(hw)">
+                                        <button class="btn btn-outline-warning" title="Edit" @onclick="() => OpenEditModal(homework)">
                                             <span class="bi bi-pencil"></span>
                                         </button>
-                                        <button class="btn btn-outline-danger" title="Sil" @onclick="() => ConfirmDelete(hw)">
+                                        <button class="btn btn-outline-danger" title="Delete" @onclick="() => ConfirmDelete(homework)">
                                             <span class="bi bi-trash"></span>
                                         </button>
                                     </div>
@@ -139,20 +139,20 @@
         <div class="modal-dialog modal-lg">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title">@(_isEditing ? "Tapşırığı redaktə et" : "Yeni tapşırıq")</h5>
+                    <h5 class="modal-title">@(_isEditing ? "Edit homework" : "New homework")</h5>
                     <button type="button" class="btn-close" @onclick="CloseFormModal" disabled="@_isSaving"></button>
                 </div>
                 <div class="modal-body">
                     <div class="row g-3">
                         <div class="col-12">
-                            <label class="form-label">Başlıq <span class="text-danger">*</span></label>
+                            <label class="form-label">Title <span class="text-danger">*</span></label>
                             <input type="text" class="form-control" @bind="_formTitle" />
                         </div>
 
                         <div class="col-md-6">
-                            <label class="form-label">Qrup <span class="text-danger">*</span></label>
+                            <label class="form-label">Group <span class="text-danger">*</span></label>
                             <select class="form-select" @bind="_formGroupId" disabled="@_isEditing">
-                                <option value="">-- Seçin --</option>
+                                <option value="">-- Select --</option>
                                 @foreach (var group in _groups)
                                 {
                                     <option value="@group.Id">@group.Name</option>
@@ -163,17 +163,17 @@
                         <div class="col-md-6">
                             <label class="form-label">Deadline <span class="text-danger">*</span></label>
                             <input type="date" class="form-control" @bind="_formDeadlineDate" />
-                            <small class="text-muted">Seçilən günün 23:59-da bitəcək</small>
+                            <small class="text-muted">Deadline is end of the selected day (23:59)</small>
                         </div>
 
                         <div class="col-12">
-                            <label class="form-label">Şərh</label>
+                            <label class="form-label">Comment</label>
                             <textarea class="form-control" rows="3" @bind="_formComment"></textarea>
                         </div>
 
                         <div class="col-12">
                             <label class="form-label">
-                                Fayl @if (!_isEditing)
+                                File @if (!_isEditing)
                                 {
                                     <span class="text-danger">*</span>
                                 }
@@ -185,19 +185,19 @@
                             }
                             @if (_isEditing && _editingHomework is not null)
                             {
-                                <small class="text-muted d-block">Mövcud fayl: @_editingHomework.FileName</small>
+                                <small class="text-muted d-block">Current file: @_editingHomework.FileName</small>
                             }
                         </div>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" @onclick="CloseFormModal" disabled="@_isSaving">Ləğv et</button>
+                    <button type="button" class="btn btn-secondary" @onclick="CloseFormModal" disabled="@_isSaving">Cancel</button>
                     <button type="button" class="btn btn-primary" @onclick="SaveHomeworkAsync" disabled="@_isSaving">
                         @if (_isSaving)
                         {
                             <span class="spinner-border spinner-border-sm me-1"></span>
                         }
-                        @(_isEditing ? "Yadda saxla" : "Yarat")
+                        @(_isEditing ? "Save" : "Create")
                     </button>
                 </div>
             </div>
@@ -213,26 +213,26 @@
                 <div class="modal-header bg-danger text-white">
                     <h5 class="modal-title">
                         <span class="bi bi-exclamation-triangle me-2"></span>
-                        Silməyi təsdiqləyin
+                        Confirm delete
                     </h5>
                     <button type="button" class="btn-close btn-close-white" @onclick="CancelDelete" disabled="@_isDeleting"></button>
                 </div>
                 <div class="modal-body">
-                    <p><strong>@_homeworkToDelete.Title</strong> tapşırığını silmək istəyirsiniz?</p>
+                    <p>Delete homework <strong>@_homeworkToDelete.Title</strong>?</p>
                     <div class="alert alert-warning mb-0">
                         <small>
-                            <strong>Diqqət:</strong> Bu əməliyyat bütün tələbə cavablarını (submissions) da siləcək!
+                            <strong>Warning:</strong> This will also delete all student submissions.
                         </small>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button class="btn btn-secondary" @onclick="CancelDelete" disabled="@_isDeleting">Ləğv et</button>
+                    <button class="btn btn-secondary" @onclick="CancelDelete" disabled="@_isDeleting">Cancel</button>
                     <button class="btn btn-danger" @onclick="DeleteHomeworkAsync" disabled="@_isDeleting">
                         @if (_isDeleting)
                         {
                             <span class="spinner-border spinner-border-sm me-1"></span>
                         }
-                        Sil
+                        Delete
                     </button>
                 </div>
             </div>
@@ -276,12 +276,12 @@
     {
         try
         {
-            var page = await GroupClient.GetTeacherGroupsAsync(0, 100);
+            var page = await GroupClient.GetTeacherGroupsAsync(0, 15);
             _groups = page.Items.ToList();
         }
         catch (Exception ex)
         {
-            Toast.ShowError($"Qruplar yüklənmədi: {ex.Message}");
+            Toast.ShowError($"Could not load groups: {ex.Message}");
         }
     }
 
@@ -295,7 +295,7 @@
         }
         catch (Exception ex)
         {
-            Toast.ShowError($"Tapşırıqlar yüklənmədi: {ex.Message}");
+            Toast.ShowError($"Could not load homework: {ex.Message}");
         }
         finally
         {
@@ -363,16 +363,16 @@
         _showFormModal = true;
     }
 
-    private void OpenEditModal(HomeworkModel hw)
+    private void OpenEditModal(HomeworkModel homework)
     {
-        _formTitle = hw.Title;
-        _formComment = hw.Comment;
-        _formDeadlineDate = DateOnly.FromDateTime(hw.Deadline);
-        _formGroupId = hw.GroupId;
-        _formLessonId = hw.LessonId;
+        _formTitle = homework.Title;
+        _formComment = homework.Comment;
+        _formDeadlineDate = DateOnly.FromDateTime(homework.Deadline);
+        _formGroupId = homework.GroupId;
+        _formLessonId = homework.LessonId;
         _formFile = null;
         _isEditing = true;
-        _editingHomework = hw;
+        _editingHomework = homework;
         _showFormModal = true;
     }
 
@@ -392,25 +392,25 @@
     {
         if (string.IsNullOrWhiteSpace(_formTitle))
         {
-            Toast.ShowWarning("Başlıq daxil edin");
+            Toast.ShowWarning("Enter a title");
             return;
         }
 
         if (!_isEditing && !_formGroupId.HasValue)
         {
-            Toast.ShowWarning("Qrup seçin");
+            Toast.ShowWarning("Select a group");
             return;
         }
 
         if (!_isEditing && _formFile is null)
         {
-            Toast.ShowWarning("Fayl seçin");
+            Toast.ShowWarning("Select a file");
             return;
         }
 
         if (!_formDeadlineDate.HasValue)
         {
-            Toast.ShowWarning("Deadline seçin");
+            Toast.ShowWarning("Select a deadline");
             return;
         }
 
@@ -432,13 +432,13 @@
                 }
 
                 await HomeworkClient.UpdateHomeworkAsync(_editingHomework.Id, _formTitle, _formComment, deadlineDateTime, _formLessonId, fileStream, fileName);
-                Toast.ShowSuccess("Tapşırıq yeniləndi");
+                Toast.ShowSuccess("Homework updated");
             }
             else
             {
                 using var fileStream = _formFile!.OpenReadStream(maxAllowedSize: 50 * 1024 * 1024);
                 await HomeworkClient.CreateHomeworkAsync(_formTitle, _formComment, deadlineDateTime, _formGroupId!.Value, _formLessonId, fileStream, _formFile.Name);
-                Toast.ShowSuccess("Tapşırıq yaradıldı");
+                Toast.ShowSuccess("Homework created");
             }
 
             CloseFormModal();
@@ -454,9 +454,9 @@
         }
     }
 
-    private void ConfirmDelete(HomeworkModel hw)
+    private void ConfirmDelete(HomeworkModel homework)
     {
-        _homeworkToDelete = hw;
+        _homeworkToDelete = homework;
     }
 
     private void CancelDelete()
@@ -473,7 +473,7 @@
         try
         {
             await HomeworkClient.DeleteHomeworkAsync(_homeworkToDelete.Id);
-            Toast.ShowSuccess($"'{_homeworkToDelete.Title}' tapşırığı silindi");
+            Toast.ShowSuccess($"Homework '{_homeworkToDelete.Title}' deleted");
             _homeworkToDelete = null;
             await LoadHomeworksAsync();
         }

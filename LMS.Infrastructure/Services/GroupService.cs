@@ -6,6 +6,7 @@ using LMS.Domain.Models.Requests;
 using LMS.Infrastructure.Context;
 using LMS.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
+using Npgsql.EntityFrameworkCore.PostgreSQL;
 using System.Linq.Expressions;
 using System.Reflection;
 
@@ -37,13 +38,13 @@ public class GroupService(ApplicationDbContext context) : IGroupService
 
             if (memberExpression is not null)
             {
-                MethodInfo likeMethod = typeof(DbFunctionsExtensions)
-                    .GetMethod(nameof(DbFunctionsExtensions.Like),
+                MethodInfo ilikeMethod = typeof(NpgsqlDbFunctionsExtensions)
+                    .GetMethod(nameof(NpgsqlDbFunctionsExtensions.ILike),
                     BindingFlags.Public | BindingFlags.Static,
                     [typeof(DbFunctions), typeof(string), typeof(string)])!;
 
-                MethodCallExpression likeMethodExpression = Expression.Call(null, likeMethod, Expression.Constant(EF.Functions), memberExpression, Expression.Constant($"%{filterValue}%"));
-                var expr = Expression.Lambda<Func<Group, bool>>(likeMethodExpression, parameter);
+                MethodCallExpression ilikeMethodExpression = Expression.Call(null, ilikeMethod, Expression.Constant(EF.Functions), memberExpression, Expression.Constant($"%{filterValue}%"));
+                var expr = Expression.Lambda<Func<Group, bool>>(ilikeMethodExpression, parameter);
 
                 query = query.Where(expr);
             }
@@ -101,8 +102,10 @@ public class GroupService(ApplicationDbContext context) : IGroupService
             .ThenInclude(group => group.Students)
             .FirstOrDefaultAsync(student => student.Id == studentId) ?? throw new UserNotFoundException(studentId);
 
-        var group = student.Group ?? throw new GroupNotFoundException();
-        return group.MapToModel();
+        if (student.GroupId is null || student.Group is null)
+            throw new GroupNotFoundException();
+
+        return student.Group.MapToModel();
     }
 
     public async Task<Page<GroupModel>> GetTeacherGroupsAsync(Guid teacherId, int skip = 0, int take = 15)
@@ -164,9 +167,9 @@ public class GroupService(ApplicationDbContext context) : IGroupService
         {
             var term = $"%{search}%";
             query = query.Where(student =>
-                EF.Functions.Like(student.Name, term) ||
-                EF.Functions.Like(student.Surname, term) ||
-                EF.Functions.Like(student.Email, term));
+                EF.Functions.ILike(student.Name, term) ||
+                EF.Functions.ILike(student.Surname, term) ||
+                EF.Functions.ILike(student.Email, term));
         }
 
         var count = await query.CountAsync();
@@ -272,5 +275,32 @@ public class GroupService(ApplicationDbContext context) : IGroupService
             group.Teachers.Remove(teacher);
             await _context.SaveChangesAsync();
         }
+    }
+
+    public async Task UpdateGroupSettingsAsync(Guid groupId, UpdateGroupSettingsRequest request)
+    {
+        if (!request.IsDefault.HasValue && !request.MaxStudent.HasValue)
+            throw new ParameterValidationException("At least one of IsDefault or MaxStudent must be provided.");
+
+        if (request.MaxStudent.HasValue && request.MaxStudent.Value <= 0)
+            throw new ParameterValidationException(nameof(request.MaxStudent));
+
+        var group = await _context.Groups.FirstOrDefaultAsync(group => group.Id == groupId)
+            ?? throw new GroupNotFoundException(groupId);
+
+        if (request.IsDefault.HasValue && request.IsDefault.Value)
+        {
+            await _context.Groups
+                .Where(group => group.IsDefault && group.Id != groupId)
+                .ExecuteUpdateAsync(setPropertyCalls => setPropertyCalls.SetProperty(group => group.IsDefault, false));
+        }
+
+        if (request.IsDefault.HasValue)
+            group.IsDefault = request.IsDefault.Value;
+
+        if (request.MaxStudent.HasValue)
+            group.MaxStudent = request.MaxStudent.Value;
+
+        await _context.SaveChangesAsync();
     }
 }

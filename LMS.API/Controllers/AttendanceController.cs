@@ -4,11 +4,11 @@ using LMS.Domain.Models.Requests;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace LMS.Api.Controllers;
+namespace LMS.API.Controllers;
 
 [ApiController]
 [Route("Api/V1.0/Attendance")]
-public class AttendanceController(IAttendanceService attendanceService) : ControllerBase
+public class AttendanceController(IAttendanceService attendanceService) : BaseApiController
 {
     private readonly IAttendanceService _attendanceService = attendanceService;
 
@@ -33,18 +33,12 @@ public class AttendanceController(IAttendanceService attendanceService) : Contro
         await _attendanceService.UpdateLessonTopicAsync(lessonId, request.Topic ?? string.Empty);
     }
 
-    [HttpPut("Lesson/{lessonId}/Substitute")]
-    [Authorize(Roles = "Teacher,Manager,Admin")]
-    public async Task UpdateSubstituteTeacher(Guid lessonId, [FromBody] UpdateSubstituteTeacherRequest request)
-    {
-        await _attendanceService.UpdateSubstituteTeacherAsync(lessonId, request.SubstituteTeacherId);
-    }
-
     [HttpPut("Lesson/{lessonId}/Student/{studentId}")]
     [Authorize(Roles = "Teacher,Manager,Admin")]
     public async Task UpdateStudentAttendance(Guid lessonId, Guid studentId, [FromBody] UpdateStudentAttendanceRequest request)
     {
-        await _attendanceService.UpdateStudentAttendanceAsync(lessonId, studentId, request.Status, request.Mark);
+        var enforceConductingTeacherValidation = !(User.IsInRole("Admin") || User.IsInRole("Manager"));
+        await _attendanceService.UpdateStudentAttendanceAsync(lessonId, studentId, request, GetUserId(), enforceConductingTeacherValidation);
     }
 
     [HttpGet("Student/{studentId}/History")]
@@ -54,4 +48,3 @@ public class AttendanceController(IAttendanceService attendanceService) : Contro
         return await _attendanceService.GetStudentAttendanceHistoryAsync(studentId);
     }
 }
-

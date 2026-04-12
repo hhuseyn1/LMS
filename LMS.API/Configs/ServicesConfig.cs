@@ -21,6 +21,8 @@ public static class ServicesConfig
         services.AddScoped<INewsService, NewsService>();
         services.AddScoped<IRoomService, RoomService>();
         services.AddScoped<IGroupScheduleService, GroupScheduleService>();
+        services.AddScoped<IExamService, ExamService>();
+        services.AddScoped<ITranscriptPdfService, TranscriptPdfService>();
 
         return services;
     }

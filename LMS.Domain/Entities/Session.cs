@@ -5,7 +5,6 @@ public class Session : BaseEntity
     public Session()
     {
         User = null!;
-        Created = DateTime.UtcNow;
     }
 
     public Guid Id { get; set; }

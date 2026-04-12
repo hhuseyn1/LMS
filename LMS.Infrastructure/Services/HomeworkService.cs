@@ -242,7 +242,7 @@ public class HomeworkService(ApplicationDbContext context) : IHomeworkService
         var student = await _context.Students.FirstOrDefaultAsync(student => student.Id == studentId)
             ?? throw new StudentNotFoundException(studentId);
 
-        if (student.GroupId != homework.GroupId)
+        if (student.GroupId is null || student.GroupId != homework.GroupId)
             throw new UnauthorizedAccessException("Student does not belong to this group");
 
         var existingSubmission = await _context.HomeworkSubmissions
@@ -413,6 +413,9 @@ public class HomeworkService(ApplicationDbContext context) : IHomeworkService
 
         var student = await _context.Students.FirstOrDefaultAsync(student => student.Id == studentId)
             ?? throw new StudentNotFoundException(studentId);
+
+        if (student.GroupId is null)
+            return new Page<HomeworkModel>();
 
         var query = _context.Homeworks
             .Include(homework => homework.Submissions.Where(submission => submission.StudentId == studentId))

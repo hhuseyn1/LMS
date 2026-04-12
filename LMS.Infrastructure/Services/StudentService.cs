@@ -100,6 +100,31 @@ public class StudentService(ApplicationDbContext context) : IStudentService
         return student ?? throw new StudentNotFoundException(studentId);
     }
 
+    public async Task<StudentModel[]> GetMyStudentsAsync(Guid teacherUserId)
+    {
+        var teacherExists = await _context.Teachers
+            .AsNoTracking()
+            .AnyAsync(teacher => teacher.Id == teacherUserId);
+
+        if (!teacherExists)
+            throw new TeacherNotFoundException(teacherUserId);
+
+        var groupIds = await _context.Groups
+            .AsNoTracking()
+            .Where(group => group.Teachers.Any(teacher => teacher.Id == teacherUserId))
+            .Select(group => group.Id)
+            .ToListAsync();
+
+        return await _context.Students
+            .AsNoTracking()
+            .Include(student => student.Group)
+            .Where(student => student.GroupId != null && groupIds.Contains(student.GroupId.Value))
+            .OrderBy(student => student.Surname)
+            .ThenBy(student => student.Name)
+            .Select(student => student.MapToModel())
+            .ToArrayAsync();
+    }
+
     public async Task CreateStudentAsync(CreateStudentRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.Name))
@@ -114,11 +139,7 @@ public class StudentService(ApplicationDbContext context) : IStudentService
         if (string.IsNullOrWhiteSpace(request.Password))
             throw new ParameterValidationException(nameof(request.Password));
 
-        if (!request.GroupId.HasValue)
-            throw new ParameterValidationException(nameof(request.GroupId));
-
-        var group = await _context.Groups.FirstOrDefaultAsync(group => group.Id == request.GroupId.Value)
-            ?? throw new GroupNotFoundException(request.GroupId.Value);
+        var group = await ResolveTargetGroupForNewStudentAsync(request.GroupId);
 
         var emailExists = await _context.AllUsers
             .AsNoTracking()
@@ -130,7 +151,7 @@ public class StudentService(ApplicationDbContext context) : IStudentService
         var hashedPassword = PasswordHasher.HashPassword(request.Password);
         var newStudent = new Student(request.Name, request.Surname, request.Email, hashedPassword)
         {
-            GroupId = request.GroupId.Value,
+            GroupId = group.Id,
             Group = group
         };
 
@@ -184,10 +205,62 @@ public class StudentService(ApplicationDbContext context) : IStudentService
         var student = await _context.Students.FirstOrDefaultAsync(student => student.Id == studentId)
             ?? throw new StudentNotFoundException(studentId);
 
-        var defaultGroup = await _context.Groups.FirstOrDefaultAsync(group => group.Name == "Default")
-            ?? throw new GroupNotFoundException();
-
+        var defaultGroup = await EnsureDefaultGroupWithCapacityAsync();
         student.GroupId = defaultGroup.Id;
         await _context.SaveChangesAsync();
+    }
+
+    public async Task<Guid> GetDefaultGroupIdForNewEnrollmentAsync()
+    {
+        var group = await EnsureDefaultGroupWithCapacityAsync();
+        return group.Id;
+    }
+
+    public async Task RecordGraduationAsync(Guid studentId)
+    {
+        var student = await _context.Students.FirstOrDefaultAsync(dbStudent => dbStudent.Id == studentId)
+            ?? throw new StudentNotFoundException(studentId);
+
+        if (student.GraduatedAt.HasValue)
+            throw new GraduationAlreadyRecordedException();
+
+        student.GraduatedAt = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+    }
+
+    private async Task<Group> ResolveTargetGroupForNewStudentAsync(Guid? requestedGroupId)
+    {
+        if (requestedGroupId.HasValue)
+        {
+            return await _context.Groups.FirstOrDefaultAsync(group => group.Id == requestedGroupId.Value)
+                ?? throw new GroupNotFoundException(requestedGroupId.Value);
+        }
+
+        return await EnsureDefaultGroupWithCapacityAsync();
+    }
+
+    private async Task<Group> EnsureDefaultGroupWithCapacityAsync()
+    {
+        var current = await _context.Groups
+            .Where(group => group.IsDefault)
+            .OrderBy(group => group.Created)
+            .FirstOrDefaultAsync();
+
+        if (current is null)
+            throw new GroupNotFoundException();
+
+        var count = await _context.Students.CountAsync(student => student.GroupId == current.Id);
+        if (count < current.MaxStudent)
+            return current;
+
+        current.IsDefault = false;
+        var next = new Group($"Default {DateTime.UtcNow:yyyyMMdd-HHmmss}")
+        {
+            IsDefault = true,
+            MaxStudent = current.MaxStudent
+        };
+        _context.Groups.Add(next);
+        await _context.SaveChangesAsync();
+        return next;
     }
 }

@@ -22,7 +22,7 @@ public class ManagerApiClient
         _serializerOptions.Converters.Add(new LocalDateTimeConverter());
     }
 
-    public async Task<Page<ManagerModel>> GetManagersAsync(int skip, int take, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool? isDescending = null)
+    public async Task<Page<ManagerModel>> GetManagersAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool? isDescending = null)
     {
         var sb = new StringBuilder("/Api/V1.0/Managers");
         sb.Append($"?skip={skip}&take={take}");

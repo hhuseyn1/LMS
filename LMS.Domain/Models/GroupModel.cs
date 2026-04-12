@@ -1,4 +1,4 @@
-﻿using System.Text.Json.Serialization;
+using System.Text.Json.Serialization;
 
 namespace LMS.Domain.Models;
 
@@ -15,4 +15,10 @@ public class GroupModel
 
     [JsonPropertyName("Teachers")]
     public List<TeacherModel> Teachers { get; set; } = [];
+
+    [JsonPropertyName("IsDefault")]
+    public bool IsDefault { get; set; }
+
+    [JsonPropertyName("MaxStudent")]
+    public int MaxStudent { get; set; }
 }

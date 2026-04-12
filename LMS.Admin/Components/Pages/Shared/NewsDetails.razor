@@ -229,7 +229,7 @@ else
             news.Type = (NewsTypes)editType;
 
             isEditing = false;
-            Toast.ShowSuccess("Xəbər yeniləndi.");
+            Toast.ShowSuccess("News updated.");
         }
         catch (Exception ex)
         {
@@ -250,7 +250,7 @@ else
         try
         {
             await NewsApiClient.DeleteNewsAsync(news.Id);
-            Toast.ShowSuccess("Xəbər silindi.");
+            Toast.ShowSuccess("News deleted.");
             GoBack();
         }
         catch (Exception ex)

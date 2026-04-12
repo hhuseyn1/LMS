@@ -6,6 +6,7 @@ using LMS.Domain.Models.Requests;
 using LMS.Infrastructure.Context;
 using LMS.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
+using Npgsql.EntityFrameworkCore.PostgreSQL;
 using System.Linq.Expressions;
 using System.Reflection;
 
@@ -24,23 +25,34 @@ public class TeacherService(ApplicationDbContext context) : ITeacherService
 
         var query = _context.Teachers.AsNoTracking();
 
-        if (!string.IsNullOrWhiteSpace(filterBy))
+        if (!string.IsNullOrWhiteSpace(filterValue))
         {
-            ParameterExpression parameter = Expression.Parameter(typeof(Teacher), "teacher");
-            MemberExpression? memberExpression = null;
+            var pattern = $"%{filterValue}%";
 
-            if (typeof(Teacher).GetProperty(filterBy) is not null)
-                memberExpression = Expression.Property(parameter, filterBy);
-
-            if (memberExpression is not null)
+            if (string.Equals(filterBy, "Email", StringComparison.OrdinalIgnoreCase))
             {
-                MethodInfo likeMethod = typeof(DbFunctionsExtensions)
-                    .GetMethod(nameof(DbFunctionsExtensions.Like),
+                query = query.Where(teacher => EF.Functions.ILike(teacher.Email, pattern));
+            }
+            else if (string.IsNullOrWhiteSpace(filterBy) ||
+                     string.Equals(filterBy, "Name", StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(filterBy, "Surname", StringComparison.OrdinalIgnoreCase))
+            {
+                query = query.Where(teacher =>
+                    EF.Functions.ILike(teacher.Name, pattern) ||
+                    EF.Functions.ILike(teacher.Surname, pattern));
+            }
+            else if (!string.IsNullOrWhiteSpace(filterBy) && typeof(Teacher).GetProperty(filterBy) is not null)
+            {
+                ParameterExpression parameter = Expression.Parameter(typeof(Teacher), "teacher");
+                MemberExpression? memberExpression = Expression.Property(parameter, filterBy);
+
+                MethodInfo ilikeMethod = typeof(NpgsqlDbFunctionsExtensions)
+                    .GetMethod(nameof(NpgsqlDbFunctionsExtensions.ILike),
                     BindingFlags.Public | BindingFlags.Static,
                     [typeof(DbFunctions), typeof(string), typeof(string)])!;
 
-                MethodCallExpression likeMethodExpression = Expression.Call(null, likeMethod, Expression.Constant(EF.Functions), memberExpression, Expression.Constant($"%{filterValue}%"));
-                var expr = Expression.Lambda<Func<Teacher, bool>>(likeMethodExpression, parameter);
+                MethodCallExpression ilikeMethodExpression = Expression.Call(null, ilikeMethod, Expression.Constant(EF.Functions), memberExpression, Expression.Constant(pattern));
+                var expr = Expression.Lambda<Func<Teacher, bool>>(ilikeMethodExpression, parameter);
 
                 query = query.Where(expr);
             }
@@ -133,6 +145,20 @@ public class TeacherService(ApplicationDbContext context) : ITeacherService
 
         if (!string.IsNullOrWhiteSpace(request.PhoneNumber))
             teacher.PhoneNumber = request.PhoneNumber;
+
+        await _context.SaveChangesAsync();
+    }
+
+    public async Task UpdateProfileAsync(Guid teacherUserId, UpdateTeacherProfileRequest request)
+    {
+        var teacher = await _context.Teachers.FirstOrDefaultAsync(teacher => teacher.Id == teacherUserId)
+            ?? throw new TeacherNotFoundException(teacherUserId);
+
+        if (request.Patronymic is not null)
+            teacher.Patronymic = string.IsNullOrWhiteSpace(request.Patronymic) ? null : request.Patronymic.Trim();
+
+        if (request.PhoneNumber is not null)
+            teacher.PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber) ? null : request.PhoneNumber.Trim();
 
         await _context.SaveChangesAsync();
     }

@@ -1,4 +1,4 @@
-﻿using LMS.Domain.Exceptions;
+using LMS.Domain.Exceptions;
 using LMS.Domain.Models.Responses;
 using System.Net.Mime;
 
@@ -35,7 +35,22 @@ public class GlobalExceptionHandlingMiddleware(
             LogWarning(_logger, ex);
             await WriteErrorAsync(context, StatusCodes.Status403Forbidden, ex.Message);
         }
+        catch (ForbiddenException ex)
+        {
+            LogWarning(_logger, ex);
+            await WriteErrorAsync(context, StatusCodes.Status403Forbidden, ex.Message);
+        }
         catch (UserNotFoundException ex)
+        {
+            LogWarning(_logger, ex);
+            await WriteErrorAsync(context, StatusCodes.Status404NotFound, ex.Message);
+        }
+        catch (StudentNotFoundException ex)
+        {
+            LogWarning(_logger, ex);
+            await WriteErrorAsync(context, StatusCodes.Status404NotFound, ex.Message);
+        }
+        catch (GroupNotFoundException ex)
         {
             LogWarning(_logger, ex);
             await WriteErrorAsync(context, StatusCodes.Status404NotFound, ex.Message);
@@ -49,6 +64,26 @@ public class GlobalExceptionHandlingMiddleware(
         {
             LogWarning(_logger, ex);
             await WriteErrorAsync(context, StatusCodes.Status409Conflict, ex.Message);
+        }
+        catch (GraduationAlreadyRecordedException ex)
+        {
+            LogWarning(_logger, ex);
+            await WriteErrorAsync(context, StatusCodes.Status409Conflict, ex.Message);
+        }
+        catch (ExamNotFoundException ex)
+        {
+            LogWarning(_logger, ex);
+            await WriteErrorAsync(context, StatusCodes.Status404NotFound, ex.Message);
+        }
+        catch (ExamSubmissionNotFoundException ex)
+        {
+            LogWarning(_logger, ex);
+            await WriteErrorAsync(context, StatusCodes.Status404NotFound, ex.Message);
+        }
+        catch (TranscriptNotAvailableException ex)
+        {
+            LogWarning(_logger, ex);
+            await WriteErrorAsync(context, StatusCodes.Status400BadRequest, ex.Message);
         }
         catch (Exception ex)
         {

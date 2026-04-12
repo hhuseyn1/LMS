@@ -9,6 +9,8 @@ public interface IStudentService
 
     Task<StudentModel> GetStudentByIdAsync(Guid studentId);
 
+    Task<StudentModel[]> GetMyStudentsAsync(Guid teacherUserId);
+
     Task CreateStudentAsync(CreateStudentRequest request);
 
     Task UpdateStudentAsync(Guid studentId, UpdateStudentRequest request);
@@ -18,4 +20,8 @@ public interface IStudentService
     Task AssignStudentToGroupAsync(Guid studentId, Guid groupId);
 
     Task RemoveStudentFromGroupAsync(Guid studentId);
+
+    Task<Guid> GetDefaultGroupIdForNewEnrollmentAsync();
+
+    Task RecordGraduationAsync(Guid studentId);
 }

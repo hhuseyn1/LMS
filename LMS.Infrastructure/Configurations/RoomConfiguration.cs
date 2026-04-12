@@ -16,6 +16,13 @@ public class RoomConfiguration : IEntityTypeConfiguration<Room>
                .IsRequired()
                .HasMaxLength(100);
 
+        builder.Property(room => room.IsAvailable)
+               .IsRequired()
+               .HasDefaultValue(true);
+
+        builder.Property(room => room.Created)
+               .HasDefaultValueSql("now()");
+
         builder.HasMany(room => room.Lessons)
                .WithOne(lesson => lesson.Room)
                .HasForeignKey(lesson => lesson.RoomId)

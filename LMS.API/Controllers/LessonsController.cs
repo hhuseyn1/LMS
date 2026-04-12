@@ -33,6 +33,13 @@ public class LessonsController(ILessonService lessonService) : ControllerBase
         return await _lessonService.GetLessonsForTeacherAsync(teacherId, from, to);
     }
 
+    [HttpPatch("{lessonId:guid}/Substitute")]
+    [Authorize(Roles = "Admin,Manager")]
+    public async Task AssignSubstitute(Guid lessonId, [FromBody] AssignSubstituteRequest request)
+    {
+        await _lessonService.AssignSubstituteAsync(lessonId, request.SubstituteTeacherId);
+    }
+
     [HttpPost("Override")]
     [Authorize(Roles = "Manager,Admin")]
     public async Task OverrideLesson([FromBody] OverrideLessonRequest request)

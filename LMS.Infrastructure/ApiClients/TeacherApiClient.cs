@@ -12,7 +12,7 @@ public class TeacherApiClient(HttpClient http)
 {
     private readonly HttpClient _http = http;
 
-    public async Task<Page<TeacherModel>> GetTeachersAsync(int skip, int take, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool? isDescending = null)
+    public async Task<Page<TeacherModel>> GetTeachersAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool? isDescending = null)
     {
         var sb = new StringBuilder("/Api/V1.0/Teachers");
         sb.Append($"?skip={skip}&take={take}");
@@ -77,6 +77,19 @@ public class TeacherApiClient(HttpClient http)
         var uri = $"/Api/V1.0/Teachers/{teacherId}";
 
         var response = await _http.PutAsJsonAsync(uri, request);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+            throw new ApiRequestException(error?.Message);
+        }
+    }
+
+    public async Task UpdateProfileAsync(UpdateTeacherProfileRequest request)
+    {
+        const string uri = "/Api/V1.0/Teachers/Profile";
+
+        var response = await _http.PatchAsJsonAsync(uri, request);
 
         if (!response.IsSuccessStatusCode)
         {

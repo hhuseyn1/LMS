@@ -65,21 +65,6 @@ public class AttendanceApiClient
         }
     }
 
-    public async Task UpdateSubstituteTeacherAsync(Guid lessonId, Guid? substituteTeacherId)
-    {
-        var uri = $"/Api/V1.0/Attendance/Lesson/{lessonId}/Substitute";
-
-        var response = await _http.PutAsJsonAsync(uri,
-            new UpdateSubstituteTeacherRequest { SubstituteTeacherId = substituteTeacherId },
-            _serializerOptions);
-
-        if (!response.IsSuccessStatusCode)
-        {
-            var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions);
-            throw new ApiRequestException(error?.Message);
-        }
-    }
-
     public async Task UpdateStudentAttendanceAsync(Guid lessonId, Guid studentId, UpdateStudentAttendanceRequest request)
     {
         var uri = $"/Api/V1.0/Attendance/Lesson/{lessonId}/Student/{studentId}";

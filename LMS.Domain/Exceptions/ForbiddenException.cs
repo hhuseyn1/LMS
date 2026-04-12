@@ -1,5 +1,5 @@
 ﻿namespace LMS.Domain.Exceptions;
 
 public class ForbiddenException()
-    : Exception("Bu əməliyyat üçün icazəniz yoxdur")
+    : Exception("You do not have permission to perform this operation.")
 { }

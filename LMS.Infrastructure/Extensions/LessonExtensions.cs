@@ -15,6 +15,7 @@ public static class LessonExtensions
             StartTime = lesson.StartTime,
             Duration = lesson.Duration,
             RoomId = lesson.RoomId,
+            RoomName = lesson.Room?.Name,
             MainTeacherId = lesson.MainTeacherId,
             MainTeacherFullName = $"{lesson.MainTeacher.Name} {lesson.MainTeacher.Surname}",
             SubstituteTeacherId = lesson.SubstituteTeacherId,
@@ -38,6 +39,7 @@ public static class LessonExtensions
             EndTime = lesson.StartTime + lesson.Duration,
             RoomName = lesson.Room.Name,
             MainTeacherFullName = $"{lesson.MainTeacher.Name} {lesson.MainTeacher.Surname}",
+            SubstituteTeacherId = lesson.SubstituteTeacherId,
             SubstituteTeacherFullName = lesson.SubstituteTeacherId.HasValue && lesson.SubstituteTeacher != null
                 ? $"{lesson.SubstituteTeacher.Name} {lesson.SubstituteTeacher.Surname}"
                 : null,

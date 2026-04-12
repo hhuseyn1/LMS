@@ -88,19 +88,19 @@ public class StudentTableDataSource : ITableDataSource<StudentTableItem>
 
         if (_groupId.HasValue)
         {
-            students = students.Where(s => s.GroupId == _groupId.Value);
+            students = students.Where(student => student.GroupId == _groupId.Value);
         }
 
         if (!string.IsNullOrWhiteSpace(_search))
         {
             var term = _search.Trim();
 
-            students = students.Where(s =>
-                (!string.IsNullOrEmpty(s.Name) &&
-                 s.Name.Contains(term, StringComparison.OrdinalIgnoreCase))
+            students = students.Where(student =>
+                (!string.IsNullOrEmpty(student.Name) &&
+                 student.Name.Contains(term, StringComparison.OrdinalIgnoreCase))
                 ||
-                (!string.IsNullOrEmpty(s.Surname) &&
-                 s.Surname.Contains(term, StringComparison.OrdinalIgnoreCase)));
+                (!string.IsNullOrEmpty(student.Surname) &&
+                 student.Surname.Contains(term, StringComparison.OrdinalIgnoreCase)));
         }
 
         var totalCount = students.Count();

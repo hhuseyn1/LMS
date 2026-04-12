@@ -1,0 +1,118 @@
+using LMS.Application.Interfaces;
+using LMS.Domain.Exceptions;
+using LMS.Domain.Models;
+using LMS.Domain.Models.Requests;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace LMS.API.Controllers;
+
+[Route("Api/V1.0/Exams")]
+[Authorize]
+public class ExamsController(IExamService examService) : BaseApiController
+{
+    private readonly IExamService _examService = examService;
+
+    [HttpPost]
+    [Authorize(Roles = "Admin,Manager")]
+    public async Task<Guid> CreateExamAsync([FromBody] CreateExamRequest request)
+    {
+        var userId = GetUserId();
+        return await _examService.CreateExamAsync(request, userId);
+    }
+
+    [HttpGet("{examId:guid}")]
+    public async Task<ExamModel> GetExamByIdAsync(Guid examId)
+    {
+        return await _examService.GetExamByIdAsync(examId);
+    }
+
+    [HttpGet("Group/{groupId:guid}")]
+    [Authorize(Roles = "Admin,Manager,Teacher")]
+    public async Task<Page<ExamModel>> GetExamsForGroupAsync(Guid groupId, int skip = 0, int take = 15)
+    {
+        return await _examService.GetExamsForGroupAsync(groupId, skip, take);
+    }
+
+    [HttpGet("Teacher")]
+    [Authorize(Roles = "Teacher")]
+    public async Task<Page<ExamModel>> GetExamsForTeacherAsync(int skip = 0, int take = 15, Guid? groupId = null)
+    {
+        var teacherId = GetUserId();
+        return await _examService.GetExamsForTeacherAsync(teacherId, skip, take, groupId);
+    }
+
+    [HttpGet("Student")]
+    [Authorize(Roles = "Student")]
+    public async Task<Page<ExamModel>> GetExamsForStudentAsync(int skip = 0, int take = 15)
+    {
+        var studentId = GetUserId();
+        return await _examService.GetExamsForStudentAsync(studentId, skip, take);
+    }
+
+    [HttpPost("{examId:guid}/ProjectGuide")]
+    [Authorize(Roles = "Teacher")]
+    [Consumes("multipart/form-data")]
+    public async Task UploadExamProjectGuideAsync(Guid examId, IFormFile file)
+    {
+        if (file is null || file.Length == 0)
+            throw new ParameterValidationException(nameof(file));
+
+        await using var stream = file.OpenReadStream();
+        await _examService.UploadExamProjectGuideAsync(examId, stream, file.FileName, file.ContentType, GetUserId());
+    }
+
+    [HttpGet("{examId:guid}/ProjectGuide")]
+    public async Task<FileStreamResult> DownloadExamProjectGuideAsync(Guid examId)
+    {
+        var (fileStream, fileName, contentType) = await _examService.DownloadExamGuideAsync(examId, GetUserId());
+        return File(fileStream, contentType, fileName);
+    }
+
+    [HttpGet("{examId:guid}/Submissions")]
+    [Authorize(Roles = "Admin,Manager,Teacher")]
+    public async Task<Page<ExamSubmissionModel>> GetExamSubmissionsAsync(Guid examId, int skip = 0, int take = 15)
+    {
+        return await _examService.GetExamSubmissionsAsync(examId, skip, take);
+    }
+
+    [HttpGet("MySubmissions")]
+    [Authorize(Roles = "Student")]
+    public async Task<Page<ExamSubmissionModel>> GetMyExamSubmissionsAsync(int skip = 0, int take = 15)
+    {
+        return await _examService.GetExamSubmissionsForStudentAsync(GetUserId(), skip, take);
+    }
+
+    [HttpGet("Submissions/Student/{studentId:guid}")]
+    [Authorize(Roles = "Admin,Manager")]
+    public async Task<Page<ExamSubmissionModel>> GetExamSubmissionsForStudentAsync(Guid studentId, int skip = 0, int take = 15)
+    {
+        return await _examService.GetExamSubmissionsForStudentAsync(studentId, skip, take);
+    }
+
+    [HttpPost("{examId:guid}/Submissions")]
+    [Authorize(Roles = "Student")]
+    [Consumes("multipart/form-data")]
+    public async Task<Guid> SubmitExamAsync(Guid examId, IFormFile file, [FromForm] string? note)
+    {
+        if (file is null || file.Length == 0)
+            throw new ParameterValidationException(nameof(file));
+
+        await using var stream = file.OpenReadStream();
+        return await _examService.SubmitExamAsync(GetUserId(), examId, stream, file.FileName, note);
+    }
+
+    [HttpPut("Submissions/{submissionId:guid}/Grade")]
+    [Authorize(Roles = "Teacher")]
+    public Task GradeExamSubmissionAsync(Guid submissionId, [FromBody] GradeExamSubmissionRequest request)
+    {
+        return _examService.GradeExamSubmissionAsync(submissionId, request, GetUserId());
+    }
+
+    [HttpGet("Submissions/{submissionId:guid}/File")]
+    public async Task<FileStreamResult> DownloadSubmissionFileAsync(Guid submissionId)
+    {
+        var (fileStream, fileName) = await _examService.DownloadExamSubmissionAsync(submissionId, GetUserId());
+        return File(fileStream, "application/octet-stream", fileName);
+    }
+}

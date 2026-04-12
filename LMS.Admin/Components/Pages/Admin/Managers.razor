@@ -125,7 +125,7 @@
 
             await ManagerApiClient.CreateManagerAsync(request);
 
-            Toast.ShowSuccess($"Menecer yaradıldı: {createName} {createSurname}");
+            Toast.ShowSuccess($"Manager created: {createName} {createSurname}");
 
             showCreateForm = false;
             createName = createSurname = createEmail = createPassword = null;

@@ -37,4 +37,7 @@ public class StudentModel
 
     [JsonPropertyName("Disabled")]
     public DateTime? Disabled { get; set; }
+
+    [JsonPropertyName("GraduatedAt")]
+    public DateTime? GraduatedAt { get; set; }
 }

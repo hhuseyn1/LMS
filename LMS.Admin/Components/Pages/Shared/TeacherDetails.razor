@@ -40,7 +40,7 @@ else
                 {
                     <button class="btn btn-sm btn-warning me-2"
                             @onclick="OpenResetPasswordModal"
-                            title="Şifrə sıfırla">
+                            title="Reset password">
                         <span class="bi bi-key me-1"></span>
                         Reset Password
                     </button>
@@ -266,7 +266,7 @@ else
 
         try
         {
-            var page = await GroupApiClient.GetGroupsAsync(0, 1000);
+            var page = await GroupApiClient.GetGroupsAsync(0, 15);
 
             var allGroups = page.Items.ToList();
             var assigned = allGroups
@@ -337,7 +337,7 @@ else
             teacher.PhoneNumber = editPhoneNumber;
 
             isEditingInfo = false;
-            Toast.ShowSuccess("Müəllim məlumatları yeniləndi.");
+            Toast.ShowSuccess("Teacher details updated.");
         }
         catch (Exception ex)
         {
@@ -358,7 +358,7 @@ else
         try
         {
             await TeacherApiClient.DeleteTeacherAsync(teacher.Id);
-            Toast.ShowSuccess("Müəllim silindi.");
+            Toast.ShowSuccess("Teacher deleted.");
             GoBack();
         }
         catch (Exception ex)
@@ -384,7 +384,7 @@ else
         try
         {
             await GroupApiClient.AddTeacherToGroupAsync(groupId, teacher.Id);
-            Toast.ShowSuccess("Müəllim qrupa təyin edildi.");
+            Toast.ShowSuccess("Teacher assigned to group.");
             await LoadGroupsAsync();
         }
         catch (Exception ex)
@@ -407,7 +407,7 @@ else
         try
         {
             await GroupApiClient.RemoveTeacherFromGroupAsync(groupId, teacher.Id);
-            Toast.ShowSuccess("Müəllim qrupdan çıxarıldı.");
+            Toast.ShowSuccess("Teacher removed from group.");
             await LoadGroupsAsync();
         }
         catch (Exception ex)
@@ -440,12 +440,12 @@ else
             };
 
             await AuthApiClient.ResetPasswordAsync(TeacherId, request);
-            Toast.ShowSuccess($"{teacher?.Name} {teacher?.Surname} üçün şifrə uğurla sıfırlandı!");
+            Toast.ShowSuccess($"Password reset successfully for {teacher?.Name} {teacher?.Surname}.");
             _showResetPasswordModal = false;
         }
         catch (Exception ex)
         {
-            Toast.ShowError($"Xəta: {ex.Message}");
+            Toast.ShowError($"Error: {ex.Message}");
         }
     }
 }

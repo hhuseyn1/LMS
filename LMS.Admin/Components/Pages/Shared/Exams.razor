@@ -1,0 +1,550 @@
+@page "/Admin/Exams"
+@page "/Manager/Exams"
+@page "/Teacher/Exams"
+@attribute [Authorize(Roles = "Admin,Manager,Teacher")]
+@inject NavigationManager Navigation
+@inject GroupApiClient GroupApiClient
+@inject ExamApiClient ExamApiClient
+@inject AuthenticationStateProvider AuthStateProvider
+@inject ToastService Toast
+
+<h3>Exams</h3>
+
+@if (_isLoadingPage)
+{
+    <div class="d-flex justify-content-center py-5">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+    </div>
+}
+else
+{
+    <div class="row g-4">
+        <AuthorizeView Roles="Admin,Manager">
+            <Authorized Context="_">
+                <div class="col-12">
+                    <div class="card">
+                        <div class="card-header">Create exam</div>
+                        <div class="card-body">
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label class="form-label">Title</label>
+                                    <input class="form-control" @bind="_createTitle" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label">Group</label>
+                                    <select class="form-select" @bind="_createGroupIdStr">
+                                        <option value="">-- select group --</option>
+                                        @foreach (var g in _groups)
+                                        {
+                                            <option value="@g.Id">@g.Name</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label">Deadline</label>
+                                    <input class="form-control"
+                                           type="datetime-local"
+                                           @bind="_createDeadline"
+                                           @bind:format="yyyy-MM-ddTHH:mm" />
+                                </div>
+                                <div class="col-12">
+                                    <button type="button"
+                                            class="btn btn-success"
+                                            @onclick="CreateExamAsync"
+                                            disabled="@(_isCreatingExam || string.IsNullOrWhiteSpace(_createTitle) || string.IsNullOrWhiteSpace(_createGroupIdStr))">
+                                        @if (_isCreatingExam)
+                                        {
+                                            <span class="spinner-border spinner-border-sm me-1"></span>
+                                        }
+                                        Create exam
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </Authorized>
+        </AuthorizeView>
+
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <span>Exams by group</span>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="ReloadGroupsAndExamsAsync" disabled="@_isLoadingGroups">
+                        @if (_isLoadingGroups)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1"></span>
+                        }
+                        Refresh
+                    </button>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3 align-items-end mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Group</label>
+                            <select class="form-select"
+                                    value="@(_selectedGroupId?.ToString() ?? "")"
+                                    @onchange="OnGroupSelectionChanged">
+                                <option value="">-- select group --</option>
+                                @foreach (var g in _groups)
+                                {
+                                    <option value="@g.Id">@g.Name</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+
+                    @if (_isLoadingExams)
+                    {
+                        <div class="text-center py-3">
+                            <div class="spinner-border spinner-border-sm text-primary"></div>
+                        </div>
+                    }
+                    else if (_examsPage is null || !_examsPage.Items.Any())
+                    {
+                        <p class="text-muted mb-0">No exams for this group.</p>
+                    }
+                    else
+                    {
+                        <div class="table-responsive">
+                            <table class="table table-sm table-striped align-middle">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Title</th>
+                                        <th>Deadline</th>
+                                        <th>Guide</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var e in _examsPage.Items)
+                                    {
+                                        <tr class="@(_selectedExamId == e.Id ? "table-primary" : "")">
+                                            <td>@e.Title</td>
+                                            <td>@e.Deadline.ToString("g")</td>
+                                            <td>@(e.HasProjectGuide ? "Yes" : "No")</td>
+                                            <td>
+                                                <button type="button"
+                                                        class="btn btn-sm btn-outline-primary"
+                                                        @onclick="() => SelectExamAsync(e.Id)">
+                                                    Select
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        @if (_selectedExamId is { } examId && _selectedExam is not null)
+        {
+            <AuthorizeView Roles="Teacher">
+                <Authorized Context="_">
+                    <div class="col-12">
+                        <div class="card">
+                            <div class="card-header">Upload project guide</div>
+                            <div class="card-body">
+                                <p class="small text-muted mb-2">Exam: <strong>@_selectedExam.Title</strong></p>
+                                <InputFile OnChange="OnGuideFileSelected" class="form-control mb-2" />
+                                <button type="button"
+                                        class="btn btn-primary"
+                                        @onclick="UploadGuideAsync"
+                                        disabled="@(_guideFile is null || _isUploadingGuide)">
+                                    @if (_isUploadingGuide)
+                                    {
+                                        <span class="spinner-border spinner-border-sm me-1"></span>
+                                    }
+                                    Upload guide
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </Authorized>
+            </AuthorizeView>
+
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">Submissions</div>
+                    <div class="card-body">
+                        @if (_isLoadingSubmissions)
+                        {
+                            <div class="text-center py-3">
+                                <div class="spinner-border spinner-border-sm text-primary"></div>
+                            </div>
+                        }
+                        else if (_submissionsPage is null || !_submissionsPage.Items.Any())
+                        {
+                            <p class="text-muted mb-0">No submissions for this exam.</p>
+                        }
+                        else
+                        {
+                            <div class="table-responsive">
+                                <table class="table table-sm table-striped align-middle">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Student</th>
+                                            <th>Submitted</th>
+                                            <th>Grade</th>
+                                            <th>Teacher note</th>
+                                            <th></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var submission in _submissionsPage.Items)
+                                        {
+                                            <tr>
+                                                <td>@submission.StudentFullName</td>
+                                                <td>@submission.SubmittedAt.ToString("g")</td>
+                                                <td style="max-width: 8rem;">
+                                                    <AuthorizeView Roles="Teacher">
+                                                        <Authorized Context="__">
+                                                            <input type="number"
+                                                                   class="form-control form-control-sm"
+                                                                   min="1"
+                                                                   max="12"
+                                                                   value="@GetGradeInput(submission.Id)"
+                                                                   @onchange="e => SetGradeInput(submission.Id, e)" />
+                                                        </Authorized>
+                                                        <NotAuthorized>
+                                                            @(submission.Grade?.ToString() ?? "—")
+                                                        </NotAuthorized>
+                                                    </AuthorizeView>
+                                                </td>
+                                                <td style="max-width: 12rem;">
+                                                    <AuthorizeView Roles="Teacher">
+                                                        <Authorized Context="__">
+                                                            <input class="form-control form-control-sm"
+                                                                   value="@GetTeacherNoteInput(submission.Id)"
+                                                                   @onchange="e => SetTeacherNoteInput(submission.Id, e)" />
+                                                        </Authorized>
+                                                        <NotAuthorized>
+                                                            @(submission.TeacherNote ?? "—")
+                                                        </NotAuthorized>
+                                                    </AuthorizeView>
+                                                </td>
+                                                <td>
+                                                    <AuthorizeView Roles="Teacher">
+                                                        <Authorized Context="__">
+                                                            <button type="button"
+                                                                    class="btn btn-sm btn-success"
+                                                                    @onclick="() => SaveGradeAsync(submission.Id)"
+                                                                    disabled="@_savingGradeIds.Contains(submission.Id)">
+                                                                @if (_savingGradeIds.Contains(submission.Id))
+                                                                {
+                                                                    <span class="spinner-border spinner-border-sm"></span>
+                                                                }
+                                                                else
+                                                                {
+                                                                    <span>Save grade</span>
+                                                                }
+                                                            </button>
+                                                        </Authorized>
+                                                    </AuthorizeView>
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private List<GroupModel> _groups = new();
+    private bool _isTeacher;
+    private bool _isLoadingPage = true;
+    private bool _isLoadingGroups;
+    private bool _isLoadingExams;
+    private bool _isLoadingSubmissions;
+    private bool _isCreatingExam;
+    private bool _isUploadingGuide;
+
+    private Guid? _selectedGroupId;
+    private Guid? _selectedExamId;
+    private ExamModel? _selectedExam;
+    private Page<ExamModel>? _examsPage;
+    private Page<ExamSubmissionModel>? _submissionsPage;
+
+    private string? _createTitle;
+    private string? _createGroupIdStr;
+    private DateTime _createDeadline = DateTime.Now.AddDays(7).Date.AddHours(18);
+
+    private IBrowserFile? _guideFile;
+
+    private readonly Dictionary<Guid, int> _gradeInputs = new();
+    private readonly Dictionary<Guid, string?> _teacherNotes = new();
+    private readonly HashSet<Guid> _savingGradeIds = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthStateProvider.GetAuthenticationStateAsync();
+        _isTeacher = state.User.IsInRole("Teacher");
+
+        await LoadGroupsAsync();
+        ApplyGroupIdFromQuery();
+        if (_selectedGroupId is { } gid)
+            await LoadExamsInternalAsync(gid);
+
+        _isLoadingPage = false;
+    }
+
+    private void ApplyGroupIdFromQuery()
+    {
+        var uri = Navigation.ToAbsoluteUri(Navigation.Uri);
+        var query = uri.Query.TrimStart('?');
+        if (string.IsNullOrEmpty(query))
+            return;
+
+        foreach (var part in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var kv = part.Split('=', 2, StringSplitOptions.RemoveEmptyEntries);
+            if (kv.Length != 2 || !string.Equals(kv[0], "groupId", StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            var value = Uri.UnescapeDataString(kv[1]);
+            if (Guid.TryParse(value, out var g))
+            {
+                _selectedGroupId = g;
+                return;
+            }
+        }
+    }
+
+    private async Task LoadGroupsAsync()
+    {
+        _isLoadingGroups = true;
+        try
+        {
+            if (_isTeacher)
+            {
+                var page = await GroupApiClient.GetTeacherGroupsAsync(0, 15);
+                _groups = page.Items.ToList();
+            }
+            else
+            {
+                var page = await GroupApiClient.GetGroupsAsync(0, 15);
+                _groups = page.Items.ToList();
+            }
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isLoadingGroups = false;
+        }
+    }
+
+    private async Task ReloadGroupsAndExamsAsync()
+    {
+        await LoadGroupsAsync();
+        if (_selectedGroupId is { } gid)
+            await LoadExamsInternalAsync(gid);
+    }
+
+    private async Task OnGroupSelectionChanged(ChangeEventArgs e)
+    {
+        var raw = e.Value?.ToString();
+        _selectedGroupId = string.IsNullOrWhiteSpace(raw) ? null : Guid.Parse(raw!);
+        _selectedExamId = null;
+        _selectedExam = null;
+        _submissionsPage = null;
+        _examsPage = null;
+        _guideFile = null;
+
+        if (_selectedGroupId is { } gid)
+            await LoadExamsInternalAsync(gid);
+    }
+
+    private async Task LoadExamsInternalAsync(Guid groupId)
+    {
+        _isLoadingExams = true;
+        try
+        {
+            _examsPage = await ExamApiClient.GetExamsByGroupIdAsync(groupId, 0, 15);
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+            _examsPage = null;
+        }
+        finally
+        {
+            _isLoadingExams = false;
+        }
+    }
+
+    private async Task SelectExamAsync(Guid examId)
+    {
+        _selectedExamId = examId;
+        _selectedExam = _examsPage?.Items.FirstOrDefault(e => e.Id == examId);
+        _guideFile = null;
+        await LoadSubmissionsAsync();
+    }
+
+    private async Task LoadSubmissionsAsync()
+    {
+        if (_selectedExamId is null)
+            return;
+
+        _isLoadingSubmissions = true;
+        _gradeInputs.Clear();
+        _teacherNotes.Clear();
+
+        try
+        {
+            _submissionsPage = await ExamApiClient.GetSubmissionsAsync(_selectedExamId.Value, 0, 15);
+            foreach (var submission in _submissionsPage.Items)
+            {
+                _gradeInputs[submission.Id] = submission.Grade ?? 8;
+                _teacherNotes[submission.Id] = submission.TeacherNote;
+            }
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+            _submissionsPage = null;
+        }
+        finally
+        {
+            _isLoadingSubmissions = false;
+        }
+    }
+
+    private Task OnGuideFileSelected(InputFileChangeEventArgs e)
+    {
+        _guideFile = e.FileCount > 0 ? e.File : null;
+        return Task.CompletedTask;
+    }
+
+    private async Task UploadGuideAsync()
+    {
+        if (_selectedExamId is null || _guideFile is null)
+            return;
+
+        _isUploadingGuide = true;
+        try
+        {
+            await using var stream = _guideFile.OpenReadStream(maxAllowedSize: 20 * 1024 * 1024);
+            await ExamApiClient.UploadExamGuideAsync(_selectedExamId.Value, stream, _guideFile.Name, _guideFile.ContentType);
+            Toast.ShowSuccess("Project guide uploaded.");
+            _guideFile = null;
+            if (_selectedGroupId is { } gid)
+                await LoadExamsInternalAsync(gid);
+            await LoadSubmissionsAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isUploadingGuide = false;
+        }
+    }
+
+    private async Task SaveGradeAsync(Guid submissionId)
+    {
+        if (!_gradeInputs.TryGetValue(submissionId, out var grade))
+        {
+            Toast.ShowWarning("Enter a grade.");
+            return;
+        }
+
+        if (grade < 1 || grade > 12)
+        {
+            Toast.ShowWarning("Grade must be between 1 and 12.");
+            return;
+        }
+
+        _teacherNotes.TryGetValue(submissionId, out var note);
+
+        _savingGradeIds.Add(submissionId);
+        try
+        {
+            await ExamApiClient.GradeSubmissionAsync(submissionId, new GradeExamSubmissionRequest
+            {
+                Grade = grade,
+                TeacherNote = string.IsNullOrWhiteSpace(note) ? null : note
+            });
+
+            Toast.ShowSuccess("Grade saved.");
+            await LoadSubmissionsAsync();
+            if (_selectedGroupId is { } gid)
+                await LoadExamsInternalAsync(gid);
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _savingGradeIds.Remove(submissionId);
+        }
+    }
+
+    private int GetGradeInput(Guid submissionId) =>
+        _gradeInputs.TryGetValue(submissionId, out var value) ? value : 8;
+
+    private void SetGradeInput(Guid submissionId, ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var g))
+            _gradeInputs[submissionId] = g;
+    }
+
+    private string? GetTeacherNoteInput(Guid submissionId) =>
+        _teacherNotes.TryGetValue(submissionId, out var n) ? n : null;
+
+    private void SetTeacherNoteInput(Guid submissionId, ChangeEventArgs e) =>
+        _teacherNotes[submissionId] = e.Value?.ToString();
+
+    private async Task CreateExamAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_createTitle) || string.IsNullOrWhiteSpace(_createGroupIdStr))
+        {
+            Toast.ShowWarning("Title and group are required.");
+            return;
+        }
+
+        if (!Guid.TryParse(_createGroupIdStr, out var groupId))
+            return;
+
+        _isCreatingExam = true;
+        try
+        {
+            await ExamApiClient.CreateExamAsync(new CreateExamRequest
+            {
+                Title = _createTitle.Trim(),
+                GroupId = groupId,
+                Deadline = _createDeadline
+            });
+
+            Toast.ShowSuccess("Exam created.");
+            _createTitle = null;
+            _createGroupIdStr = null;
+
+            _selectedGroupId = groupId;
+            await LoadExamsInternalAsync(groupId);
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isCreatingExam = false;
+        }
+    }
+}

@@ -223,7 +223,7 @@ else
             manager.PhoneNumber = editPhoneNumber;
 
             isEditingInfo = false;
-            Toast.ShowSuccess("Menecer məlumatları yeniləndi.");
+            Toast.ShowSuccess("Manager details updated.");
         }
         catch (Exception ex)
         {
@@ -244,7 +244,7 @@ else
         try
         {
             await ManagerApiClient.DeleteManagerAsync(manager.Id);
-            Toast.ShowSuccess("Menecer silindi.");
+            Toast.ShowSuccess("Manager deleted.");
             GoBack();
         }
         catch (Exception ex)

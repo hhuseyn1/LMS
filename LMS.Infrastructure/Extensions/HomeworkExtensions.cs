@@ -23,7 +23,7 @@ public static class HomeworkExtensions
         HomeworkSubmission? mySubmission = null;
         if (studentId.HasValue)
         {
-            mySubmission = submissions.FirstOrDefault(s => s.StudentId == studentId.Value);
+            mySubmission = submissions.FirstOrDefault(submission => submission.StudentId == studentId.Value);
         }
 
         return new HomeworkModel
@@ -49,9 +49,9 @@ public static class HomeworkExtensions
             Created = homework.Created,
 
             TotalSubmissions = submissions.Count,
-            GradedSubmissions = submissions.Count(s => s.Status == SubmissionStatus.Graded),
-            PendingSubmissions = submissions.Count(s => s.Status == SubmissionStatus.Pending),
-            RejectedSubmissions = submissions.Count(s => s.Status == SubmissionStatus.Rejected),
+            GradedSubmissions = submissions.Count(submission => submission.Status == SubmissionStatus.Graded),
+            PendingSubmissions = submissions.Count(submission => submission.Status == SubmissionStatus.Pending),
+            RejectedSubmissions = submissions.Count(submission => submission.Status == SubmissionStatus.Rejected),
 
             IsSubmitted = mySubmission is not null,
             MySubmissionStatus = mySubmission?.Status,
@@ -88,8 +88,8 @@ public static class HomeworkExtensions
             TotalStudentsInGroup = homework.Group?.Students?.Count ?? 0,
 
             Submissions = homework.Submissions?
-                .Select(s => s.MapToModel())
-                .OrderByDescending(s => s.Created)
+                .Select(submission => submission.MapToModel())
+                .OrderByDescending(submission => submission.Created)
                 .ToList() ?? []
         };
     }

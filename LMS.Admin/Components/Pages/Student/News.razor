@@ -6,7 +6,7 @@
 
 <h3 class="mb-4">
     <span class="bi bi-newspaper me-2"></span>
-    Xəbərlər
+    News
 </h3>
 
 @if (_isLoading)
@@ -17,7 +17,7 @@
 }
 else if (!_news.Items.Any())
 {
-    <div class="alert alert-info">Xəbər yoxdur.</div>
+    <div class="alert alert-info">No news yet.</div>
 }
 else
 {
@@ -53,7 +53,7 @@ else
                                 <div class="mt-auto">
                                     <button class="btn btn-outline-primary btn-sm" @onclick="() => OpenNews(item.Id)">
                                         <span class="bi bi-arrow-right me-1"></span>
-                                        Ətraflı oxu
+                                        Read more
                                     </button>
                                 </div>
                             </div>
@@ -72,7 +72,7 @@ else
                 {
                     <span class="spinner-border spinner-border-sm me-1"></span>
                 }
-                Daha çox yüklə
+                Load more
             </button>
         </div>
     }

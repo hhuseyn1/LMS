@@ -1,5 +1,5 @@
-using LMS.Domain.Enums;
 using LMS.Domain.Models;
+using LMS.Domain.Models.Requests;
 
 namespace LMS.Application.Interfaces;
 
@@ -9,9 +9,13 @@ public interface IAttendanceService
     Task<LessonAttendanceDetailsModel> GetLessonDetailsAsync(Guid lessonId);
 
     Task UpdateLessonTopicAsync(Guid lessonId, string topic);
-    Task UpdateSubstituteTeacherAsync(Guid lessonId, Guid? substituteTeacherId);
-    Task UpdateStudentAttendanceAsync(Guid lessonId, Guid studentId, AttendanceStatus status, int? mark);
+
+    Task UpdateStudentAttendanceAsync(
+        Guid lessonId,
+        Guid studentId,
+        UpdateStudentAttendanceRequest request,
+        Guid currentUserId,
+        bool enforceConductingTeacherValidation);
 
     Task<StudentAttendanceHistoryItemModel[]> GetStudentAttendanceHistoryAsync(Guid studentId);
 }
-

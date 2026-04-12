@@ -6,13 +6,13 @@
 
 <h3 class="mb-3">
     <span class="bi bi-journal-text me-2"></span>
-    Ev Tapşırıqlarım
+    My homework
 </h3>
 
 <div class="mb-3">
     <div class="btn-group">
-        <button class="btn @(_pendingOnly == null ? "btn-primary" : "btn-outline-primary")" @onclick="() => SetFilter(null)">Hamısı</button>
-        <button class="btn @(_pendingOnly == true ? "btn-primary" : "btn-outline-primary")" @onclick="() => SetFilter(true)">Gözləyən</button>
+        <button class="btn @(_pendingOnly == null ? "btn-primary" : "btn-outline-primary")" @onclick="() => SetFilter(null)">All</button>
+        <button class="btn @(_pendingOnly == true ? "btn-primary" : "btn-outline-primary")" @onclick="() => SetFilter(true)">Pending</button>
     </div>
 </div>
 
@@ -24,15 +24,15 @@
 }
 else if (!_homeworks.Items.Any())
 {
-    <div class="alert alert-info">Ev tapşırığı yoxdur.</div>
+    <div class="alert alert-info">No homework assignments.</div>
 }
 else
 {
     <div class="row">
-        @foreach (var hw in _homeworks.Items)
+        @foreach (var homework in _homeworks.Items)
         {
-            var isExpired = hw.Deadline < DateTime.UtcNow;
-            var statusClass = hw.MySubmissionStatus switch
+            var isExpired = homework.Deadline < DateTime.UtcNow;
+            var statusClass = homework.MySubmissionStatus switch
             {
                 SubmissionStatus.Graded => "border-success",
                 SubmissionStatus.Pending => "border-warning",
@@ -43,44 +43,44 @@ else
             <div class="col-md-6 col-lg-4 mb-3">
                 <div class="card h-100 @statusClass" style="border-width: 2px;">
                     <div class="card-header d-flex justify-content-between align-items-center">
-                        <strong>@hw.Title</strong>
-                        @if (hw.IsSubmitted)
+                        <strong>@homework.Title</strong>
+                        @if (homework.IsSubmitted)
                         {
-                            @switch (hw.MySubmissionStatus)
+                            @switch (homework.MySubmissionStatus)
                             {
                                 case SubmissionStatus.Graded:
-                                    <span class="badge bg-success">@hw.MyGrade/12</span>
+                                    <span class="badge bg-success">@homework.MyGrade/12</span>
                                     break;
                                 case SubmissionStatus.Pending:
-                                    <span class="badge bg-warning text-dark">Gözləyir</span>
+                                    <span class="badge bg-warning text-dark">Pending</span>
                                     break;
                                 case SubmissionStatus.Rejected:
-                                    <span class="badge bg-danger">Rədd edildi</span>
+                                    <span class="badge bg-danger">Rejected</span>
                                     break;
                             }
                         }
                     </div>
                     <div class="card-body">
-                        @if (!string.IsNullOrEmpty(hw.Comment))
+                        @if (!string.IsNullOrEmpty(homework.Comment))
                         {
-                            <p class="card-text">@hw.Comment</p>
+                            <p class="card-text">@homework.Comment</p>
                         }
-                        <p class="mb-1"><small class="text-muted">Qrup:</small> @hw.GroupName</p>
+                        <p class="mb-1"><small class="text-muted">Group:</small> @homework.GroupName</p>
                         <p class="mb-1 @(isExpired ? "text-danger" : "")">
                             <small class="text-muted">Deadline:</small>
-                            @hw.Deadline.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
+                            @homework.Deadline.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
                             @if (isExpired)
                             {
-                                <span class="badge bg-danger ms-1">Bitib</span>
+                                <span class="badge bg-danger ms-1">Overdue</span>
                             }
                         </p>
                     </div>
                     <div class="card-footer">
                         <div class="d-flex gap-2">
                             <button class="btn btn-sm btn-outline-primary"
-                                    @onclick="() => DownloadHomeworkAsync(hw.Id)"
-                                    disabled="@(_downloadingId == hw.Id)">
-                                @if (_downloadingId == hw.Id)
+                                    @onclick="() => DownloadHomeworkAsync(homework.Id)"
+                                    disabled="@(_downloadingId == homework.Id)">
+                                @if (_downloadingId == homework.Id)
                                 {
                                     <span class="spinner-border spinner-border-sm me-1"></span>
                                 }
@@ -88,34 +88,34 @@ else
                                 {
                                     <span class="bi bi-download me-1"></span>
                                 }
-                                Yüklə
+                                Download
                             </button>
 
-                            @if (!hw.IsSubmitted || hw.MySubmissionStatus == SubmissionStatus.Rejected || hw.MySubmissionStatus == SubmissionStatus.Graded)
+                            @if (!homework.IsSubmitted || homework.MySubmissionStatus == SubmissionStatus.Rejected || homework.MySubmissionStatus == SubmissionStatus.Graded)
                             {
-                                @if (!isExpired || hw.MySubmissionStatus == SubmissionStatus.Rejected || hw.MySubmissionStatus == SubmissionStatus.Graded)
+                                @if (!isExpired || homework.MySubmissionStatus == SubmissionStatus.Rejected || homework.MySubmissionStatus == SubmissionStatus.Graded)
                                 {
-                                    <button class="btn btn-sm btn-success" @onclick="() => OpenSubmitModal(hw)">
+                                    <button class="btn btn-sm btn-success" @onclick="() => OpenSubmitModal(homework)">
                                         <span class="bi bi-upload me-1"></span>
-                                        @if (hw.MySubmissionStatus == SubmissionStatus.Rejected)
+                                        @if (homework.MySubmissionStatus == SubmissionStatus.Rejected)
                                         {
-                                            @("Yenidən göndər")
+                                            @("Submit again")
                                         }
-                                        else if (hw.MySubmissionStatus == SubmissionStatus.Graded)
+                                        else if (homework.MySubmissionStatus == SubmissionStatus.Graded)
                                         {
-                                            @("Təkrar göndər")
+                                            @("Resubmit")
                                         }
                                         else
                                         {
-                                            @("Təslim et")
+                                            @("Submit")
                                         }
                                     </button>
                                 }
                             }
                             else
                             {
-                                <button class="btn btn-sm btn-outline-secondary" @onclick="() => ViewMySubmission(hw)">
-                                    <span class="bi bi-eye me-1"></span> Cavabım
+                                <button class="btn btn-sm btn-outline-secondary" @onclick="() => ViewMySubmission(homework)">
+                                    <span class="bi bi-eye me-1"></span> My submission
                                 </button>
                             }
                         </div>
@@ -132,14 +132,14 @@ else
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header bg-success text-white">
-                    <h5 class="modal-title">Tapşırığı təslim et</h5>
+                    <h5 class="modal-title">Submit homework</h5>
                     <button type="button" class="btn-close btn-close-white" @onclick="CloseSubmitModal" disabled="@_isSubmitting"></button>
                 </div>
                 <div class="modal-body">
-                    <p><strong>Tapşırıq:</strong> @_homeworkToSubmit.Title</p>
+                    <p><strong>Homework:</strong> @_homeworkToSubmit.Title</p>
 
                     <div class="mb-3">
-                        <label class="form-label">Fayl <span class="text-danger">*</span></label>
+                        <label class="form-label">File <span class="text-danger">*</span></label>
                         <InputFile class="form-control" OnChange="OnSubmitFileSelected" />
                         @if (_selectedFile is not null)
                         {
@@ -150,18 +150,18 @@ else
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">Qeyd (optional)</label>
-                        <textarea class="form-control" rows="2" @bind="_submitNote" placeholder="Müəllimə mesaj..."></textarea>
+                        <label class="form-label">Note (optional)</label>
+                        <textarea class="form-control" rows="2" @bind="_submitNote" placeholder="Message to teacher..."></textarea>
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button class="btn btn-secondary" @onclick="CloseSubmitModal" disabled="@_isSubmitting">Ləğv et</button>
+                    <button class="btn btn-secondary" @onclick="CloseSubmitModal" disabled="@_isSubmitting">Cancel</button>
                     <button class="btn btn-success" @onclick="SubmitHomeworkAsync" disabled="@_isSubmitting">
                         @if (_isSubmitting)
                         {
                             <span class="spinner-border spinner-border-sm me-1"></span>
                         }
-                        Göndər
+                        Send
                     </button>
                 </div>
             </div>
@@ -175,7 +175,7 @@ else
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title">Mənim cavabım</h5>
+                    <h5 class="modal-title">My submission</h5>
                     <button type="button" class="btn-close" @onclick="CloseViewModal"></button>
                 </div>
                 <div class="modal-body">
@@ -185,47 +185,47 @@ else
                             @switch (_viewingSubmission.Status)
                             {
                                 case SubmissionStatus.Pending:
-                                    <span class="badge bg-warning text-dark">Gözləyir</span>
+                                    <span class="badge bg-warning text-dark">Pending</span>
                                     break;
                                 case SubmissionStatus.Graded:
-                                    <span class="badge bg-success">Qiymətləndirilib</span>
+                                    <span class="badge bg-success">Graded</span>
                                     break;
                                 case SubmissionStatus.Rejected:
-                                    <span class="badge bg-danger">Rədd edilib</span>
+                                    <span class="badge bg-danger">Rejected</span>
                                     break;
                             }
                         </dd>
 
                         @if (_viewingSubmission.Point.HasValue)
                         {
-                            <dt>Qiymət</dt>
+                            <dt>Grade</dt>
                             <dd><span class="badge bg-primary fs-5">@_viewingSubmission.Point / 12</span></dd>
                         }
 
                         @if (!string.IsNullOrEmpty(_viewingSubmission.TeacherNote))
                         {
-                            <dt>Müəllimin qeydi</dt>
+                            <dt>Teacher note</dt>
                             <dd>@_viewingSubmission.TeacherNote</dd>
                         }
 
                         @if (!string.IsNullOrEmpty(_viewingSubmission.RejectionReason))
                         {
-                            <dt>Rədd səbəbi</dt>
+                            <dt>Rejection reason</dt>
                             <dd class="text-danger">@_viewingSubmission.RejectionReason</dd>
                         }
 
-                        <dt>Göndərilmə tarixi</dt>
+                        <dt>Submitted at</dt>
                         <dd>@_viewingSubmission.Created.ToString("dd.MM.yyyy HH:mm")</dd>
 
                         @if (!string.IsNullOrEmpty(_viewingSubmission.Note))
                         {
-                            <dt>Mənim qeydim</dt>
+                            <dt>My note</dt>
                             <dd>@_viewingSubmission.Note</dd>
                         }
                     </dl>
                 </div>
                 <div class="modal-footer">
-                    <button class="btn btn-secondary" @onclick="CloseViewModal">Bağla</button>
+                    <button class="btn btn-secondary" @onclick="CloseViewModal">Close</button>
                 </div>
             </div>
         </div>
@@ -317,9 +317,9 @@ else
         await LoadHomeworksAsync();
     }
 
-    private void OpenSubmitModal(HomeworkModel hw)
+    private void OpenSubmitModal(HomeworkModel homework)
     {
-        _homeworkToSubmit = hw;
+        _homeworkToSubmit = homework;
         _selectedFile = null;
         _submitNote = null;
     }
@@ -342,7 +342,7 @@ else
 
         if (_selectedFile is null)
         {
-            Toast.ShowWarning("Fayl seçin");
+            Toast.ShowWarning("Select a file");
             return;
         }
 
@@ -352,7 +352,7 @@ else
         {
             using var stream = _selectedFile.OpenReadStream(maxAllowedSize: 50 * 1024 * 1024);
             await HomeworkClient.SubmitHomeworkAsync(_homeworkToSubmit.Id, stream, _selectedFile.Name, _submitNote);
-            Toast.ShowSuccess("Tapşırıq göndərildi!");
+            Toast.ShowSuccess("Homework submitted!");
             CloseSubmitModal();
             await LoadHomeworksAsync();
         }
@@ -366,11 +366,11 @@ else
         }
     }
 
-    private async Task ViewMySubmission(HomeworkModel hw)
+    private async Task ViewMySubmission(HomeworkModel homework)
     {
         try
         {
-            _viewingSubmission = await HomeworkClient.GetMySubmissionAsync(hw.Id);
+            _viewingSubmission = await HomeworkClient.GetMySubmissionAsync(homework.Id);
         }
         catch (Exception ex)
         {

@@ -17,10 +17,10 @@ public class HomeworkSubmissionModel
     public SubmissionStatus Status { get; set; }
     public string StatusText => Status switch
     {
-        SubmissionStatus.Pending => "Gözləyir",
-        SubmissionStatus.Graded => "Qiymətləndirilib",
-        SubmissionStatus.Rejected => "Rədd edilib",
-        _ => "Naməlum"
+        SubmissionStatus.Pending => "Pending",
+        SubmissionStatus.Graded => "Graded",
+        SubmissionStatus.Rejected => "Rejected",
+        _ => "Unknown"
     };
     public int? Point { get; set; }
     public string? TeacherNote { get; set; }

@@ -1,7 +1,92 @@
 ﻿@page "/Teacher/Students"
+@attribute [Authorize(Roles = "Teacher")]
+@inject StudentApiClient StudentClient
+@inject ToastService Toast
 
-<h3>Students</h3>
+<div class="container-fluid py-4">
+    <h3 class="mb-4">
+        <span class="bi bi-people me-2"></span>
+        My students
+    </h3>
+
+    @if (_isLoading)
+    {
+        <div class="d-flex justify-content-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+    }
+    else if (_students.Length == 0)
+    {
+        <div class="alert alert-info">
+            <span class="bi bi-info-circle me-2"></span>
+            No students are assigned to groups you teach yet.
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive shadow-sm rounded">
+            <table class="table table-striped table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Name</th>
+                        <th>Surname</th>
+                        <th>Patronymic</th>
+                        <th>Email</th>
+                        <th>Phone</th>
+                        <th>Group</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var student in _students)
+                    {
+                        <tr>
+                            <td class="fw-semibold">@(student.Name ?? "—")</td>
+                            <td>@(student.Surname ?? "—")</td>
+                            <td>@(student.Patronymic ?? "—")</td>
+                            <td><a href="mailto:@student.Email">@student.Email</a></td>
+                            <td>@(string.IsNullOrWhiteSpace(student.PhoneNumber) ? "—" : student.PhoneNumber)</td>
+                            <td>
+                                @if (!string.IsNullOrWhiteSpace(student.GroupName))
+                                {
+                                    <span class="badge bg-primary">@student.GroupName</span>
+                                }
+                                else if (student.GroupId.HasValue)
+                                {
+                                    <span class="text-muted">@student.GroupId.Value.ToString("N")[..8]…</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">—</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
 
 @code {
+    private StudentModel[] _students = [];
+    private bool _isLoading = true;
 
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _students = await StudentClient.GetMyStudentsAsync();
+        }
+        catch (Exception exception)
+        {
+            Toast.ShowError(exception.Message);
+            _students = [];
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
 }

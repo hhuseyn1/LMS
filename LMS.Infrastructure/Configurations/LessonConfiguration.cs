@@ -12,6 +12,13 @@ public class LessonConfiguration : IEntityTypeConfiguration<Lesson>
 
         builder.HasKey(lesson => lesson.Id);
 
+        builder.Property(lesson => lesson.IsCancelled)
+               .IsRequired()
+               .HasDefaultValue(false);
+
+        builder.Property(lesson => lesson.Created)
+               .HasDefaultValueSql("now()");
+
         builder.HasOne(lesson => lesson.Group)
                .WithMany(group => group.Lessons)
                .HasForeignKey(lesson => lesson.GroupId)

@@ -68,6 +68,19 @@ public class LessonApiClient
             ?? throw new ApiRequestException("Failed to parse response data.");
     }
 
+    public async Task AssignSubstituteAsync(Guid lessonId, Guid? substituteTeacherId)
+    {
+        var uri = $"/Api/V1.0/Lessons/{lessonId}/Substitute";
+
+        var response = await _http.PatchAsJsonAsync(uri, new AssignSubstituteRequest { SubstituteTeacherId = substituteTeacherId }, _serializerOptions);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions);
+            throw new ApiRequestException(error?.Message);
+        }
+    }
+
     public async Task OverrideLessonAsync(OverrideLessonRequest request)
     {
         var uri = "/Api/V1.0/Lessons/Override";
