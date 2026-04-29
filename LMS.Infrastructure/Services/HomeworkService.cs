@@ -34,7 +34,7 @@ public class HomeworkService(ApplicationDbContext context) : IHomeworkService
             query = query.Where(homework => homework.LessonId == lessonId.Value);
 
         if (activeOnly == true)
-            query = query.Where(homework => homework.Deadline > DateTime.UtcNow);
+            query = query.Where(homework => homework.Deadline > DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours));
 
         var count = await query.CountAsync();
 
@@ -77,7 +77,7 @@ public class HomeworkService(ApplicationDbContext context) : IHomeworkService
             .Select(group => group.Id)
             .ToListAsync();
 
-        if (!teacherGroupIds.Any())
+        if (teacherGroupIds.Count == 0)
             return new Page<HomeworkModel>();
 
         var query = _context.Homeworks
@@ -97,7 +97,7 @@ public class HomeworkService(ApplicationDbContext context) : IHomeworkService
         }
 
         if (activeOnly == true)
-            query = query.Where(homework => homework.Deadline > DateTime.UtcNow);
+            query = query.Where(homework => homework.Deadline > DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours));
 
         var count = await query.CountAsync();
 
@@ -183,7 +183,7 @@ public class HomeworkService(ApplicationDbContext context) : IHomeworkService
 
             homework.File = await SaveFileAsync(request.File, "uploads/homeworks");
         }
-        homework.Modified = DateTime.UtcNow;
+        homework.Modified = DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
 
         await _context.SaveChangesAsync();
     }
@@ -269,7 +269,7 @@ public class HomeworkService(ApplicationDbContext context) : IHomeworkService
                 existingSubmission.GradedByTeacherId = null;
                 existingSubmission.RejectionReason = null;
                 existingSubmission.RejectedAt = null;
-                existingSubmission.Modified = DateTime.UtcNow;
+                existingSubmission.Modified = DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
 
                 await _context.SaveChangesAsync();
                 return existingSubmission.Id;
@@ -280,7 +280,7 @@ public class HomeworkService(ApplicationDbContext context) : IHomeworkService
             }
         }
 
-        if (DateTime.UtcNow > homework.Deadline)
+        if (DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours) > homework.Deadline)
             throw new ParameterValidationException("Deadline has passed");
 
         if (request.File is null)
@@ -310,9 +310,9 @@ public class HomeworkService(ApplicationDbContext context) : IHomeworkService
         submission.Point = request.Point.Value;
         submission.TeacherNote = request.Note;
         submission.Status = SubmissionStatus.Graded;
-        submission.GradedAt = DateTime.UtcNow;
+        submission.GradedAt = DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
         submission.GradedByTeacherId = teacherId;
-        submission.Modified = DateTime.UtcNow;
+        submission.Modified = DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
 
         await _context.SaveChangesAsync();
     }
@@ -325,12 +325,12 @@ public class HomeworkService(ApplicationDbContext context) : IHomeworkService
 
         submission.Status = SubmissionStatus.Rejected;
         submission.RejectionReason = request.Reason;
-        submission.RejectedAt = DateTime.UtcNow;
+        submission.RejectedAt = DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
         submission.Point = null;
         submission.TeacherNote = null;
         submission.GradedAt = null;
         submission.GradedByTeacherId = teacherId;
-        submission.Modified = DateTime.UtcNow;
+        submission.Modified = DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
 
         await _context.SaveChangesAsync();
     }

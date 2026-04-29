@@ -1,6 +1,5 @@
 ﻿using LMS.Domain.Entities;
 using LMS.Domain.Models;
-using System.Linq;
 
 namespace LMS.Infrastructure.Extensions;
 
@@ -15,7 +14,6 @@ public static class UserExtensions
         PhotoUrl = user.PhotoUrl,
         Email = user.Email,
         PhoneNumber = user.PhoneNumber,
-        Password = user.Password,
         Role = user.Role,
         Disabled = user.Disabled
     };

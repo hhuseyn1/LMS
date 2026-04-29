@@ -26,10 +26,10 @@ public class ExamService(ApplicationDbContext context) : IExamService
             throw new ParameterValidationException(nameof(request.GroupId));
 
         var deadlineUtc = ToUtc(request.Deadline);
-        if (deadlineUtc <= DateTime.UtcNow)
+        if (deadlineUtc <= DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours))
             throw new ParameterValidationException("Deadline must be in the future.");
 
-        var creator = await _context.AllUsers.AsNoTracking()
+        var creator = await _context.Users.AsNoTracking()
             .FirstOrDefaultAsync(dbUser => dbUser.Id == createdByUserId)
             ?? throw new UserNotFoundException(createdByUserId);
 
@@ -86,7 +86,7 @@ public class ExamService(ApplicationDbContext context) : IExamService
         if (student.GroupId is null || student.GroupId != exam.GroupId)
             throw new UnauthorizedAccessException("Student does not belong to this exam's group.");
 
-        var now = DateTime.UtcNow;
+        var now = DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
         var existing = await _context.ExamSubmissions
             .FirstOrDefaultAsync(submission => submission.ExamId == examId && submission.StudentId == studentId);
 
@@ -134,7 +134,7 @@ public class ExamService(ApplicationDbContext context) : IExamService
         submission.Grade = request.Grade;
         submission.TeacherNote = request.TeacherNote;
         submission.GradedByTeacherId = teacherId;
-        submission.GradedAt = DateTime.UtcNow;
+        submission.GradedAt = DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
         await _context.SaveChangesAsync();
     }
 
@@ -178,7 +178,7 @@ public class ExamService(ApplicationDbContext context) : IExamService
             .Select(group => group.Id)
             .ToListAsync();
 
-        if (!teacherGroupIds.Any())
+        if (teacherGroupIds.Count == 0)
             return new Page<ExamModel>();
 
         var query = _context.Exams.AsNoTracking().Where(exam => teacherGroupIds.Contains(exam.GroupId));
@@ -309,7 +309,7 @@ public class ExamService(ApplicationDbContext context) : IExamService
 
         await EnsureExamAccessAsync(submission.Exam!, userId);
 
-        var user = await _context.AllUsers.AsNoTracking()
+        var user = await _context.Users.AsNoTracking()
             .FirstOrDefaultAsync(dbUser => dbUser.Id == userId)
             ?? throw new UserNotFoundException(userId);
 
@@ -326,7 +326,7 @@ public class ExamService(ApplicationDbContext context) : IExamService
 
     private async Task EnsureExamAccessAsync(Exam exam, Guid userId)
     {
-        var user = await _context.AllUsers.AsNoTracking()
+        var user = await _context.Users.AsNoTracking()
             .FirstOrDefaultAsync(dbUser => dbUser.Id == userId)
             ?? throw new UserNotFoundException(userId);
 

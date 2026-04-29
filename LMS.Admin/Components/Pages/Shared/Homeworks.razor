@@ -67,7 +67,7 @@
                     <tbody>
                         @foreach (var homework in _homeworks.Items)
                         {
-                            var isExpired = homework.Deadline < DateTime.UtcNow;
+                            var isExpired = homework.Deadline < DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
                             <tr class="@(isExpired ? "table-secondary" : "")">
                                 <td>
                                     <strong>@homework.Title</strong>

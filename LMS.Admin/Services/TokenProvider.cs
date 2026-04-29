@@ -1,4 +1,5 @@
 ﻿using LMS.Domain.Interfaces;
+using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
 using LMS.Domain.Models.Responses;
 using System.Net.Http.Json;
@@ -32,9 +33,9 @@ public class TokenProvider : ITokenProvider
             return null;
         }
 
-        var timeLeft = _tokens.AccessTokenExpires - DateTime.UtcNow;
+        var timeLeft = _tokens.AccessTokenExpires - DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
 
-        if (_tokens.AccessTokenExpires <= DateTime.UtcNow.AddMinutes(2))
+        if (_tokens.AccessTokenExpires <= DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours).AddMinutes(2))
         {
             var refreshed = await RefreshTokensAsync();
             if (!refreshed)
@@ -44,50 +45,20 @@ public class TokenProvider : ITokenProvider
         return _tokens?.AccessToken;
     }
 
-    public async Task<string?> GetRefreshTokenAsync()
-    {
-        _tokens ??= await GetTokensFromStorageAsync();
-        return _tokens?.RefreshToken;
-    }
-
-    public async Task<DateTime?> GetAccessTokenExpiresAsync()
-    {
-        _tokens ??= await GetTokensFromStorageAsync();
-        return _tokens?.AccessTokenExpires;
-    }
-
-    public async Task<DateTime?> GetRefreshTokenExpiresAsync()
-    {
-        _tokens ??= await GetTokensFromStorageAsync();
-        return _tokens?.RefreshTokenExpires;
-    }
-
     public async Task<bool> RefreshTokensAsync()
     {
-
-        if (_isRefreshing)
-        {
-            await _refreshLock.WaitAsync();
-            _refreshLock.Release();
-            return _tokens is not null;
-        }
-
         await _refreshLock.WaitAsync();
-        _isRefreshing = true;
-
         try
         {
             _tokens ??= await GetTokensFromStorageAsync();
 
-            if (_tokens is not null && _tokens.AccessTokenExpires > DateTime.UtcNow.AddMinutes(2))
+            if (_tokens?.AccessTokenExpires > DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours).AddMinutes(1))
             {
                 return true;
             }
 
             if (_tokens is null)
-            {
                 return false;
-            }
 
             if (string.IsNullOrEmpty(_tokens.RefreshToken))
             {
@@ -95,7 +66,7 @@ public class TokenProvider : ITokenProvider
                 return false;
             }
 
-            if (_tokens.RefreshTokenExpires <= DateTime.UtcNow)
+            if (_tokens.RefreshTokenExpires <= DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours))
             {
                 await ClearAsync();
                 return false;
@@ -104,7 +75,6 @@ public class TokenProvider : ITokenProvider
             try
             {
                 var httpClient = _httpClientFactory.CreateClient("AuthRefresh");
-
 
                 var request = new RefreshRequest
                 {
@@ -116,7 +86,6 @@ public class TokenProvider : ITokenProvider
 
                 if (!response.IsSuccessStatusCode)
                 {
-                    var errorContent = await response.Content.ReadAsStringAsync();
                     await ClearAsync();
                     return false;
                 }
@@ -132,7 +101,7 @@ public class TokenProvider : ITokenProvider
                 await SetTokensAsync(tokens);
                 return true;
             }
-            catch (Exception)
+            catch
             {
                 await ClearAsync();
                 return false;
@@ -140,7 +109,6 @@ public class TokenProvider : ITokenProvider
         }
         finally
         {
-            _isRefreshing = false;
             _refreshLock.Release();
         }
     }

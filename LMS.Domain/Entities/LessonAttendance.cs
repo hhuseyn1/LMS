@@ -2,7 +2,7 @@ using LMS.Domain.Enums;
 
 namespace LMS.Domain.Entities;
 
-public class LessonAttendance
+public class LessonAttendance :  BaseEntity
 {
     public LessonAttendance()
     {

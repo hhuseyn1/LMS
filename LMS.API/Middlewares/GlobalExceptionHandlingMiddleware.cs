@@ -30,11 +30,6 @@ public class GlobalExceptionHandlingMiddleware(
             LogWarning(_logger, ex);
             await WriteErrorAsync(context, StatusCodes.Status401Unauthorized, ex.Message);
         }
-        catch (AccessDeniedException ex)
-        {
-            LogWarning(_logger, ex);
-            await WriteErrorAsync(context, StatusCodes.Status403Forbidden, ex.Message);
-        }
         catch (ForbiddenException ex)
         {
             LogWarning(_logger, ex);

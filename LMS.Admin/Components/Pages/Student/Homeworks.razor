@@ -31,7 +31,7 @@ else
     <div class="row">
         @foreach (var homework in _homeworks.Items)
         {
-            var isExpired = homework.Deadline < DateTime.UtcNow;
+            var isExpired = homework.Deadline < DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
             var statusClass = homework.MySubmissionStatus switch
             {
                 SubmissionStatus.Graded => "border-success",

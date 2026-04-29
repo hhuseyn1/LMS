@@ -18,7 +18,7 @@ public class AdminService(ApplicationDbContext context) : IAdminService
         if (months > 12)
             months = 12;
 
-        var now = DateTime.UtcNow;
+        var now = DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
         var fromDate = new DateTime(
             now.Year,
             now.Month,

@@ -103,7 +103,7 @@ public class ManagerService(ApplicationDbContext context) : IManagerService
         if (string.IsNullOrWhiteSpace(request.Password))
             throw new ParameterValidationException(nameof(request.Password));
 
-        var emailExists = await _context.AllUsers
+        var emailExists = await _context.Users
             .AsNoTracking()
             .AnyAsync(user => user.Email == request.Email);
 

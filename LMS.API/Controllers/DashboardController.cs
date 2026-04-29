@@ -5,10 +5,9 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace LMS.API.Controllers;
 
-[Route("Api/V1.0/Admin/Dashboard")]
+[Route("Api/V1.0/Dashboard")]
 [Authorize(Roles = "Admin,Manager")]
-[ApiController]
-public class AdminDashboardController(IAdminService service) : ControllerBase
+public class DashboardController(IAdminService service) : BaseApiController
 {
     private readonly IAdminService _service = service;
 

@@ -17,7 +17,7 @@ public class NewsController(INewsService newsService) : BaseApiController
     [Authorize(Roles = "Admin,Manager")]
     public async Task<Page<NewsModel>> GetAllNewsAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false)
     {
-        return await _newsService.GetNewsAsync(skip, take, filterBy, filterValue, orderBy, isDescending = false);
+        return await _newsService.GetNewsAsync(skip, take, filterBy, filterValue, orderBy, isDescending);
     }
 
     [HttpGet("Public")]

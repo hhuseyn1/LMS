@@ -4,12 +4,11 @@ using LMS.Domain.Models.Requests;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace LMS.Api.Controllers;
+namespace LMS.API.Controllers;
 
-[ApiController]
 [Route("Api/V1.0/Rooms")]
 [Authorize(Roles = "Admin,Manager")]
-public class RoomsController(IRoomService roomService) : ControllerBase
+public class RoomsController(IRoomService roomService) : BaseApiController
 {
     private readonly IRoomService _roomService = roomService;
 

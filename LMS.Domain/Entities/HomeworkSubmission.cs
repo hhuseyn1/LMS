@@ -1,4 +1,5 @@
 ﻿using LMS.Domain.Enums;
+using LMS.Domain.Models;
 
 namespace LMS.Domain.Entities;
 
@@ -19,7 +20,7 @@ public class HomeworkSubmission : BaseEntity
         File = file;
         Note = note;
         Status = SubmissionStatus.Pending;
-        Created = DateTime.UtcNow;
+        Created = DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
     }
 
     public Guid Id { get; set; }

@@ -2,6 +2,7 @@ using LMS.Application.Interfaces;
 using LMS.Domain.Entities;
 using LMS.Domain.Enums;
 using LMS.Domain.Exceptions;
+using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
 using LMS.Domain.Models.Responses;
 using LMS.Infrastructure.Context;
@@ -33,7 +34,7 @@ public class AuthenticationService(
         if (string.IsNullOrWhiteSpace(request.Password))
             throw new ParameterValidationException(nameof(request.Password));
 
-        var user = await _context.AllUsers
+        var user = await _context.Users
             .FirstOrDefaultAsync(user => user.Email == request.Email);
 
         if (user is null || user.Disabled.HasValue)
@@ -59,62 +60,6 @@ public class AuthenticationService(
         return await CreateNewSessionAsync(newAdmin);
     }
 
-    public async Task<TokenResponse> RegisterManagerAsync(RegisterManagerRequest request)
-    {
-        await ValidateRegisterRequestAsync(request);
-
-        var hashedPassword = PasswordHasher.HashPassword(request.Password);
-        var newManager = new Manager(request.Name, request.Surname, request.Email, hashedPassword);
-
-        _context.Managers.Add(newManager);
-        await _context.SaveChangesAsync();
-
-        return await CreateNewSessionAsync(newManager);
-    }
-
-    public async Task<TokenResponse> RegisterTeacherAsync(RegisterTeacherRequest request)
-    {
-        await ValidateRegisterRequestAsync(request);
-
-        var hashedPassword = PasswordHasher.HashPassword(request.Password);
-        var newTeacher = new Teacher(request.Name, request.Surname, request.Email, hashedPassword);
-
-        _context.Teachers.Add(newTeacher);
-        await _context.SaveChangesAsync();
-
-        return await CreateNewSessionAsync(newTeacher);
-    }
-
-    public async Task<TokenResponse> RegisterStudentAsync(RegisterStudentRequest request)
-    {
-        await ValidateRegisterRequestAsync(request);
-
-        Group group;
-        if (request.GroupId == Guid.Empty)
-        {
-            var defaultGroupId = await _studentService.GetDefaultGroupIdForNewEnrollmentAsync();
-            group = await _context.Groups.FirstOrDefaultAsync(dbGroup => dbGroup.Id == defaultGroupId)
-                ?? throw new GroupNotFoundException(defaultGroupId);
-        }
-        else
-        {
-            group = await _context.Groups.FirstOrDefaultAsync(dbGroup => dbGroup.Id == request.GroupId)
-                ?? throw new GroupNotFoundException(request.GroupId);
-        }
-
-        var hashedPassword = PasswordHasher.HashPassword(request.Password);
-        var newStudent = new Student(request.Name, request.Surname, request.Email, hashedPassword)
-        {
-            GroupId = group.Id,
-            Group = group
-        };
-
-        _context.Students.Add(newStudent);
-        await _context.SaveChangesAsync();
-
-        return await CreateNewSessionAsync(newStudent);
-    }
-
     public async Task ResetPasswordAsync(Guid userId, ResetPasswordRequest request, Guid currentUserId)
     {
         if (userId == Guid.Empty)
@@ -126,13 +71,13 @@ public class AuthenticationService(
         if (request.NewPassword.Length < 6)
             throw new ParameterValidationException("Password must be at least 6 characters");
 
-        var currentUser = await _context.AllUsers
+        var currentUser = await _context.Users
             .FirstOrDefaultAsync(user => user.Id == currentUserId);
 
         if (currentUser is null)
             throw new UserNotFoundException(currentUserId);
 
-        var targetUser = await _context.AllUsers
+        var targetUser = await _context.Users
             .FirstOrDefaultAsync(user => user.Id == userId);
 
         if (targetUser is null)
@@ -196,7 +141,7 @@ public class AuthenticationService(
         var session = await _context.Sessions
             .FirstOrDefaultAsync(session => session.Id == sessionId);
 
-        if (session is null || session.Expires < DateTime.UtcNow)
+        if (session is null || session.Expires < DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours))
             throw new UnauthorizedAccessException();
 
         var refreshJti = refreshPrincipal.FindFirst(JwtRegisteredClaimNames.Jti)?.Value;
@@ -206,7 +151,7 @@ public class AuthenticationService(
             throw new UnauthorizedAccessException();
         }
 
-        var user = await _context.AllUsers
+        var user = await _context.Users
             .FirstOrDefaultAsync(user => user.Id == session.UserId);
 
         if (user is null || user.Disabled.HasValue)
@@ -214,23 +159,11 @@ public class AuthenticationService(
 
         session.AccessTokenId = Guid.NewGuid();
         session.RefreshTokenId = Guid.NewGuid();
-        session.Refreshed = DateTime.UtcNow;
+        session.Refreshed = DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
 
         await _context.SaveChangesAsync();
 
         return CreateSessionTokens(user, session);
-    }
-
-    public async Task LogoutAsync(Guid sessionId)
-    {
-        var session = await _context.Sessions
-            .FirstOrDefaultAsync(session => session.Id == sessionId);
-
-        if (session is not null)
-        {
-            _context.Sessions.Remove(session);
-            await _context.SaveChangesAsync();
-        }
     }
 
     public async Task LogoutAllAsync(Guid userId)
@@ -255,15 +188,10 @@ public class AuthenticationService(
         if (request.Password.Length < 6)
             throw new ParameterValidationException("Password must be at least 6 characters");
 
-        var emailExists = await _context.AllUsers.AnyAsync(user => user.Email == request.Email);
+        var emailExists = await _context.Users.AnyAsync(user => user.Email == request.Email);
 
         if (emailExists)
             throw new UserAlreadyExistsException(request.Email);
-    }
-
-    private Task<User?> FindUserByIdForUpdateAsync(Guid userId)
-    {
-        return _context.AllUsers.FirstOrDefaultAsync(user => user.Id == userId);
     }
 
     private async Task<TokenResponse> CreateNewSessionAsync(User user)
@@ -273,7 +201,7 @@ public class AuthenticationService(
             UserId = user.Id,
             AccessTokenId = Guid.NewGuid(),
             RefreshTokenId = Guid.NewGuid(),
-            Expires = DateTime.UtcNow.AddDays(30)
+            Expires = DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours).AddDays(30)
         };
 
         _context.Sessions.Add(session);
@@ -304,11 +232,13 @@ public class AuthenticationService(
             new Claim(JwtRegisteredClaimNames.Jti, session.RefreshTokenId.ToString()),
         };
 
+        var accessTokenExpires = DateTime.UtcNow.AddMinutes(30);
+
         var accessJwt = new JwtSecurityToken(
             issuer: _settings.Issuer,
             audience: _settings.Audience,
             claims: accessClaims,
-            expires: DateTime.UtcNow.AddMinutes(30),
+            expires: accessTokenExpires,
             signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256)
         );
 
@@ -326,7 +256,7 @@ public class AuthenticationService(
         {
             AccessToken = handler.WriteToken(accessJwt),
             RefreshToken = handler.WriteToken(refreshJwt),
-            AccessTokenExpires = accessJwt.ValidTo,
+            AccessTokenExpires = accessTokenExpires,
             RefreshTokenExpires = session.Expires
         };
     }

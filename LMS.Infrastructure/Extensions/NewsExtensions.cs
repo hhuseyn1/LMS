@@ -11,6 +11,7 @@ public static class NewsExtensions
         Title = news.Title,
         Type = news.Type,
         Description = news.Description,
-        Banner = news.Banner
+        Banner = news.Banner,
+        Created = news.Created
     };
 }

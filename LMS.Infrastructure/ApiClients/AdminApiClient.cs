@@ -11,7 +11,7 @@ public class AdminApiClient(HttpClient http)
 
     public async Task<AdminDashboardStatsModel> GetDashboardStatsAsync(int months = 6)
     {
-        var uri = $"/Api/V1.0/Admin/Dashboard?months={months}";
+        var uri = $"/Api/V1.0/Dashboard?months={months}";
 
         var response = await _http.GetAsync(uri);
 

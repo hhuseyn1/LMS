@@ -12,8 +12,6 @@ public class StudentConfiguration : IEntityTypeConfiguration<Student>
 
         builder.HasIndex(student => student.Email).IsUnique();
 
-        builder.Property(student => student.GraduatedAt);
-
         builder.HasOne(student => student.Group)
                .WithMany(group => group.Students)
                .HasForeignKey(student => student.GroupId)

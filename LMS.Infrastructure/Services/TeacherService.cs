@@ -115,7 +115,7 @@ public class TeacherService(ApplicationDbContext context) : ITeacherService
         if (string.IsNullOrWhiteSpace(request.Email))
             throw new ParameterValidationException(nameof(request.Email));
 
-        var emailExists = await _context.AllUsers
+        var emailExists = await _context.Users
             .AsNoTracking()
             .AnyAsync(user => user.Email == request.Email);
 

@@ -140,14 +140,14 @@
                         <div class="row g-4">
                             <div class="col-md-6">
                                 <label class="text-muted small mb-1">
-                                    <span class="bi bi-person me-1"></span>Ad
+                                    <span class="bi bi-person me-1"></span>Name
                                 </label>
                                 <div class="form-control-plaintext fw-bold">@_user.Name</div>
                             </div>
 
                             <div class="col-md-6">
                                 <label class="text-muted small mb-1">
-                                    <span class="bi bi-person me-1"></span>Soyad
+                                    <span class="bi bi-person me-1"></span>Surname
                                 </label>
                                 <div class="form-control-plaintext fw-bold">@_user.Surname</div>
                             </div>
@@ -177,7 +177,7 @@
 
                             <div class="col-md-6">
                                 <label class="text-muted small mb-1">
-                                    <span class="bi bi-telephone me-1"></span>Telefon
+                                    <span class="bi bi-telephone me-1"></span>Telephone
                                 </label>
                                 <div class="form-control-plaintext fw-bold">
                                     @if (!string.IsNullOrEmpty(_user.PhoneNumber))
@@ -268,7 +268,7 @@
                                         @foreach (var row in _examRows)
                                         {
                                             var sub = row.Submission;
-                                            var pastDeadline = DateTime.UtcNow > row.Exam.Deadline;
+                                            var pastDeadline = DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours) > row.Exam.Deadline;
                                             var graded = sub?.Grade.HasValue == true;
                                             <tr>
                                                 <td>@row.Exam.Title</td>

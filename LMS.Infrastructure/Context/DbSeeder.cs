@@ -8,7 +8,7 @@ public static class DbSeeder
 {
     public static async Task SeedAsync(ApplicationDbContext context, IPasswordService passwordService)
     {
-        if (await context.AllUsers.AnyAsync())
+        if (await context.Users.AnyAsync())
             return;
 
         // Admin
@@ -49,8 +49,8 @@ public static class DbSeeder
 
         // Managers
         var managerPassword = passwordService.HashPassword("manager");
-        var manager1 = new Manager("Manager", "One", "manager1@lms.net",managerPassword);
-        var manager2 = new Manager("Manager", "Two", "manager2@lms.net",managerPassword);
+        var manager1 = new Manager("Manager", "One", "manager1@lms.net", managerPassword);
+        var manager2 = new Manager("Manager", "Two", "manager2@lms.net", managerPassword);
         context.Managers.AddRange(manager1, manager2);
 
         await context.SaveChangesAsync();

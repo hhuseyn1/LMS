@@ -8,11 +8,13 @@ namespace LMS.Admin.Services;
 public class CustomAuthenticationStateProvider(
     TokenProvider tokenProvider,
     AuthenticationApiClient authenticationApiClient,
-    UserApiClient userApiClient) : AuthenticationStateProvider
+    UserApiClient userApiClient,
+    ILogger<CustomAuthenticationStateProvider> logger) : AuthenticationStateProvider
 {
     private readonly TokenProvider _tokenProvider = tokenProvider;
     private readonly AuthenticationApiClient _authenticationApiClient = authenticationApiClient;
     private readonly UserApiClient _userApiClient = userApiClient;
+    private readonly ILogger<CustomAuthenticationStateProvider> _logger = logger;
 
     private ClaimsPrincipal? _userIdentity;
 
@@ -58,7 +60,10 @@ public class CustomAuthenticationStateProvider(
         {
             await _userApiClient.LogoutAsync();
         }
-        catch { }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Logout API call failed");
+        }
 
         await _tokenProvider.ClearAsync();
 
@@ -85,8 +90,10 @@ public class CustomAuthenticationStateProvider(
 
             return new ClaimsPrincipal(identity);
         }
-        catch
+        catch (Exception ex)
         {
+            _logger.LogWarning(ex, "Failed to fetch user identity");
+
             if (!_tokenProvider.IsAuthenticated)
             {
                 _userIdentity = new ClaimsPrincipal();

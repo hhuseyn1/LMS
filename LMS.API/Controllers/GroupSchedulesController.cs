@@ -4,12 +4,11 @@ using LMS.Domain.Models.Requests;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
-namespace LMS.Api.Controllers;
+namespace LMS.API.Controllers;
 
-[ApiController]
 [Route("Api/V1.0/Groups/{groupId}/Rules")]
 [Authorize(Roles = "Admin,Manager")]
-public class GroupScheduleRulesController(IGroupScheduleService groupScheduleService) : ControllerBase
+public class GroupScheduleRulesController(IGroupScheduleService groupScheduleService) : BaseApiController
 {
     private readonly IGroupScheduleService _groupScheduleService = groupScheduleService;
 

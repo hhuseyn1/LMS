@@ -141,7 +141,7 @@ public class StudentService(ApplicationDbContext context) : IStudentService
 
         var group = await ResolveTargetGroupForNewStudentAsync(request.GroupId);
 
-        var emailExists = await _context.AllUsers
+        var emailExists = await _context.Users
             .AsNoTracking()
             .AnyAsync(user => user.Email == request.Email);
 
@@ -224,7 +224,7 @@ public class StudentService(ApplicationDbContext context) : IStudentService
         if (student.GraduatedAt.HasValue)
             throw new GraduationAlreadyRecordedException();
 
-        student.GraduatedAt = DateTime.UtcNow;
+        student.GraduatedAt = DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
         await _context.SaveChangesAsync();
     }
 
@@ -254,7 +254,7 @@ public class StudentService(ApplicationDbContext context) : IStudentService
             return current;
 
         current.IsDefault = false;
-        var next = new Group($"Default {DateTime.UtcNow:yyyyMMdd-HHmmss}")
+        var next = new Group($"Default {DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours):yyyyMMdd-HHmmss}")
         {
             IsDefault = true,
             MaxStudent = current.MaxStudent
