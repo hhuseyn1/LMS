@@ -1,7 +1,9 @@
-﻿using LMS.Domain.Interfaces;
+﻿using LMS.Application.Settings;
+using LMS.Domain.Interfaces;
 using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
 using LMS.Domain.Models.Responses;
+using Microsoft.Extensions.Options;
 using System.Net.Http.Json;
 using System.Text.Json;
 
@@ -11,15 +13,16 @@ public class TokenProvider : ITokenProvider
 {
     private readonly LocalStorage _localStorage;
     private readonly IHttpClientFactory _httpClientFactory;
+    private readonly AuthSettings _authSettings;
     private TokenResponse? _tokens;
 
     private readonly SemaphoreSlim _refreshLock = new(1, 1);
-    private bool _isRefreshing = false;
 
-    public TokenProvider(LocalStorage localStorage, IHttpClientFactory httpClientFactory)
+    public TokenProvider(LocalStorage localStorage, IHttpClientFactory httpClientFactory, IOptions<AuthSettings> authOptions)
     {
         _localStorage = localStorage;
         _httpClientFactory = httpClientFactory;
+        _authSettings = authOptions.Value;
     }
 
     public bool IsAuthenticated => _tokens is not null && !string.IsNullOrEmpty(_tokens.AccessToken);
@@ -33,9 +36,7 @@ public class TokenProvider : ITokenProvider
             return null;
         }
 
-        var timeLeft = _tokens.AccessTokenExpires - DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
-
-        if (_tokens.AccessTokenExpires <= DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours).AddMinutes(2))
+        if (_tokens.AccessTokenExpires <= DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours).AddMinutes(_authSettings.RefreshWindowMinutes))
         {
             var refreshed = await RefreshTokensAsync();
             if (!refreshed)
@@ -52,7 +53,7 @@ public class TokenProvider : ITokenProvider
         {
             _tokens ??= await GetTokensFromStorageAsync();
 
-            if (_tokens?.AccessTokenExpires > DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours).AddMinutes(1))
+            if (_tokens?.AccessTokenExpires > DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours).AddMinutes(_authSettings.RefreshWindowMinutes / 2))
             {
                 return true;
             }

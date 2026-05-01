@@ -5,6 +5,7 @@
 @inject IJSRuntime JS
 @inject PhotoUrlHelper PhotoHelper
 @inject ToastService Toast
+@inject IOptions<FileUploadSettings> FileUploadOptions
 
 <div class="container-fluid py-4">
     <h3 class="mb-4">
@@ -460,7 +461,7 @@
 
         try
         {
-            await using var stream = file.OpenReadStream(maxAllowedSize: 20 * 1024 * 1024);
+            await using var stream = file.OpenReadStream(maxAllowedSize: FileUploadOptions.Value.MaxAttachmentBytes);
             await ExamClient.SubmitExamAsync(examId, stream, file.Name, null);
             Toast.ShowSuccess("Exam file submitted.");
             _pendingFiles.Remove(examId);
@@ -506,10 +507,10 @@
         var file = e.File;
         if (file is null) return;
 
-        const long maxFileSize = 5 * 1024 * 1024;
+        var maxFileSize = FileUploadOptions.Value.MaxPhotoBytes;
         if (file.Size > maxFileSize)
         {
-            Toast.ShowError("Image size must not exceed 5 MB.");
+            Toast.ShowError($"Image size must not exceed {maxFileSize / (1024 * 1024)} MB.");
             return;
         }
 

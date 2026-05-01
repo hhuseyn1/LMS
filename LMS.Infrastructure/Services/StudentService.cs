@@ -1,4 +1,5 @@
 using LMS.Application.Interfaces;
+using LMS.Application.Settings;
 using LMS.Domain.Entities;
 using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
@@ -6,76 +7,35 @@ using LMS.Domain.Models.Requests;
 using LMS.Infrastructure.Context;
 using LMS.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
-using System.Linq.Expressions;
-using System.Reflection;
+using Microsoft.Extensions.Options;
 
 namespace LMS.Infrastructure.Services;
 
-public class StudentService(ApplicationDbContext context) : IStudentService
+public class StudentService(
+    ApplicationDbContext context,
+    IPasswordService passwordService,
+    IOptionsSnapshot<PaginationSettings> paginationOptions) : IStudentService
 {
     private readonly ApplicationDbContext _context = context;
+    private readonly IPasswordService _passwordService = passwordService;
+    private readonly PaginationSettings _pagination = paginationOptions.Value;
 
     public async Task<Page<StudentModel>> GetStudentsAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false)
     {
-        take = Math.Clamp(take, 0, 30);
+        take = Math.Clamp(take, 0, _pagination.MaxPageSize);
 
         if (take == 0)
             return new Page<StudentModel>();
 
         var query = _context.Students
             .Include(student => student.Group)
-            .AsNoTracking();
-
-        if (!string.IsNullOrWhiteSpace(filterBy))
-        {
-            var parameter = Expression.Parameter(typeof(Student), "student");
-            MemberExpression? memberExpression = null;
-
-            if (typeof(Student).GetProperty(filterBy) is not null)
-                memberExpression = Expression.Property(parameter, filterBy);
-
-            if (memberExpression is not null)
-            {
-                MethodInfo likeMethod = typeof(DbFunctionsExtensions)
-                    .GetMethod(nameof(DbFunctionsExtensions.Like),
-                        BindingFlags.Public | BindingFlags.Static,
-                        new[] { typeof(DbFunctions), typeof(string), typeof(string) })!;
-
-                var likeMethodExpression = Expression.Call(
-                    null,
-                    likeMethod,
-                    Expression.Constant(EF.Functions),
-                    memberExpression,
-                    Expression.Constant($"%{filterValue}%"));
-
-                var expr = Expression.Lambda<Func<Student, bool>>(likeMethodExpression, parameter);
-
-                query = query.Where(expr);
-            }
-        }
+            .AsNoTracking()
+            .ApplyILikeFilter(filterBy, filterValue);
 
         var count = await query.CountAsync();
 
-        if (!string.IsNullOrWhiteSpace(orderBy))
-        {
-            var parameter = Expression.Parameter(typeof(Student), "student");
-            MemberExpression? memberExpression = null;
-
-            if (typeof(Student).GetProperty(orderBy) is not null)
-                memberExpression = Expression.Property(parameter, orderBy);
-
-            if (memberExpression is not null)
-            {
-                var convertedMemberExpression = Expression.Convert(memberExpression, typeof(object));
-                var expr = Expression.Lambda<Func<Student, object>>(convertedMemberExpression, parameter);
-
-                query = isDescending
-                    ? query.OrderByDescending(expr)
-                    : query.OrderBy(expr);
-            }
-        }
-
         var items = await query
+            .ApplyOrderBy(orderBy, isDescending)
             .Skip(skip)
             .Take(take)
             .Select(student => student.MapToModel())
@@ -127,18 +87,6 @@ public class StudentService(ApplicationDbContext context) : IStudentService
 
     public async Task CreateStudentAsync(CreateStudentRequest request)
     {
-        if (string.IsNullOrWhiteSpace(request.Name))
-            throw new ParameterValidationException(nameof(request.Name));
-
-        if (string.IsNullOrWhiteSpace(request.Surname))
-            throw new ParameterValidationException(nameof(request.Surname));
-
-        if (string.IsNullOrWhiteSpace(request.Email))
-            throw new ParameterValidationException(nameof(request.Email));
-
-        if (string.IsNullOrWhiteSpace(request.Password))
-            throw new ParameterValidationException(nameof(request.Password));
-
         var group = await ResolveTargetGroupForNewStudentAsync(request.GroupId);
 
         var emailExists = await _context.Users
@@ -146,10 +94,10 @@ public class StudentService(ApplicationDbContext context) : IStudentService
             .AnyAsync(user => user.Email == request.Email);
 
         if (emailExists)
-            throw new StudentAlreadyExistsException(request.Email);
+            throw new StudentAlreadyExistsException(request.Email!);
 
-        var hashedPassword = PasswordHasher.HashPassword(request.Password);
-        var newStudent = new Student(request.Name, request.Surname, request.Email, hashedPassword)
+        var hashedPassword = _passwordService.HashPassword(request.Password!);
+        var newStudent = new Student(request.Name!, request.Surname!, request.Email!, hashedPassword)
         {
             GroupId = group.Id,
             Group = group

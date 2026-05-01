@@ -10,6 +10,7 @@ public class HomeworkDetailModel
     public DateTime Deadline { get; set; }
     public string? File { get; set; }
     public string? FileName { get; set; }
+    public string? Banner { get; set; }
     public Guid GroupId { get; set; }
     public string? GroupName { get; set; }
     public Guid? LessonId { get; set; }

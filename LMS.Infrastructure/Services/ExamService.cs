@@ -1,4 +1,5 @@
 using LMS.Application.Interfaces;
+using LMS.Application.Settings;
 using LMS.Domain.Entities;
 using LMS.Domain.Enums;
 using LMS.Domain.Exceptions;
@@ -6,25 +7,21 @@ using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
 using LMS.Infrastructure.Context;
 using LMS.Infrastructure.Extensions;
+using LMS.Infrastructure.Helpers;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace LMS.Infrastructure.Services;
 
-public class ExamService(ApplicationDbContext context) : IExamService
+public class ExamService(
+    ApplicationDbContext context,
+    IOptionsSnapshot<GradingSettings> gradingOptions) : IExamService
 {
     private readonly ApplicationDbContext _context = context;
+    private readonly GradingSettings _grading = gradingOptions.Value;
 
     public async Task<Guid> CreateExamAsync(CreateExamRequest request, Guid createdByUserId)
     {
-        if (string.IsNullOrWhiteSpace(request.Title))
-            throw new ParameterValidationException(nameof(request.Title));
-
-        if (request.Title.Trim().Length > 200)
-            throw new ParameterValidationException(nameof(request.Title));
-
-        if (request.GroupId == Guid.Empty)
-            throw new ParameterValidationException(nameof(request.GroupId));
-
         var deadlineUtc = ToUtc(request.Deadline);
         if (deadlineUtc <= DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours))
             throw new ParameterValidationException("Deadline must be in the future.");
@@ -39,7 +36,7 @@ public class ExamService(ApplicationDbContext context) : IExamService
         if (await _context.Groups.FirstOrDefaultAsync(group => group.Id == request.GroupId) is null)
             throw new GroupNotFoundException(request.GroupId);
 
-        var exam = new Exam(request.Title.Trim(), request.GroupId, deadlineUtc, createdByUserId);
+        var exam = new Exam(request.Title!.Trim(), request.GroupId, deadlineUtc, createdByUserId);
         _context.Exams.Add(exam);
 
         await _context.SaveChangesAsync();
@@ -48,9 +45,6 @@ public class ExamService(ApplicationDbContext context) : IExamService
 
     public async Task UploadExamProjectGuideAsync(Guid examId, Stream fileStream, string fileName, string? contentType, Guid teacherId)
     {
-        if (fileStream is null || string.IsNullOrWhiteSpace(fileName))
-            throw new ParameterValidationException("File is required.");
-
         var exam = await _context.Exams.FirstOrDefaultAsync(exam => exam.Id == examId)
             ?? throw new ExamNotFoundException(examId);
 
@@ -67,16 +61,13 @@ public class ExamService(ApplicationDbContext context) : IExamService
         exam.ExamProjectGuidePath = await SaveFileAsync(fileStream, fileName, "uploads/exam-guides");
         exam.ExamProjectGuideOriginalFileName = safeOriginalName;
         exam.ExamProjectGuideContentType = string.IsNullOrWhiteSpace(contentType)
-            ? GuessContentTypeFromFileName(safeOriginalName)
+            ? MimeTypeMap.GetMimeType(safeOriginalName)
             : contentType;
         await _context.SaveChangesAsync();
     }
 
     public async Task<Guid> SubmitExamAsync(Guid studentId, Guid examId, Stream fileStream, string fileName, string? note)
     {
-        if (fileStream is null || string.IsNullOrWhiteSpace(fileName))
-            throw new ParameterValidationException("File is required.");
-
         var exam = await _context.Exams.FirstOrDefaultAsync(exam => exam.Id == examId)
             ?? throw new ExamNotFoundException(examId);
 
@@ -117,8 +108,8 @@ public class ExamService(ApplicationDbContext context) : IExamService
 
     public async Task GradeExamSubmissionAsync(Guid submissionId, GradeExamSubmissionRequest request, Guid teacherId)
     {
-        if (request.Grade < 1 || request.Grade > 12)
-            throw new ParameterValidationException("Grade must be between 1 and 12.");
+        if (request.Grade < _grading.MinMark || request.Grade > _grading.MaxMark)
+            throw new ParameterValidationException($"Grade must be between {_grading.MinMark} and {_grading.MaxMark}.");
 
         var submission = await _context.ExamSubmissions
             .Include(examSubmission => examSubmission.Exam)
@@ -294,7 +285,7 @@ public class ExamService(ApplicationDbContext context) : IExamService
 
         var contentType = !string.IsNullOrWhiteSpace(exam.ExamProjectGuideContentType)
             ? exam.ExamProjectGuideContentType!
-            : GuessContentTypeFromFileName(downloadName);
+            : MimeTypeMap.GetMimeType(downloadName);
 
         var stream = new FileStream(exam.ExamProjectGuidePath, FileMode.Open, FileAccess.Read, FileShare.Read);
         return (stream, downloadName, contentType);
@@ -354,21 +345,6 @@ public class ExamService(ApplicationDbContext context) : IExamService
             default:
                 throw new ForbiddenException();
         }
-    }
-
-    private static string GuessContentTypeFromFileName(string fileName)
-    {
-        var ext = Path.GetExtension(fileName).ToLowerInvariant();
-        return ext switch
-        {
-            ".pdf" => "application/pdf",
-            ".doc" => "application/msword",
-            ".docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            ".zip" => "application/zip",
-            ".png" => "image/png",
-            ".jpg" or ".jpeg" => "image/jpeg",
-            _ => "application/octet-stream"
-        };
     }
 
     private static async Task<string> SaveFileAsync(Stream fileStream, string originalFileName, string folder)

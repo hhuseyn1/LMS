@@ -9,9 +9,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LMS.Infrastructure.Services;
 
-public class LessonService(ApplicationDbContext context) : ILessonService
+public class LessonService(ApplicationDbContext context, IGroupService groupService) : ILessonService
 {
     private readonly ApplicationDbContext _context = context;
+    private readonly IGroupService _groupService = groupService;
 
     public async Task<LessonModel[]> GetLessonsForGroupAsync(Guid groupId, DateOnly from, DateOnly to)
     {
@@ -109,18 +110,6 @@ public class LessonService(ApplicationDbContext context) : ILessonService
 
     public async Task OverrideLessonAsync(OverrideLessonRequest request)
     {
-        if (request.GroupId == Guid.Empty)
-            throw new ParameterValidationException(nameof(request.GroupId));
-
-        if (request.MainTeacherId == Guid.Empty)
-            throw new ParameterValidationException(nameof(request.MainTeacherId));
-
-        if (request.RoomId <= 0)
-            throw new ParameterValidationException(nameof(request.RoomId));
-
-        if (request.Duration <= TimeSpan.Zero)
-            throw new ParameterValidationException(nameof(request.Duration));
-
         var groupExists = await _context.Groups.AnyAsync(group => group.Id == request.GroupId);
         if (!groupExists)
             throw new GroupNotFoundException(request.GroupId);
@@ -147,7 +136,7 @@ public class LessonService(ApplicationDbContext context) : ILessonService
                 throw new TeacherNotFoundException(request.SubstituteTeacherId.Value);
         }
 
-        await EnsureTeacherInGroupAsync(request.GroupId, request.MainTeacherId);
+        await _groupService.EnsureTeacherInGroupAsync(request.MainTeacherId, request.GroupId);
 
         await ValidateLessonConflictsAsync(
             lessonId: request.LessonId,
@@ -201,27 +190,6 @@ public class LessonService(ApplicationDbContext context) : ILessonService
         }
 
         await _context.SaveChangesAsync();
-    }
-
-    private async Task EnsureTeacherInGroupAsync(Guid groupId, Guid teacherId)
-    {
-        bool alreadyInGroup = await _context.Groups
-            .Where(group => group.Id == groupId)
-            .SelectMany(group => group.Teachers)
-            .AnyAsync(teacher => teacher.Id == teacherId);
-
-        if (alreadyInGroup)
-            return;
-
-        var group = await _context.Groups.FirstOrDefaultAsync(group => group.Id == groupId)
-                    ?? throw new GroupNotFoundException(groupId);
-
-        var teacher = await _context.Teachers
-            .Include(teacher => teacher.MyGroups)
-            .FirstOrDefaultAsync(teacher => teacher.Id == teacherId)
-            ?? throw new TeacherNotFoundException(teacherId);
-
-        teacher.MyGroups.Add(group);
     }
 
     private async Task ValidateLessonConflictsAsync(

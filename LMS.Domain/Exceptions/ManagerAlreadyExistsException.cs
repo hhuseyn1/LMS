@@ -1,5 +1,5 @@
 ﻿namespace LMS.Domain.Exceptions;
-public class ManagerAlreadyExistsException : Exception
+public class ManagerAlreadyExistsException : AlreadyExistsException
 {
     public ManagerAlreadyExistsException(Guid managerId)
         : base($"Manager '{managerId}' already exists.")

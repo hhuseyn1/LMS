@@ -16,6 +16,7 @@ public interface IGroupService
     Task DeleteGroupAsync(Guid groupId);
     Task AddTeacherToGroupAsync(Guid groupId, Guid teacherId);
     Task RemoveTeacherFromGroupAsync(Guid groupId, Guid teacherId);
+    Task EnsureTeacherInGroupAsync(Guid teacherId, Guid groupId);
 
     Task UpdateGroupSettingsAsync(Guid groupId, UpdateGroupSettingsRequest request);
 }

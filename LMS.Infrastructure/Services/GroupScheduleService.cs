@@ -9,9 +9,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LMS.Infrastructure.Services;
 
-public class GroupScheduleService(ApplicationDbContext context) : IGroupScheduleService
+public class GroupScheduleService(ApplicationDbContext context, IGroupService groupService) : IGroupScheduleService
 {
     private readonly ApplicationDbContext _context = context;
+    private readonly IGroupService _groupService = groupService;
 
     public async Task<GroupScheduleRuleModel[]> GetRulesForGroupAsync(Guid groupId)
     {
@@ -46,7 +47,8 @@ public class GroupScheduleService(ApplicationDbContext context) : IGroupSchedule
 
     public async Task CreateRuleAsync(Guid groupId, CreateGroupScheduleRuleRequest request)
     {
-        ValidateCreateRequest(groupId, request);
+        if (groupId == Guid.Empty)
+            throw new ParameterValidationException(nameof(groupId));
 
         var groupExists = await _context.Groups.AnyAsync(group => group.Id == groupId);
         if (!groupExists)
@@ -56,7 +58,7 @@ public class GroupScheduleService(ApplicationDbContext context) : IGroupSchedule
         if (!teacherExists)
             throw new TeacherNotFoundException(request.MainTeacherId);
 
-        await EnsureTeacherInGroupAsync(groupId, request.MainTeacherId);
+        await _groupService.EnsureTeacherInGroupAsync(request.MainTeacherId, groupId);
 
         await ValidateRuleConflictsAsync(
             ruleId: null,
@@ -140,7 +142,7 @@ public class GroupScheduleService(ApplicationDbContext context) : IGroupSchedule
             if (!teacherExists)
                 throw new TeacherNotFoundException(request.MainTeacherId.Value);
 
-            await EnsureTeacherInGroupAsync(groupId, newTeacherId);
+            await _groupService.EnsureTeacherInGroupAsync(newTeacherId, groupId);
         }
 
         if (request.RoomId.HasValue)
@@ -200,7 +202,7 @@ public class GroupScheduleService(ApplicationDbContext context) : IGroupSchedule
             if (!teacherExists)
                 throw new TeacherNotFoundException(request.MainTeacherId.Value);
 
-            await EnsureTeacherInGroupAsync(groupId, newTeacherId);
+            await _groupService.EnsureTeacherInGroupAsync(newTeacherId, groupId);
         }
 
         if (request.RoomId > 0)
@@ -253,48 +255,6 @@ public class GroupScheduleService(ApplicationDbContext context) : IGroupSchedule
 
         _context.GroupScheduleRules.Remove(rule);
         await _context.SaveChangesAsync();
-    }
-
-    private async Task EnsureTeacherInGroupAsync(Guid groupId, Guid teacherId)
-    {
-        bool alreadyInGroup = await _context.Groups
-            .Where(group => group.Id == groupId)
-            .SelectMany(group => group.Teachers)
-            .AnyAsync(teacher => teacher.Id == teacherId);
-
-        if (alreadyInGroup)
-            return;
-
-        var group = await _context.Groups.FirstOrDefaultAsync(group => group.Id == groupId)
-                    ?? throw new GroupNotFoundException(groupId);
-
-        var teacher = await _context.Teachers
-            .Include(teacher => teacher.MyGroups)
-            .FirstOrDefaultAsync(teacher => teacher.Id == teacherId)
-            ?? throw new TeacherNotFoundException(teacherId);
-
-        teacher.MyGroups.Add(group);
-    }
-
-    private static void ValidateCreateRequest(Guid groupId, CreateGroupScheduleRuleRequest request)
-    {
-        if (groupId == Guid.Empty)
-            throw new ParameterValidationException(nameof(groupId));
-
-        if (request.MainTeacherId == Guid.Empty)
-            throw new ParameterValidationException(nameof(request.MainTeacherId));
-
-        if (request.RoomId <= 0)
-            throw new ParameterValidationException(nameof(request.RoomId));
-
-        if (request.Duration <= TimeSpan.Zero)
-            throw new ParameterValidationException(nameof(request.Duration));
-
-        if (request.ValidTo == default)
-            throw new ParameterValidationException(nameof(request.ValidTo));
-
-        if (request.ValidTo < request.ValidFrom)
-            throw new ParameterValidationException(nameof(request.ValidTo));
     }
 
     private async Task ValidateRuleConflictsAsync(Guid? ruleId, Guid groupId, Guid teacherId, int roomId, DayOfWeek dayOfWeek, TimeSpan startTime, TimeSpan duration, DateOnly validFrom, DateOnly validTo)

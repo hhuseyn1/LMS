@@ -1,4 +1,5 @@
 using LMS.Application.Interfaces;
+using LMS.Application.Settings;
 using LMS.Domain.Entities;
 using LMS.Domain.Enums;
 using LMS.Domain.Exceptions;
@@ -19,28 +20,25 @@ namespace LMS.Infrastructure.Services;
 public class AuthenticationService(
     ApplicationDbContext context,
     IOptions<AuthenticationSettings> authOptions,
-    IStudentService studentService) : IAuthenticationService
+    IOptionsSnapshot<AuthSettings> authSettingsOptions,
+    IStudentService studentService,
+    IPasswordService passwordService) : IAuthenticationService
 {
     private readonly ApplicationDbContext _context = context;
     private readonly AuthenticationSettings _settings = authOptions.Value;
+    private readonly AuthSettings _authSettings = authSettingsOptions.Value;
     private readonly IStudentService _studentService = studentService;
+    private readonly IPasswordService _passwordService = passwordService;
 
     public async Task<TokenResponse> LoginAsync(LoginRequest request)
     {
-
-        if (string.IsNullOrWhiteSpace(request.Email))
-            throw new ParameterValidationException(nameof(request.Email));
-
-        if (string.IsNullOrWhiteSpace(request.Password))
-            throw new ParameterValidationException(nameof(request.Password));
-
         var user = await _context.Users
             .FirstOrDefaultAsync(user => user.Email == request.Email);
 
         if (user is null || user.Disabled.HasValue)
             throw new UnauthorizedAccessException();
 
-        var isPasswordValid = PasswordHasher.VerifyHashedPassword(user.Password, request.Password);
+        var isPasswordValid = _passwordService.VerifyPassword(user.Password, request.Password!);
         if (!isPasswordValid)
             throw new UnauthorizedAccessException();
 
@@ -51,7 +49,7 @@ public class AuthenticationService(
     {
         await ValidateRegisterRequestAsync(request);
 
-        var hashedPassword = PasswordHasher.HashPassword(request.Password);
+        var hashedPassword = _passwordService.HashPassword(request.Password);
         var newAdmin = new Admin(request.Name, request.Surname, request.Email, hashedPassword);
 
         _context.Admins.Add(newAdmin);
@@ -64,12 +62,6 @@ public class AuthenticationService(
     {
         if (userId == Guid.Empty)
             throw new ParameterValidationException(nameof(userId));
-
-        if (string.IsNullOrWhiteSpace(request.NewPassword))
-            throw new ParameterValidationException(nameof(request.NewPassword));
-
-        if (request.NewPassword.Length < 6)
-            throw new ParameterValidationException("Password must be at least 6 characters");
 
         var currentUser = await _context.Users
             .FirstOrDefaultAsync(user => user.Id == currentUserId);
@@ -85,7 +77,7 @@ public class AuthenticationService(
 
         ValidateResetPermission(currentUser, targetUser);
 
-        targetUser.Password = PasswordHasher.HashPassword(request.NewPassword);
+        targetUser.Password = _passwordService.HashPassword(request.NewPassword!);
 
         await _context.SaveChangesAsync();
         await LogoutAllAsync(targetUser.Id);
@@ -173,21 +165,6 @@ public class AuthenticationService(
 
     private async Task ValidateRegisterRequestAsync(RegisterRequestBase request)
     {
-        if (string.IsNullOrWhiteSpace(request.Name))
-            throw new ParameterValidationException(nameof(request.Name));
-
-        if (string.IsNullOrWhiteSpace(request.Surname))
-            throw new ParameterValidationException(nameof(request.Surname));
-
-        if (string.IsNullOrWhiteSpace(request.Email))
-            throw new ParameterValidationException(nameof(request.Email));
-
-        if (string.IsNullOrWhiteSpace(request.Password))
-            throw new ParameterValidationException(nameof(request.Password));
-
-        if (request.Password.Length < 6)
-            throw new ParameterValidationException("Password must be at least 6 characters");
-
         var emailExists = await _context.Users.AnyAsync(user => user.Email == request.Email);
 
         if (emailExists)
@@ -232,7 +209,7 @@ public class AuthenticationService(
             new Claim(JwtRegisteredClaimNames.Jti, session.RefreshTokenId.ToString()),
         };
 
-        var accessTokenExpires = DateTime.UtcNow.AddMinutes(30);
+        var accessTokenExpires = DateTime.UtcNow.AddMinutes(_authSettings.AccessTokenMinutes);
 
         var accessJwt = new JwtSecurityToken(
             issuer: _settings.Issuer,

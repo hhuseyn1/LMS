@@ -1,18 +1,25 @@
 using LMS.Application.Interfaces;
+using LMS.Application.Settings;
 using LMS.Domain.Enums;
 using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
 using LMS.Infrastructure.Context;
 using LMS.Infrastructure.Extensions;
-using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using System.ComponentModel.DataAnnotations;
 
 namespace LMS.Infrastructure.Services;
 
-public class UserService(ApplicationDbContext context) : IUserService
+public class UserService(
+    ApplicationDbContext context,
+    IWebHostEnvironment env,
+    IOptionsSnapshot<FileUploadSettings> fileUploadOptions) : IUserService
 {
     private readonly ApplicationDbContext _context = context;
+    private readonly IWebHostEnvironment _env = env;
+    private readonly FileUploadSettings _fileUpload = fileUploadOptions.Value;
 
     public async Task<UserModel> GetUserAsync(Guid userId)
     {
@@ -58,13 +65,10 @@ public class UserService(ApplicationDbContext context) : IUserService
     }
 
 
-    public async Task UploadProfilePhotoAsync(Guid userId, IFormFile photo)
+    public async Task UploadProfilePhotoAsync(Guid userId, Stream photo, string fileName, long length)
     {
         var user = await _context.Users.FirstOrDefaultAsync(user => user.Id == userId)
             ?? throw new UserNotFoundException(userId);
-
-        var fileName = photo.FileName;
-        var photoStream = photo.OpenReadStream();
 
         var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".webp" };
         var extension = Path.GetExtension(fileName).ToLowerInvariant();
@@ -72,20 +76,20 @@ public class UserService(ApplicationDbContext context) : IUserService
         if (!allowedExtensions.Contains(extension))
             throw new ValidationException("Only JPG, PNG, and WebP formats are supported.");
 
-        const long maxSize = 5 * 1024 * 1024;
-        if (photoStream.Length > maxSize)
-            throw new ValidationException("Image size cannot exceed 5 MB.");
+        if (length > _fileUpload.MaxPhotoBytes)
+            throw new ValidationException($"Image size cannot exceed {_fileUpload.MaxPhotoBytes / (1024 * 1024)} MB.");
 
         var uniqueFileName = $"{userId}_{DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours):yyyyMMddHHmmss}{extension}";
 
-        var uploadsFolder = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads", "photos");
+        var webRoot = _env.WebRootPath ?? Path.Combine(_env.ContentRootPath, "wwwroot");
+        var uploadsFolder = Path.Combine(webRoot, "uploads", "photos");
 
         if (!Directory.Exists(uploadsFolder))
             Directory.CreateDirectory(uploadsFolder);
 
         if (!string.IsNullOrEmpty(user.PhotoUrl))
         {
-            var oldFilePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", user.PhotoUrl.TrimStart('/'));
+            var oldFilePath = Path.Combine(webRoot, user.PhotoUrl.TrimStart('/'));
             if (File.Exists(oldFilePath))
                 File.Delete(oldFilePath);
         }
@@ -93,7 +97,7 @@ public class UserService(ApplicationDbContext context) : IUserService
         var filePath = Path.Combine(uploadsFolder, uniqueFileName);
 
         await using var fileStream = new FileStream(filePath, FileMode.Create);
-        await photoStream.CopyToAsync(fileStream);
+        await photo.CopyToAsync(fileStream);
 
         var photoUrl = $"/uploads/photos/{uniqueFileName}";
 
@@ -110,7 +114,8 @@ public class UserService(ApplicationDbContext context) : IUserService
             return;
 
         var fileName = Path.GetFileName(user.PhotoUrl);
-        var uploadsFolder = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads", "photos");
+        var webRoot = _env.WebRootPath ?? Path.Combine(_env.ContentRootPath, "wwwroot");
+        var uploadsFolder = Path.Combine(webRoot, "uploads", "photos");
         var filePath = Path.Combine(uploadsFolder, fileName);
 
         if (File.Exists(filePath))

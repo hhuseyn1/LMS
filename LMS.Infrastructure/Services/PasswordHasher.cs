@@ -4,7 +4,7 @@ using System.Security.Cryptography;
 
 namespace LMS.Infrastructure.Services;
 
-public static class PasswordHasher
+internal static class PasswordHasher
 {
     public static string HashPassword(string password)
     {

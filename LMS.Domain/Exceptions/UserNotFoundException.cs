@@ -1,8 +1,8 @@
 ﻿namespace LMS.Domain.Exceptions;
-public class UserNotFoundException : Exception
+public class UserNotFoundException : NotFoundException
 {
     public UserNotFoundException()
-        : base($"User not found.")
+        : base("User not found.")
     {
     }
 

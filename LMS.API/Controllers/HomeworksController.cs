@@ -1,7 +1,10 @@
+using LMS.API.Models.Requests;
 using LMS.Application.Interfaces;
+using LMS.Application.Models.Requests;
 using LMS.Domain.Enums;
 using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
+using LMS.Infrastructure.Helpers;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -51,17 +54,53 @@ public class HomeworksController(IHomeworkService homeworkService) : BaseApiCont
     [HttpPost]
     [Authorize(Roles = "Admin,Manager,Teacher")]
     [Consumes("multipart/form-data")]
-    public async Task<Guid> CreateHomeworkAsync([FromForm] CreateHomeworkRequest request)
+    public async Task<Guid> CreateHomeworkAsync([FromForm] CreateHomeworkForm form)
     {
         var teacherId = GetUserId();
+
+        await using var fileStream = form.File?.OpenReadStream();
+        await using var bannerStream = form.Banner?.OpenReadStream();
+
+        var request = new CreateHomeworkRequest
+        {
+            Title = form.Title,
+            Comment = form.Comment,
+            Deadline = form.Deadline,
+            GroupId = form.GroupId,
+            LessonId = form.LessonId,
+            File = fileStream,
+            FileName = form.File?.FileName,
+            FileLength = form.File?.Length ?? 0,
+            Banner = bannerStream,
+            BannerFileName = form.Banner?.FileName,
+            BannerLength = form.Banner?.Length ?? 0,
+        };
+
         return await _homeworkService.CreateHomeworkAsync(request, teacherId);
     }
 
     [HttpPut("{homeworkId}")]
     [Authorize(Roles = "Admin,Manager,Teacher")]
     [Consumes("multipart/form-data")]
-    public async Task UpdateHomeworkAsync(Guid homeworkId, [FromForm] UpdateHomeworkRequest request)
+    public async Task UpdateHomeworkAsync(Guid homeworkId, [FromForm] UpdateHomeworkForm form)
     {
+        await using var fileStream = form.File?.OpenReadStream();
+        await using var bannerStream = form.Banner?.OpenReadStream();
+
+        var request = new UpdateHomeworkRequest
+        {
+            Title = form.Title,
+            Comment = form.Comment,
+            Deadline = form.Deadline,
+            LessonId = form.LessonId,
+            File = fileStream,
+            FileName = form.File?.FileName,
+            FileLength = form.File?.Length ?? 0,
+            Banner = bannerStream,
+            BannerFileName = form.Banner?.FileName,
+            BannerLength = form.Banner?.Length ?? 0,
+        };
+
         await _homeworkService.UpdateHomeworkAsync(homeworkId, request);
     }
 
@@ -79,7 +118,7 @@ public class HomeworksController(IHomeworkService homeworkService) : BaseApiCont
 
         Response.Headers.Append("Content-Disposition", $"attachment; filename=\"{fileName}\"");
 
-        return File(stream, GetContentType(fileName), fileName);
+        return File(stream, MimeTypeMap.GetMimeType(fileName), fileName);
     }
 
     [HttpGet("Submissions/{submissionId}:Download")]
@@ -88,7 +127,7 @@ public class HomeworksController(IHomeworkService homeworkService) : BaseApiCont
     {
         var (stream, fileName) = await _homeworkService.DownloadSubmissionFileAsync(submissionId);
 
-        return File(stream, GetContentType(fileName), fileName);
+        return File(stream, MimeTypeMap.GetMimeType(fileName), fileName);
     }
 
     [HttpGet("{homeworkId}/MySubmission:Download")]
@@ -98,7 +137,7 @@ public class HomeworksController(IHomeworkService homeworkService) : BaseApiCont
         var studentId = GetUserId();
         var (stream, fileName) = await _homeworkService.DownloadMySubmissionFileAsync(studentId, homeworkId);
 
-        return File(stream, GetContentType(fileName), fileName);
+        return File(stream, MimeTypeMap.GetMimeType(fileName), fileName);
     }
 
     [HttpGet("{homeworkId}/Submissions")]
@@ -150,35 +189,21 @@ public class HomeworksController(IHomeworkService homeworkService) : BaseApiCont
     [HttpPost("{homeworkId}:Submit")]
     [Authorize(Roles = "Student")]
     [Consumes("multipart/form-data")]
-    public async Task<Guid> SubmitHomeworkAsync(Guid homeworkId, [FromForm] SubmitHomeworkRequest request)
+    public async Task<Guid> SubmitHomeworkAsync(Guid homeworkId, [FromForm] SubmitHomeworkForm form)
     {
         var studentId = GetUserId();
+
+        await using var fileStream = form.File?.OpenReadStream();
+
+        var request = new SubmitHomeworkRequest
+        {
+            File = fileStream,
+            FileName = form.File?.FileName,
+            FileLength = form.File?.Length ?? 0,
+            Note = form.Note,
+        };
+
         return await _homeworkService.SubmitHomeworkAsync(studentId, homeworkId, request);
     }
 
-    private static string GetContentType(string fileName)
-    {
-        var extension = Path.GetExtension(fileName).ToLowerInvariant();
-
-        return extension switch
-        {
-            ".pdf" => "application/pdf",
-            ".doc" => "application/msword",
-            ".docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            ".xls" => "application/vnd.ms-excel",
-            ".xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            ".ppt" => "application/vnd.ms-powerpoint",
-            ".pptx" => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-            ".txt" => "text/plain",
-            ".zip" => "application/zip",
-            ".rar" => "application/x-rar-compressed",
-            ".7z" => "application/x-7z-compressed",
-            ".png" => "image/png",
-            ".jpg" or ".jpeg" => "image/jpeg",
-            ".gif" => "image/gif",
-            ".mp4" => "video/mp4",
-            ".mp3" => "audio/mpeg",
-            _ => "application/octet-stream"
-        };
-    }
 }

@@ -34,6 +34,7 @@ public static class HomeworkExtensions
             Deadline = homework.Deadline,
             File = homework.File,
             FileName = GetFileName(homework.File),
+            Banner = homework.Banner,
 
             GroupId = homework.GroupId,
             GroupName = homework.Group?.Name,
@@ -69,6 +70,7 @@ public static class HomeworkExtensions
             Deadline = homework.Deadline,
             File = homework.File,
             FileName = GetFileName(homework.File),
+            Banner = homework.Banner,
 
             GroupId = homework.GroupId,
             GroupName = homework.Group?.Name,

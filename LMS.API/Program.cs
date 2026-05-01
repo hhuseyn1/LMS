@@ -1,11 +1,15 @@
 using Azure.Identity;
 using Elastic.Ingest.Elasticsearch.DataStreams;
 using Elastic.Serilog.Sinks;
+using FluentValidation;
+using FluentValidation.AspNetCore;
 using LMS.API.Configs;
 using LMS.API.Middlewares;
+using LMS.Application.Interfaces;
+using LMS.Application.Settings;
+using LMS.Application.Validators;
 using LMS.Domain.Enums;
 using LMS.Domain.Exceptions;
-using LMS.Application.Interfaces;
 using LMS.Infrastructure.Context;
 using LMS.Infrastructure.Settings;
 using Microsoft.EntityFrameworkCore;
@@ -34,6 +38,12 @@ var appSection = builder.Configuration.GetSection(nameof(ApiSettings));
 builder.Services.Configure<ApiSettings>(appSection);
 var appSettings = appSection.Get<ApiSettings>();
 
+builder.Services.Configure<GradingSettings>(builder.Configuration.GetSection("Grading"));
+builder.Services.Configure<PaginationSettings>(builder.Configuration.GetSection("Pagination"));
+builder.Services.Configure<FileUploadSettings>(builder.Configuration.GetSection("FileUpload"));
+builder.Services.Configure<AuthSettings>(builder.Configuration.GetSection("Auth"));
+builder.Services.Configure<DashboardSettings>(builder.Configuration.GetSection("Dashboard"));
+
 if (string.IsNullOrWhiteSpace(appSettings?.ElasticsearchBaseAddress))
     throw new MissingSettingException(nameof(appSettings.ElasticsearchBaseAddress));
 
@@ -60,6 +70,8 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 );
 
 builder.Services.AddInfrastructureServices();
+builder.Services.AddValidatorsFromAssembly(typeof(CreateStudentRequestValidator).Assembly);
+builder.Services.AddFluentValidationAutoValidation();
 builder.Services.AddControllers()
     .SetupCustomModelValidationResponse()
     .AddNewtonsoftJson(options => options.SerializerSettings.ContractResolver = new DefaultContractResolver());

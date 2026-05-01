@@ -1,22 +1,27 @@
 using LMS.Application.Interfaces;
+using LMS.Application.Settings;
 using LMS.Domain.Entities;
 using LMS.Domain.Models;
 using LMS.Infrastructure.Context;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace LMS.Infrastructure.Services;
 
-public class AdminService(ApplicationDbContext context) : IAdminService
+public class AdminService(
+    ApplicationDbContext context,
+    IOptionsSnapshot<DashboardSettings> dashboardOptions) : IAdminService
 {
     private readonly ApplicationDbContext _context = context;
+    private readonly DashboardSettings _dashboard = dashboardOptions.Value;
 
     public async Task<AdminDashboardStatsModel> GetDashboardStatsAsync(int months = 6)
     {
         if (months <= 0)
-            months = 6;
+            months = _dashboard.DefaultMonths;
 
-        if (months > 12)
-            months = 12;
+        if (months > _dashboard.MaxMonths)
+            months = _dashboard.MaxMonths;
 
         var now = DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
         var fromDate = new DateTime(

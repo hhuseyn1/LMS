@@ -35,16 +35,13 @@ public class RoomService(ApplicationDbContext context) : IRoomService
 
     public async Task<int> CreateRoomAsync(CreateRoomRequest request)
     {
-        if (string.IsNullOrWhiteSpace(request.Name))
-            throw new ParameterValidationException(nameof(request.Name));
-
         var exists = await _context.Rooms
             .AnyAsync(room => room.Name == request.Name);
 
         if (exists)
             throw new ParameterValidationException("A room with this name already exists.");
 
-        var room = new Room(request.Name);
+        var room = new Room(request.Name!);
 
         _context.Rooms.Add(room);
         await _context.SaveChangesAsync();

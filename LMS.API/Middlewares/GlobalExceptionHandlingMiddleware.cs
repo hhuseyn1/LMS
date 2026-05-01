@@ -35,27 +35,17 @@ public class GlobalExceptionHandlingMiddleware(
             LogWarning(_logger, ex);
             await WriteErrorAsync(context, StatusCodes.Status403Forbidden, ex.Message);
         }
-        catch (UserNotFoundException ex)
+        catch (NotFoundException ex)
         {
             LogWarning(_logger, ex);
             await WriteErrorAsync(context, StatusCodes.Status404NotFound, ex.Message);
         }
-        catch (StudentNotFoundException ex)
+        catch (AlreadyExistsException ex)
         {
             LogWarning(_logger, ex);
-            await WriteErrorAsync(context, StatusCodes.Status404NotFound, ex.Message);
+            await WriteErrorAsync(context, StatusCodes.Status409Conflict, ex.Message);
         }
-        catch (GroupNotFoundException ex)
-        {
-            LogWarning(_logger, ex);
-            await WriteErrorAsync(context, StatusCodes.Status404NotFound, ex.Message);
-        }
-        catch (SessionNotFoundException ex)
-        {
-            LogWarning(_logger, ex);
-            await WriteErrorAsync(context, StatusCodes.Status404NotFound, ex.Message);
-        }
-        catch (UserAlreadyExistsException ex)
+        catch (ScheduleConflictException ex)
         {
             LogWarning(_logger, ex);
             await WriteErrorAsync(context, StatusCodes.Status409Conflict, ex.Message);
@@ -64,16 +54,6 @@ public class GlobalExceptionHandlingMiddleware(
         {
             LogWarning(_logger, ex);
             await WriteErrorAsync(context, StatusCodes.Status409Conflict, ex.Message);
-        }
-        catch (ExamNotFoundException ex)
-        {
-            LogWarning(_logger, ex);
-            await WriteErrorAsync(context, StatusCodes.Status404NotFound, ex.Message);
-        }
-        catch (ExamSubmissionNotFoundException ex)
-        {
-            LogWarning(_logger, ex);
-            await WriteErrorAsync(context, StatusCodes.Status404NotFound, ex.Message);
         }
         catch (TranscriptNotAvailableException ex)
         {

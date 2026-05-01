@@ -1,4 +1,5 @@
 using LMS.Application.Interfaces;
+using LMS.Application.Settings;
 using LMS.Domain.Entities;
 using LMS.Domain.Enums;
 using LMS.Domain.Exceptions;
@@ -7,12 +8,16 @@ using LMS.Domain.Models.Requests;
 using LMS.Infrastructure.Context;
 using LMS.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace LMS.Infrastructure.Services;
 
-public class AttendanceService(ApplicationDbContext context) : IAttendanceService
+public class AttendanceService(
+    ApplicationDbContext context,
+    IOptionsSnapshot<GradingSettings> gradingOptions) : IAttendanceService
 {
     private readonly ApplicationDbContext _context = context;
+    private readonly GradingSettings _grading = gradingOptions.Value;
 
     public async Task<TeacherLessonCardModel[]> GetLessonsByDateAsync(Guid teacherId, DateOnly date)
     {
@@ -56,25 +61,30 @@ public class AttendanceService(ApplicationDbContext context) : IAttendanceServic
         var students = await _context.Students
             .AsNoTracking()
             .Where(student => student.GroupId == lesson.GroupId)
-            .OrderBy(student => student.Surname)
-            .ThenBy(student => student.Name)
-            .Select(student => new
-            {
-                Student = student,
-                Attendance = _context.LessonAttendances
-                    .FirstOrDefault(attendance => attendance.LessonId == lessonId && attendance.StudentId == student.Id)
-            })
-            .Select(lessonStudent => new LessonAttendanceStudentModel
-            {
-                StudentId = lessonStudent.Student.Id,
-                StudentFullName = $"{lessonStudent.Student.Name} {lessonStudent.Student.Surname}",
-                Status = lessonStudent.Attendance != null ? (AttendanceStatus?)lessonStudent.Attendance.Status : null,
-                Mark = lessonStudent.Attendance != null ? lessonStudent.Attendance.Mark : null,
-                Note = lessonStudent.Attendance != null ? lessonStudent.Attendance.Note : null
-            })
             .ToArrayAsync();
 
-        lesson.Students = students;
+        var attendances = await _context.LessonAttendances
+            .AsNoTracking()
+            .Where(attendance => attendance.LessonId == lessonId)
+            .ToDictionaryAsync(attendance => attendance.StudentId);
+
+        lesson.Students = students
+            .OrderBy(student => student.Surname)
+            .ThenBy(student => student.Name)
+            .Select(student =>
+            {
+                attendances.TryGetValue(student.Id, out var attendance);
+                return new LessonAttendanceStudentModel
+                {
+                    StudentId = student.Id,
+                    StudentFullName = $"{student.Name} {student.Surname}",
+                    Status = attendance?.Status,
+                    Mark = attendance?.Mark,
+                    Note = attendance?.Note
+                };
+            })
+            .ToArray();
+
         return lesson;
     }
 
@@ -95,8 +105,8 @@ public class AttendanceService(ApplicationDbContext context) : IAttendanceServic
         Guid currentUserId,
         bool enforceConductingTeacherValidation)
     {
-        if (request.Mark.HasValue && (request.Mark.Value < 1 || request.Mark.Value > 12))
-            throw new ParameterValidationException("Mark must be between 1 and 12.");
+        if (request.Mark.HasValue && (request.Mark.Value < _grading.MinMark || request.Mark.Value > _grading.MaxMark))
+            throw new ParameterValidationException($"Mark must be between {_grading.MinMark} and {_grading.MaxMark}.");
 
         var lesson = await _context.Lessons
             .AsNoTracking()

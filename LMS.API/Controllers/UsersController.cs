@@ -26,7 +26,8 @@ public class UserController(IUserService userService) : BaseApiController
     [HttpPost("Self/Profile/Photo:Upload")]
     public async Task UploadProfilePhotoAsync(IFormFile photo)
     {
-        await _userService.UploadProfilePhotoAsync(GetUserId(), photo);
+        await using var stream = photo.OpenReadStream();
+        await _userService.UploadProfilePhotoAsync(GetUserId(), stream, photo.FileName, photo.Length);
     }
 
     [HttpDelete("Self/Profile/Photo:Remove")]

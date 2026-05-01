@@ -24,6 +24,9 @@ public class HomeworkConfiguration : IEntityTypeConfiguration<Homework>
                .IsRequired()
                .HasMaxLength(500);
 
+        builder.Property(homework => homework.Banner)
+               .HasMaxLength(500);
+
         builder.Property(homework => homework.Deadline)
                .IsRequired();
 

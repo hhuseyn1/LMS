@@ -1,8 +1,7 @@
-﻿
-namespace LMS.Domain.Exceptions;
+﻿namespace LMS.Domain.Exceptions;
 
-public class GroupNotFoundException : Exception
+public class GroupNotFoundException : NotFoundException
 {
     public GroupNotFoundException(Guid groupId) : base($"Group '{groupId}' not found.") { }
-    public GroupNotFoundException() : base($"Group 'default' not found.") { }
+    public GroupNotFoundException() : base("Group 'default' not found.") { }
 }

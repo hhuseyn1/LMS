@@ -1,4 +1,5 @@
 using LMS.Application.Interfaces;
+using LMS.Application.Settings;
 using LMS.Domain.Entities;
 using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
@@ -6,18 +7,20 @@ using LMS.Domain.Models.Requests;
 using LMS.Infrastructure.Context;
 using LMS.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
-using System.Linq.Expressions;
-using System.Reflection;
+using Microsoft.Extensions.Options;
 
 namespace LMS.Infrastructure.Services;
 
-public class GroupService(ApplicationDbContext context) : IGroupService
+public class GroupService(
+    ApplicationDbContext context,
+    IOptionsSnapshot<PaginationSettings> paginationOptions) : IGroupService
 {
     private readonly ApplicationDbContext _context = context;
+    private readonly PaginationSettings _pagination = paginationOptions.Value;
 
     public async Task<Page<GroupModel>> GetGroupsAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false)
     {
-        take = Math.Clamp(take, 0, 30);
+        take = Math.Clamp(take, 0, _pagination.MaxPageSize);
 
         if (take == 0)
             return new Page<GroupModel>();
@@ -25,50 +28,13 @@ public class GroupService(ApplicationDbContext context) : IGroupService
         var query = _context.Groups
            .Include(group => group.Students)
            .Include(group => group.Teachers)
-           .AsNoTracking();
-
-        if (!string.IsNullOrWhiteSpace(filterBy))
-        {
-            ParameterExpression parameter = Expression.Parameter(typeof(Group), "group");
-            MemberExpression? memberExpression = null;
-
-            if (typeof(Group).GetProperty(filterBy) is not null)
-                memberExpression = Expression.Property(parameter, filterBy);
-
-            if (memberExpression is not null)
-            {
-                MethodInfo ilikeMethod = typeof(NpgsqlDbFunctionsExtensions)
-                    .GetMethod(nameof(NpgsqlDbFunctionsExtensions.ILike),
-                    BindingFlags.Public | BindingFlags.Static,
-                    [typeof(DbFunctions), typeof(string), typeof(string)])!;
-
-                MethodCallExpression ilikeMethodExpression = Expression.Call(null, ilikeMethod, Expression.Constant(EF.Functions), memberExpression, Expression.Constant($"%{filterValue}%"));
-                var expr = Expression.Lambda<Func<Group, bool>>(ilikeMethodExpression, parameter);
-
-                query = query.Where(expr);
-            }
-        }
+           .AsNoTracking()
+           .ApplyILikeFilter(filterBy, filterValue);
 
         var count = await query.CountAsync();
 
-        if (!string.IsNullOrWhiteSpace(orderBy))
-        {
-            ParameterExpression parameter = Expression.Parameter(typeof(Group), "group");
-            MemberExpression? memberExpression = null;
-
-            if (typeof(Group).GetProperty(orderBy) is not null)
-                memberExpression = Expression.Property(parameter, orderBy);
-
-            if (memberExpression is not null)
-            {
-                Expression convertedMemberExpression = Expression.Convert(memberExpression, typeof(object));
-                var expr = Expression.Lambda<Func<Group, object>>(convertedMemberExpression, parameter);
-
-                query = isDescending ? query.OrderByDescending(expr) : query.OrderBy(expr);
-            }
-        }
-
         var items = await query
+            .ApplyOrderBy(orderBy, isDescending)
             .Skip(skip)
             .Take(take)
             .Select(group => group.MapToModel())
@@ -109,7 +75,7 @@ public class GroupService(ApplicationDbContext context) : IGroupService
 
     public async Task<Page<GroupModel>> GetTeacherGroupsAsync(Guid teacherId, int skip = 0, int take = 15)
     {
-        take = Math.Clamp(take, 0, 30);
+        take = Math.Clamp(take, 0, _pagination.MaxPageSize);
         
         if (take == 0) 
             return new Page<GroupModel>();
@@ -147,11 +113,10 @@ public class GroupService(ApplicationDbContext context) : IGroupService
 
     public async Task<Page<StudentModel>> GetGroupStudentsAsync(Guid groupId, int skip = 0, int take = 15, string? search = null, string? orderBy = null, bool isDescending = false)
     {
+        take = Math.Clamp(take, 0, _pagination.MaxPageSize);
+
         if (take == 0)
             return new Page<StudentModel>();
-
-        if (take > 30)
-            take = 30;
 
         var groupExists = await _context.Groups.AnyAsync(group => group.Id == groupId);
         if (!groupExists)
@@ -175,18 +140,7 @@ public class GroupService(ApplicationDbContext context) : IGroupService
 
         if (!string.IsNullOrWhiteSpace(orderBy))
         {
-            var parameter = Expression.Parameter(typeof(Student), "student");
-
-            if (typeof(Student).GetProperty(orderBy) is not null)
-            {
-                var memberExpression = Expression.Property(parameter, orderBy);
-                var convertedMemberExpression = Expression.Convert(memberExpression, typeof(object));
-                var expr = Expression.Lambda<Func<Student, object>>(convertedMemberExpression, parameter);
-
-                query = isDescending
-                    ? query.OrderByDescending(expr)
-                    : query.OrderBy(expr);
-            }
+            query = query.ApplyOrderBy(orderBy, isDescending);
         }
         else
         {
@@ -274,6 +228,28 @@ public class GroupService(ApplicationDbContext context) : IGroupService
             group.Teachers.Remove(teacher);
             await _context.SaveChangesAsync();
         }
+    }
+
+    public async Task EnsureTeacherInGroupAsync(Guid teacherId, Guid groupId)
+    {
+        bool alreadyInGroup = await _context.Groups
+            .Where(group => group.Id == groupId)
+            .SelectMany(group => group.Teachers)
+            .AnyAsync(teacher => teacher.Id == teacherId);
+
+        if (alreadyInGroup)
+            return;
+
+        var group = await _context.Groups.FirstOrDefaultAsync(group => group.Id == groupId)
+                    ?? throw new GroupNotFoundException(groupId);
+
+        var teacher = await _context.Teachers
+            .Include(teacher => teacher.MyGroups)
+            .FirstOrDefaultAsync(teacher => teacher.Id == teacherId)
+            ?? throw new TeacherNotFoundException(teacherId);
+
+        teacher.MyGroups.Add(group);
+        await _context.SaveChangesAsync();
     }
 
     public async Task UpdateGroupSettingsAsync(Guid groupId, UpdateGroupSettingsRequest request)

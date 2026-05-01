@@ -1,0 +1,12 @@
+using FluentValidation;
+using LMS.Domain.Models.Requests;
+
+namespace LMS.Application.Validators;
+
+public class CreateRoomRequestValidator : AbstractValidator<CreateRoomRequest>
+{
+    public CreateRoomRequestValidator()
+    {
+        RuleFor(request => request.Name).NotEmpty();
+    }
+}

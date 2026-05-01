@@ -1,4 +1,5 @@
 using LMS.Application.Interfaces;
+using LMS.Application.Settings;
 using LMS.Domain.Entities;
 using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
@@ -6,19 +7,25 @@ using LMS.Domain.Models.Requests;
 using LMS.Infrastructure.Context;
 using LMS.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Npgsql.EntityFrameworkCore.PostgreSQL;
 using System.Linq.Expressions;
 using System.Reflection;
 
 namespace LMS.Infrastructure.Services;
 
-public class TeacherService(ApplicationDbContext context) : ITeacherService
+public class TeacherService(
+    ApplicationDbContext context,
+    IPasswordService passwordService,
+    IOptionsSnapshot<PaginationSettings> paginationOptions) : ITeacherService
 {
     private readonly ApplicationDbContext _context = context;
+    private readonly IPasswordService _passwordService = passwordService;
+    private readonly PaginationSettings _pagination = paginationOptions.Value;
 
     public async Task<Page<TeacherModel>> GetTeachersAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false)
     {
-        take = Math.Clamp(take, 0, 30);
+        take = Math.Clamp(take, 0, _pagination.MaxPageSize);
 
         if (take == 0)
             return new Page<TeacherModel>();
@@ -60,24 +67,8 @@ public class TeacherService(ApplicationDbContext context) : ITeacherService
 
         var count = await query.CountAsync();
 
-        if (!string.IsNullOrWhiteSpace(orderBy))
-        {
-            ParameterExpression parameter = Expression.Parameter(typeof(Teacher), "teacher");
-            MemberExpression? memberExpression = null;
-
-            if (typeof(Teacher).GetProperty(orderBy) is not null)
-                memberExpression = Expression.Property(parameter, orderBy);
-
-            if (memberExpression is not null)
-            {
-                Expression convertedMemberExpression = Expression.Convert(memberExpression, typeof(object));
-                var expr = Expression.Lambda<Func<Teacher, object>>(convertedMemberExpression, parameter);
-
-                query = isDescending ? query.OrderByDescending(expr) : query.OrderBy(expr);
-            }
-        }
-
         var items = await query
+            .ApplyOrderBy(orderBy, isDescending)
             .Skip(skip)
             .Take(take)
             .Select(teacher => teacher.MapToModel())
@@ -103,27 +94,15 @@ public class TeacherService(ApplicationDbContext context) : ITeacherService
 
     public async Task CreateTeacherAsync(CreateTeacherRequest request)
     {
-        if (string.IsNullOrWhiteSpace(request.Name))
-            throw new ParameterValidationException(nameof(request.Name));
-
-        if (string.IsNullOrWhiteSpace(request.Surname))
-            throw new ParameterValidationException(nameof(request.Surname));
-
-        if (string.IsNullOrWhiteSpace(request.Password))
-            throw new ParameterValidationException(nameof(request.Password));
-
-        if (string.IsNullOrWhiteSpace(request.Email))
-            throw new ParameterValidationException(nameof(request.Email));
-
         var emailExists = await _context.Users
             .AsNoTracking()
             .AnyAsync(user => user.Email == request.Email);
 
         if (emailExists)
-            throw new TeacherAlreadyExistsException(request.Email);
+            throw new TeacherAlreadyExistsException(request.Email!);
 
-        string hashedPassword = PasswordHasher.HashPassword(request.Password);
-        var newTeacher = new Teacher(request.Name, request.Surname, request.Email, hashedPassword);
+        string hashedPassword = _passwordService.HashPassword(request.Password!);
+        var newTeacher = new Teacher(request.Name!, request.Surname!, request.Email!, hashedPassword);
 
         _context.Teachers.Add(newTeacher);
         await _context.SaveChangesAsync();
