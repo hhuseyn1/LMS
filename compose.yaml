@@ -2,7 +2,6 @@
 x-general-blocks: &general-blocks
     networks:
         - custom-network
-    restart: unless-stopped
     env_file:
         - .env.${APP_ENV}
 

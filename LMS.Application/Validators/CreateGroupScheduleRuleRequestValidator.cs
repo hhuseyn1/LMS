@@ -7,6 +7,8 @@ public class CreateGroupScheduleRuleRequestValidator : AbstractValidator<CreateG
 {
     public CreateGroupScheduleRuleRequestValidator()
     {
+        RuleFor(request => request.DayOfWeek).IsInEnum().WithMessage("Select a valid day of week.");
+
         RuleFor(request => request.MainTeacherId).NotEqual(Guid.Empty);
         RuleFor(request => request.RoomId).GreaterThan(0);
         RuleFor(request => request.Duration).GreaterThan(TimeSpan.Zero);

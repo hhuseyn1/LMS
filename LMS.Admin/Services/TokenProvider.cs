@@ -36,7 +36,7 @@ public class TokenProvider : ITokenProvider
             return null;
         }
 
-        if (_tokens.AccessTokenExpires <= DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours).AddMinutes(_authSettings.RefreshWindowMinutes))
+        if (_tokens.AccessTokenExpires <= DateTime.UtcNow.AddMinutes(_authSettings.RefreshWindowMinutes))
         {
             var refreshed = await RefreshTokensAsync();
             if (!refreshed)
@@ -53,7 +53,7 @@ public class TokenProvider : ITokenProvider
         {
             _tokens ??= await GetTokensFromStorageAsync();
 
-            if (_tokens?.AccessTokenExpires > DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours).AddMinutes(_authSettings.RefreshWindowMinutes / 2))
+            if (_tokens?.AccessTokenExpires > DateTime.UtcNow.AddMinutes(_authSettings.RefreshWindowMinutes / 2.0))
             {
                 return true;
             }
@@ -67,7 +67,7 @@ public class TokenProvider : ITokenProvider
                 return false;
             }
 
-            if (_tokens.RefreshTokenExpires <= DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours))
+            if (_tokens.RefreshTokenExpires <= DateTime.UtcNow)
             {
                 await ClearAsync();
                 return false;

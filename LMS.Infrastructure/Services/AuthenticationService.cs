@@ -101,12 +101,8 @@ public class AuthenticationService(
 
     public async Task<TokenResponse> RefreshAsync(RefreshRequest request)
     {
-        if (string.IsNullOrWhiteSpace(request.AccessToken) ||
-            string.IsNullOrWhiteSpace(request.RefreshToken))
-            throw new ParameterValidationException("Invalid tokens");
-
-        var accessPrincipal = GetPrincipalFromToken(request.AccessToken);
-        var refreshPrincipal = GetPrincipalFromToken(request.RefreshToken);
+        var accessPrincipal = GetPrincipalFromToken(request.AccessToken!);
+        var refreshPrincipal = GetPrincipalFromToken(request.RefreshToken!);
 
         if (accessPrincipal is null || refreshPrincipal is null)
             throw new UnauthorizedAccessException();
@@ -133,7 +129,7 @@ public class AuthenticationService(
         var session = await _context.Sessions
             .FirstOrDefaultAsync(session => session.Id == sessionId);
 
-        if (session is null || session.Expires < DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours))
+        if (session is null || session.Expires < DateTime.UtcNow)
             throw new UnauthorizedAccessException();
 
         var refreshJti = refreshPrincipal.FindFirst(JwtRegisteredClaimNames.Jti)?.Value;
@@ -151,7 +147,7 @@ public class AuthenticationService(
 
         session.AccessTokenId = Guid.NewGuid();
         session.RefreshTokenId = Guid.NewGuid();
-        session.Refreshed = DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
+        session.Refreshed = DateTime.UtcNow;
 
         await _context.SaveChangesAsync();
 
@@ -178,7 +174,7 @@ public class AuthenticationService(
             UserId = user.Id,
             AccessTokenId = Guid.NewGuid(),
             RefreshTokenId = Guid.NewGuid(),
-            Expires = DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours).AddDays(30)
+            Expires = DateTime.UtcNow.AddDays(30)
         };
 
         _context.Sessions.Add(session);

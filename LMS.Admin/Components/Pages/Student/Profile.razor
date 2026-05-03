@@ -258,7 +258,7 @@
                                     <thead class="table-light">
                                         <tr>
                                             <th>Title</th>
-                                            <th>Deadline (UTC)</th>
+                                            <th>Deadline</th>
                                             <th>Status</th>
                                             <th>Grade</th>
                                             <th>Guide</th>
@@ -273,7 +273,7 @@
                                             var graded = sub?.Grade.HasValue == true;
                                             <tr>
                                                 <td>@row.Exam.Title</td>
-                                                <td>@row.Exam.Deadline.ToString("u")</td>
+                                                <td>@row.Exam.Deadline.ToString("dd.MM.yyyy")</td>
                                                 <td>
                                                     @if (graded)
                                                     {

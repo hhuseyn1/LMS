@@ -16,5 +16,9 @@ public class UpdateHomeworkRequestValidator : AbstractValidator<UpdateHomeworkRe
         {
             RuleFor(request => request.FileName).NotEmpty();
         });
+
+        RuleFor(request => request.Deadline)
+            .Must(deadline => !deadline.HasValue || deadline.Value.Date >= DateTime.UtcNow.Date)
+            .WithMessage("Deadline cannot be in the past.");
     }
 }

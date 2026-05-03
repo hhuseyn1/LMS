@@ -1,5 +1,6 @@
+using LMS.Application.Helpers;
 using LMS.Application.Interfaces;
-using LMS.Application.Settings;
+using LMS.Application.Services;
 using LMS.Domain.Entities;
 using LMS.Domain.Enums;
 using LMS.Domain.Exceptions;
@@ -9,20 +10,19 @@ using LMS.Infrastructure.Context;
 using LMS.Infrastructure.Extensions;
 using LMS.Infrastructure.Helpers;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 
 namespace LMS.Infrastructure.Services;
 
 public class ExamService(
     ApplicationDbContext context,
-    IOptionsSnapshot<GradingSettings> gradingOptions) : IExamService
+    IFileStorageService fileStorage) : IExamService
 {
     private readonly ApplicationDbContext _context = context;
-    private readonly GradingSettings _grading = gradingOptions.Value;
+    private readonly IFileStorageService _fileStorage = fileStorage;
 
     public async Task<Guid> CreateExamAsync(CreateExamRequest request, Guid createdByUserId)
     {
-        var deadlineUtc = ToUtc(request.Deadline);
+        var deadlineUtc = ToUtc(DeadlineHelper.ToEndOfDay(request.Deadline));
         if (deadlineUtc <= DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours))
             throw new ParameterValidationException("Deadline must be in the future.");
 
@@ -54,11 +54,11 @@ public class ExamService(
         if (!inGroup)
             throw new ForbiddenException();
 
-        if (!string.IsNullOrEmpty(exam.ExamProjectGuidePath) && File.Exists(exam.ExamProjectGuidePath))
-            File.Delete(exam.ExamProjectGuidePath);
+        if (!string.IsNullOrEmpty(exam.ExamProjectGuidePath))
+            _fileStorage.Delete(exam.ExamProjectGuidePath);
 
         var safeOriginalName = Path.GetFileName(fileName);
-        exam.ExamProjectGuidePath = await SaveFileAsync(fileStream, fileName, "uploads/exam-guides");
+        exam.ExamProjectGuidePath = await _fileStorage.SaveAsync(fileStream, "uploads/exam-guides", fileName);
         exam.ExamProjectGuideOriginalFileName = safeOriginalName;
         exam.ExamProjectGuideContentType = string.IsNullOrWhiteSpace(contentType)
             ? MimeTypeMap.GetMimeType(safeOriginalName)
@@ -86,10 +86,10 @@ public class ExamService(
             if (now > exam.Deadline)
                 throw new ParameterValidationException("The deadline has passed; you cannot update your submission.");
 
-            if (!string.IsNullOrEmpty(existing.FilePath) && File.Exists(existing.FilePath))
-                File.Delete(existing.FilePath);
+            if (!string.IsNullOrEmpty(existing.FilePath))
+                _fileStorage.Delete(existing.FilePath);
 
-            existing.FilePath = await SaveFileAsync(fileStream, fileName, "uploads/exam-submissions");
+            existing.FilePath = await _fileStorage.SaveAsync(fileStream, fileName, "uploads/exam-submissions");
             existing.Note = note;
             existing.SubmittedAt = now;
             await _context.SaveChangesAsync();
@@ -99,7 +99,7 @@ public class ExamService(
         if (now > exam.Deadline)
             throw new ParameterValidationException("The deadline has passed.");
 
-        var path = await SaveFileAsync(fileStream, fileName, "uploads/exam-submissions");
+        var path = await _fileStorage.SaveAsync(fileStream, fileName, "uploads/exam-submissions");
         var submission = new ExamSubmission(examId, studentId, path, note);
         _context.ExamSubmissions.Add(submission);
         await _context.SaveChangesAsync();
@@ -108,9 +108,6 @@ public class ExamService(
 
     public async Task GradeExamSubmissionAsync(Guid submissionId, GradeExamSubmissionRequest request, Guid teacherId)
     {
-        if (request.Grade < _grading.MinMark || request.Grade > _grading.MaxMark)
-            throw new ParameterValidationException($"Grade must be between {_grading.MinMark} and {_grading.MaxMark}.");
-
         var submission = await _context.ExamSubmissions
             .Include(examSubmission => examSubmission.Exam)
             .FirstOrDefaultAsync(examSubmission => examSubmission.Id == submissionId)
@@ -275,10 +272,10 @@ public class ExamService(
 
         await EnsureExamAccessAsync(exam, userId);
 
-        if (string.IsNullOrEmpty(exam.ExamProjectGuidePath) || !File.Exists(exam.ExamProjectGuidePath))
+        if (string.IsNullOrEmpty(exam.ExamProjectGuidePath) || !_fileStorage.Exists(exam.ExamProjectGuidePath))
             throw new FileNotFoundException("Exam guide file not found.");
 
-        var storageFileName = Path.GetFileName(exam.ExamProjectGuidePath);
+        var storageFileName = Path.GetFileName(exam.ExamProjectGuidePath.TrimEnd('/'));
         var downloadName = !string.IsNullOrWhiteSpace(exam.ExamProjectGuideOriginalFileName)
             ? exam.ExamProjectGuideOriginalFileName!
             : storageFileName;
@@ -287,7 +284,7 @@ public class ExamService(
             ? exam.ExamProjectGuideContentType!
             : MimeTypeMap.GetMimeType(downloadName);
 
-        var stream = new FileStream(exam.ExamProjectGuidePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var stream = _fileStorage.OpenRead(exam.ExamProjectGuidePath);
         return (stream, downloadName, contentType);
     }
 
@@ -307,11 +304,11 @@ public class ExamService(
         if (user.Role == Roles.Student && submission.StudentId != userId)
             throw new ForbiddenException();
 
-        if (string.IsNullOrEmpty(submission.FilePath) || !File.Exists(submission.FilePath))
+        if (string.IsNullOrEmpty(submission.FilePath) || !_fileStorage.Exists(submission.FilePath))
             throw new FileNotFoundException("Submission file not found.");
 
-        var fileName = Path.GetFileName(submission.FilePath);
-        var stream = new FileStream(submission.FilePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var fileName = Path.GetFileName(submission.FilePath.TrimEnd('/'));
+        var stream = _fileStorage.OpenRead(submission.FilePath);
         return (stream, fileName);
     }
 
@@ -345,20 +342,6 @@ public class ExamService(
             default:
                 throw new ForbiddenException();
         }
-    }
-
-    private static async Task<string> SaveFileAsync(Stream fileStream, string originalFileName, string folder)
-    {
-        if (!Directory.Exists(folder))
-            Directory.CreateDirectory(folder);
-
-        var fileName = $"{Guid.NewGuid()}_{Path.GetFileName(originalFileName)}";
-        var fullPath = Path.Combine(folder, fileName);
-
-        await using var fs = new FileStream(fullPath, FileMode.Create);
-        await fileStream.CopyToAsync(fs);
-
-        return fullPath.Replace("\\", "/");
     }
 
     private static DateTime ToUtc(DateTime dateTime)

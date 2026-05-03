@@ -1,6 +1,7 @@
+using LMS.Application.Helpers;
 using LMS.Application.Interfaces;
 using LMS.Application.Models.Requests;
-using LMS.Application.Settings;
+using LMS.Application.Services;
 using LMS.Domain.Entities;
 using LMS.Domain.Enums;
 using LMS.Domain.Exceptions;
@@ -8,24 +9,20 @@ using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
 using LMS.Infrastructure.Context;
 using LMS.Infrastructure.Extensions;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
+using LMS.Application.Settings;
 using Microsoft.Extensions.Options;
 
 namespace LMS.Infrastructure.Services;
 
 public class HomeworkService(
     ApplicationDbContext context,
-    IWebHostEnvironment env,
-    IOptionsSnapshot<PaginationSettings> paginationOptions,
-    IOptionsSnapshot<GradingSettings> gradingOptions) : IHomeworkService
+    IFileStorageService fileStorage,
+    IOptionsSnapshot<PaginationSettings> paginationOptions) : IHomeworkService
 {
-    private const string DefaultBannerPath = "/uploads/defaults/homework-banner.png";
-
     private readonly ApplicationDbContext _context = context;
-    private readonly IWebHostEnvironment _env = env;
+    private readonly IFileStorageService _fileStorage = fileStorage;
     private readonly PaginationSettings _pagination = paginationOptions.Value;
-    private readonly GradingSettings _grading = gradingOptions.Value;
 
     public async Task<Page<HomeworkModel>> GetHomeworksAsync(int skip = 0, int take = 15, Guid? groupId = null, Guid? lessonId = null, bool? activeOnly = null)
     {
@@ -140,13 +137,13 @@ public class HomeworkService(
         if (!teacherExists)
             throw new TeacherNotFoundException(teacherId);
 
-        var filePath = await SaveFileAsync(request.File!, request.FileName!, "uploads/homeworks");
+        var filePath = await _fileStorage.SaveAsync(request.File!, "uploads/homeworks", request.FileName!);
         var bannerPath = await SaveBannerAsync(request.Banner, request.BannerFileName);
 
         var homework = new Homework(
             title: request.Title!,
             comment: request.Comment,
-            deadline: ToUtc(request.Deadline!.Value),
+            deadline: ToUtc(DeadlineHelper.ToEndOfDay(request.Deadline!.Value)),
             file: filePath,
             groupId: request.GroupId!.Value,
             lessonId: request.LessonId,
@@ -172,7 +169,7 @@ public class HomeworkService(
             homework.Comment = request.Comment;
 
         if (request.Deadline.HasValue)
-            homework.Deadline = ToUtc(request.Deadline.Value);
+            homework.Deadline = ToUtc(DeadlineHelper.ToEndOfDay(request.Deadline.Value));
 
         if (request.LessonId.HasValue)
             homework.LessonId = request.LessonId.Value;
@@ -180,7 +177,7 @@ public class HomeworkService(
         if (request.File is not null)
         {
             DeletePhysicalFile(homework.File);
-            homework.File = await SaveFileAsync(request.File, request.FileName!, "uploads/homeworks");
+            homework.File = await _fileStorage.SaveAsync(request.File, "uploads/homeworks", request.FileName!);
         }
 
         if (request.Banner is not null)
@@ -264,7 +261,7 @@ public class HomeworkService(
 
                 DeletePhysicalFile(existingSubmission.File);
 
-                existingSubmission.File = await SaveFileAsync(request.File, request.FileName!, "uploads/submissions");
+                existingSubmission.File = await _fileStorage.SaveAsync(request.File, "uploads/submissions", request.FileName!);
                 existingSubmission.Note = request.Note;
                 existingSubmission.Status = SubmissionStatus.Pending;
                 existingSubmission.Point = null;
@@ -290,7 +287,7 @@ public class HomeworkService(
         if (request.File is null)
             throw new ParameterValidationException(nameof(request.File));
 
-        var filePath = await SaveFileAsync(request.File, request.FileName!, "uploads/submissions");
+        var filePath = await _fileStorage.SaveAsync(request.File, "uploads/submissions", request.FileName!);
 
         var submission = new HomeworkSubmission(homeworkId, studentId, filePath, request.Note);
         _context.HomeworkSubmissions.Add(submission);
@@ -301,17 +298,11 @@ public class HomeworkService(
 
     public async Task GradeSubmissionAsync(Guid submissionId, GradeSubmissionRequest request, Guid teacherId)
     {
-        if (!request.Point.HasValue)
-            throw new ParameterValidationException(nameof(request.Point));
-
-        if (request.Point < _grading.MinMark || request.Point > _grading.MaxMark)
-            throw new ParameterValidationException($"Point must be between {_grading.MinMark} and {_grading.MaxMark}");
-
         var submission = await _context.HomeworkSubmissions
             .FirstOrDefaultAsync(submission => submission.Id == submissionId)
             ?? throw new HomeworkSubmissionNotFoundException(submissionId);
 
-        submission.Point = request.Point.Value;
+        submission.Point = request.Point!.Value;
         submission.TeacherNote = request.Note;
         submission.Status = SubmissionStatus.Graded;
         submission.GradedAt = DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
@@ -377,28 +368,12 @@ public class HomeworkService(
         return OpenStoredFile(submission.File, "Submission file not found");
     }
 
-    private async Task<string> SaveFileAsync(Stream content, string originalFileName, string relativeFolder)
-    {
-        var folder = ResolveStoragePath(relativeFolder);
-
-        if (!Directory.Exists(folder))
-            Directory.CreateDirectory(folder);
-
-        var fileName = $"{Guid.NewGuid()}_{Path.GetFileName(originalFileName)}";
-        var fullPath = Path.Combine(folder, fileName);
-
-        await using var stream = new FileStream(fullPath, FileMode.Create);
-        await content.CopyToAsync(stream);
-
-        return $"/{relativeFolder.Replace("\\", "/").TrimStart('/')}/{fileName}";
-    }
-
     private async Task<string> SaveBannerAsync(Stream? bannerStream, string? bannerFileName)
     {
         if (bannerStream is null || string.IsNullOrWhiteSpace(bannerFileName))
-            return DefaultBannerPath;
+            return _fileStorage.DefaultHomeworkBannerPath;
 
-        return await SaveFileAsync(bannerStream, bannerFileName, "uploads/homework-banners");
+        return await _fileStorage.SaveAsync(bannerStream, "uploads/homework-banners", bannerFileName);
     }
 
     private (Stream FileStream, string FileName) OpenStoredFile(string? storedPath, string notFoundMessage)
@@ -406,45 +381,21 @@ public class HomeworkService(
         if (string.IsNullOrEmpty(storedPath))
             throw new FileNotFoundException(notFoundMessage);
 
-        var absolutePath = ResolveAbsolutePath(storedPath);
-
-        if (!File.Exists(absolutePath))
+        if (!_fileStorage.Exists(storedPath))
             throw new FileNotFoundException(notFoundMessage);
 
-        var fileName = Path.GetFileName(absolutePath);
-        var stream = new FileStream(absolutePath, FileMode.Open, FileAccess.Read);
+        var fileName = Path.GetFileName(storedPath.Replace('\\', '/').TrimEnd('/'));
+        var stream = _fileStorage.OpenRead(storedPath);
 
         return (stream, fileName);
     }
 
     private void DeletePhysicalFile(string? storedPath)
     {
-        if (string.IsNullOrEmpty(storedPath) || storedPath == DefaultBannerPath)
+        if (string.IsNullOrEmpty(storedPath) || storedPath == _fileStorage.DefaultHomeworkBannerPath)
             return;
 
-        var absolutePath = ResolveAbsolutePath(storedPath);
-
-        if (File.Exists(absolutePath))
-            File.Delete(absolutePath);
-    }
-
-    private string ResolveStoragePath(string relativeFolder)
-    {
-        var webRoot = _env.WebRootPath ?? Path.Combine(_env.ContentRootPath, "wwwroot");
-        return Path.Combine(webRoot, relativeFolder.Replace('/', Path.DirectorySeparatorChar));
-    }
-
-    private string ResolveAbsolutePath(string storedPath)
-    {
-        var webRoot = _env.WebRootPath ?? Path.Combine(_env.ContentRootPath, "wwwroot");
-        var normalized = storedPath.Replace('/', Path.DirectorySeparatorChar).TrimStart(Path.DirectorySeparatorChar);
-
-        var combined = Path.Combine(webRoot, normalized);
-
-        if (File.Exists(combined))
-            return combined;
-
-        return storedPath;
+        _fileStorage.Delete(storedPath);
     }
 
     public async Task<Page<HomeworkModel>> GetHomeworksForStudentAsync(Guid studentId, int skip = 0, int take = 15, bool? pendingOnly = null)
@@ -493,11 +444,6 @@ public class HomeworkService(
     }
     private static DateTime ToUtc(DateTime dateTime)
     {
-        if (dateTime.TimeOfDay == TimeSpan.Zero)
-        {
-            dateTime = dateTime.Date.AddDays(1).AddSeconds(-1);
-        }
-
         return dateTime.Kind switch
         {
             DateTimeKind.Utc => dateTime,

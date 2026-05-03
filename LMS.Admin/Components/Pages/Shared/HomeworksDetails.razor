@@ -37,7 +37,7 @@ else
 
                         <dt>Deadline</dt>
                         <dd class="@(_homework.IsExpired ? "text-danger" : "")">
-                            @_homework.Deadline.ToString("dd.MM.yyyy HH:mm")
+                            @_homework.Deadline.ToString("dd.MM.yyyy")
                             @if (_homework.IsExpired)
                             {
                                 <span class="badge bg-danger ms-1">Overdue</span>

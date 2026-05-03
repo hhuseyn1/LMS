@@ -45,9 +45,10 @@ else
                                 <div class="col-md-4">
                                     <label class="form-label">Deadline</label>
                                     <input class="form-control"
-                                           type="datetime-local"
-                                           @bind="_createDeadline"
-                                           @bind:format="yyyy-MM-ddTHH:mm" />
+                                           type="date"
+                                           @bind="_createDeadlineDate"
+                                           @bind:format="yyyy-MM-dd" />
+                                    <small class="text-muted">The end of the selected day (23:59) is stored as the deadline.</small>
                                 </div>
                                 <div class="col-12">
                                     <button type="button"
@@ -123,7 +124,7 @@ else
                                     {
                                         <tr class="@(_selectedExamId == e.Id ? "table-primary" : "")">
                                             <td>@e.Title</td>
-                                            <td>@e.Deadline.ToString("g")</td>
+                                            <td>@e.Deadline.ToString("dd.MM.yyyy")</td>
                                             <td>@(e.HasProjectGuide ? "Yes" : "No")</td>
                                             <td>
                                                 <button type="button"
@@ -278,7 +279,7 @@ else
 
     private string? _createTitle;
     private string? _createGroupIdStr;
-    private DateTime _createDeadline = DateTime.Now.AddDays(7).Date.AddHours(18);
+    private DateOnly _createDeadlineDate = DateOnly.FromDateTime(DateTime.Today.AddDays(7));
 
     private IBrowserFile? _guideFile;
 
@@ -528,7 +529,7 @@ else
             {
                 Title = _createTitle.Trim(),
                 GroupId = groupId,
-                Deadline = _createDeadline
+                Deadline = _createDeadlineDate.ToDateTime(TimeOnly.MinValue)
             });
 
             Toast.ShowSuccess("Exam created.");

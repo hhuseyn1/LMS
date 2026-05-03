@@ -1,11 +1,11 @@
 using LMS.Application.Interfaces;
+using LMS.Application.Services;
 using LMS.Application.Settings;
 using LMS.Domain.Enums;
 using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
 using LMS.Infrastructure.Context;
 using LMS.Infrastructure.Extensions;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using System.ComponentModel.DataAnnotations;
@@ -14,11 +14,11 @@ namespace LMS.Infrastructure.Services;
 
 public class UserService(
     ApplicationDbContext context,
-    IWebHostEnvironment env,
+    IFileStorageService fileStorage,
     IOptionsSnapshot<FileUploadSettings> fileUploadOptions) : IUserService
 {
     private readonly ApplicationDbContext _context = context;
-    private readonly IWebHostEnvironment _env = env;
+    private readonly IFileStorageService _fileStorage = fileStorage;
     private readonly FileUploadSettings _fileUpload = fileUploadOptions.Value;
 
     public async Task<UserModel> GetUserAsync(Guid userId)
@@ -79,29 +79,12 @@ public class UserService(
         if (length > _fileUpload.MaxPhotoBytes)
             throw new ValidationException($"Image size cannot exceed {_fileUpload.MaxPhotoBytes / (1024 * 1024)} MB.");
 
-        var uniqueFileName = $"{userId}_{DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours):yyyyMMddHHmmss}{extension}";
-
-        var webRoot = _env.WebRootPath ?? Path.Combine(_env.ContentRootPath, "wwwroot");
-        var uploadsFolder = Path.Combine(webRoot, "uploads", "photos");
-
-        if (!Directory.Exists(uploadsFolder))
-            Directory.CreateDirectory(uploadsFolder);
+        var storedOriginalName = $"{userId}_{DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours):yyyyMMddHHmmss}{extension}";
 
         if (!string.IsNullOrEmpty(user.PhotoUrl))
-        {
-            var oldFilePath = Path.Combine(webRoot, user.PhotoUrl.TrimStart('/'));
-            if (File.Exists(oldFilePath))
-                File.Delete(oldFilePath);
-        }
+            _fileStorage.Delete(user.PhotoUrl);
 
-        var filePath = Path.Combine(uploadsFolder, uniqueFileName);
-
-        await using var fileStream = new FileStream(filePath, FileMode.Create);
-        await photo.CopyToAsync(fileStream);
-
-        var photoUrl = $"/uploads/photos/{uniqueFileName}";
-
-        user.PhotoUrl = photoUrl;
+        user.PhotoUrl = await _fileStorage.SaveAsync(photo, "uploads/photos", storedOriginalName);
         await _context.SaveChangesAsync();
     }
 
@@ -113,14 +96,8 @@ public class UserService(
         if (string.IsNullOrEmpty(user.PhotoUrl))
             return;
 
-        var fileName = Path.GetFileName(user.PhotoUrl);
-        var webRoot = _env.WebRootPath ?? Path.Combine(_env.ContentRootPath, "wwwroot");
-        var uploadsFolder = Path.Combine(webRoot, "uploads", "photos");
-        var filePath = Path.Combine(uploadsFolder, fileName);
-
-        if (File.Exists(filePath))
-            File.Delete(filePath);
-
+        if (!string.IsNullOrEmpty(user.PhotoUrl))
+            _fileStorage.Delete(user.PhotoUrl);
         user.PhotoUrl = null;
         await _context.SaveChangesAsync();
     }

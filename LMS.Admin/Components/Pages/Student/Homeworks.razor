@@ -68,7 +68,7 @@ else
                         <p class="mb-1"><small class="text-muted">Group:</small> @homework.GroupName</p>
                         <p class="mb-1 @(isExpired ? "text-danger" : "")">
                             <small class="text-muted">Deadline:</small>
-                            @homework.Deadline.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
+                            @homework.Deadline.ToString("dd.MM.yyyy")
                             @if (isExpired)
                             {
                                 <span class="badge bg-danger ms-1">Overdue</span>

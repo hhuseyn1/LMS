@@ -5,7 +5,9 @@ using FluentValidation;
 using FluentValidation.AspNetCore;
 using LMS.API.Configs;
 using LMS.API.Middlewares;
+using LMS.API.Services;
 using LMS.Application.Interfaces;
+using LMS.Application.Services;
 using LMS.Application.Settings;
 using LMS.Application.Validators;
 using LMS.Domain.Enums;
@@ -38,11 +40,11 @@ var appSection = builder.Configuration.GetSection(nameof(ApiSettings));
 builder.Services.Configure<ApiSettings>(appSection);
 var appSettings = appSection.Get<ApiSettings>();
 
-builder.Services.Configure<GradingSettings>(builder.Configuration.GetSection("Grading"));
-builder.Services.Configure<PaginationSettings>(builder.Configuration.GetSection("Pagination"));
-builder.Services.Configure<FileUploadSettings>(builder.Configuration.GetSection("FileUpload"));
+builder.Services.Configure<GradingSettings>(builder.Configuration.GetSection("App:Grading"));
+builder.Services.Configure<PaginationSettings>(builder.Configuration.GetSection("App:Pagination"));
+builder.Services.Configure<FileUploadSettings>(builder.Configuration.GetSection("App:FileUpload"));
+builder.Services.Configure<DashboardSettings>(builder.Configuration.GetSection("App:Dashboard"));
 builder.Services.Configure<AuthSettings>(builder.Configuration.GetSection("Auth"));
-builder.Services.Configure<DashboardSettings>(builder.Configuration.GetSection("Dashboard"));
 
 if (string.IsNullOrWhiteSpace(appSettings?.ElasticsearchBaseAddress))
     throw new MissingSettingException(nameof(appSettings.ElasticsearchBaseAddress));
@@ -69,6 +71,7 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
     )
 );
 
+builder.Services.AddScoped<IFileStorageService, LocalDiskFileStorageService>();
 builder.Services.AddInfrastructureServices();
 builder.Services.AddValidatorsFromAssembly(typeof(CreateStudentRequestValidator).Assembly);
 builder.Services.AddFluentValidationAutoValidation();
