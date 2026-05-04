@@ -1,4 +1,5 @@
-﻿using LMS.Domain.Entities;
+﻿using LMS.Application.Helpers;
+using LMS.Domain.Entities;
 using LMS.Domain.Models;
 
 namespace LMS.Infrastructure.Extensions;
@@ -16,8 +17,8 @@ public static class StudentExtensions
         PhotoUrl = student.PhotoUrl ?? "",
         GroupId = student.GroupId,
         GroupName = student.Group?.Name,
-        Created = student.Created,
-        Disabled = student.Disabled,
-        GraduatedAt = student.GraduatedAt
+        Created = BakuTimeConverter.ToBaku(student.Created),
+        Disabled = BakuTimeConverter.ToBaku(student.Disabled),
+        GraduatedAt = BakuTimeConverter.ToBaku(student.GraduatedAt),
     };
 }

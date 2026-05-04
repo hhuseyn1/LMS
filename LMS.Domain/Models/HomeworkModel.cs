@@ -25,4 +25,5 @@ public class HomeworkModel
     public bool IsSubmitted { get; set; }
     public SubmissionStatus? MySubmissionStatus { get; set; }
     public int? MyGrade { get; set; }
+    public bool IsExpired { get; set; }
 }

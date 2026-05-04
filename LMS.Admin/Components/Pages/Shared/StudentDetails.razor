@@ -415,7 +415,7 @@ else
             await Task.WhenAll(examsTask, subsTask);
 
             var exams = (await examsTask).Items.ToList();
-            var subsByExam = (await subsTask).Items.GroupBy(s => s.ExamId).ToDictionary(g => g.Key, g => g.First());
+            var subsByExam = (await subsTask).Items.GroupBy(student => student.ExamId).ToDictionary(g => g.Key, g => g.First());
 
             _adminExamRows = exams
                 .OrderBy(e => e.Deadline)

@@ -1,6 +1,4 @@
-﻿using LMS.Domain.Models;
-
-namespace LMS.Domain.Entities;
+﻿namespace LMS.Domain.Entities;
 
 public class Homework : BaseEntity
 {
@@ -24,7 +22,7 @@ public class Homework : BaseEntity
         GroupId = groupId;
         LessonId = lessonId;
         CreatedByTeacherId = createdByTeacherId;
-        Created = DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
+        Created = DateTime.UtcNow;
     }
 
     public Guid Id { get; set; }

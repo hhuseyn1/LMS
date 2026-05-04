@@ -1,5 +1,5 @@
+using LMS.Application.Constants;
 using LMS.Application.Interfaces;
-using LMS.Application.Settings;
 using LMS.Domain.Entities;
 using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
@@ -7,7 +7,6 @@ using LMS.Domain.Models.Requests;
 using LMS.Infrastructure.Context;
 using LMS.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 using Npgsql.EntityFrameworkCore.PostgreSQL;
 using System.Linq.Expressions;
 using System.Reflection;
@@ -16,16 +15,14 @@ namespace LMS.Infrastructure.Services;
 
 public class TeacherService(
     ApplicationDbContext context,
-    IPasswordService passwordService,
-    IOptionsSnapshot<PaginationSettings> paginationOptions) : ITeacherService
+    IPasswordService passwordService) : ITeacherService
 {
     private readonly ApplicationDbContext _context = context;
     private readonly IPasswordService _passwordService = passwordService;
-    private readonly PaginationSettings _pagination = paginationOptions.Value;
 
     public async Task<Page<TeacherModel>> GetTeachersAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false)
     {
-        take = Math.Clamp(take, 0, _pagination.MaxPageSize);
+        take = Math.Clamp(take, 0, AppConstants.MaxPageSize);
 
         if (take == 0)
             return new Page<TeacherModel>();

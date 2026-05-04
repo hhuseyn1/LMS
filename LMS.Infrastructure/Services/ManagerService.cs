@@ -1,5 +1,5 @@
+using LMS.Application.Constants;
 using LMS.Application.Interfaces;
-using LMS.Application.Settings;
 using LMS.Domain.Entities;
 using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
@@ -7,22 +7,19 @@ using LMS.Domain.Models.Requests;
 using LMS.Infrastructure.Context;
 using LMS.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 
 namespace LMS.Infrastructure.Services;
 
 public class ManagerService(
     ApplicationDbContext context,
-    IPasswordService passwordService,
-    IOptionsSnapshot<PaginationSettings> paginationOptions) : IManagerService
+    IPasswordService passwordService) : IManagerService
 {
     private readonly ApplicationDbContext _context = context;
     private readonly IPasswordService _passwordService = passwordService;
-    private readonly PaginationSettings _pagination = paginationOptions.Value;
 
     public async Task<Page<ManagerModel>> GetManagersAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false)
     {
-        take = Math.Clamp(take, 0, _pagination.MaxPageSize);
+        take = Math.Clamp(take, 0, AppConstants.MaxPageSize);
 
         if (take == 0)
             return new Page<ManagerModel>();

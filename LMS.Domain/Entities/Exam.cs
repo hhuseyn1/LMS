@@ -1,5 +1,3 @@
-using LMS.Domain.Models;
-
 namespace LMS.Domain.Entities;
 
 public class Exam : BaseEntity
@@ -17,7 +15,7 @@ public class Exam : BaseEntity
         GroupId = groupId;
         Deadline = deadline;
         CreatedByUserId = createdByUserId;
-        Created = DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
+        Created = DateTime.UtcNow;
     }
 
     public Guid Id { get; set; }

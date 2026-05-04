@@ -1,5 +1,5 @@
+using LMS.Application.Constants;
 using LMS.Application.Interfaces;
-using LMS.Application.Settings;
 using LMS.Domain.Entities;
 using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
@@ -7,20 +7,17 @@ using LMS.Domain.Models.Requests;
 using LMS.Infrastructure.Context;
 using LMS.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 
 namespace LMS.Infrastructure.Services;
 
 public class GroupService(
-    ApplicationDbContext context,
-    IOptionsSnapshot<PaginationSettings> paginationOptions) : IGroupService
+    ApplicationDbContext context) : IGroupService
 {
     private readonly ApplicationDbContext _context = context;
-    private readonly PaginationSettings _pagination = paginationOptions.Value;
 
     public async Task<Page<GroupModel>> GetGroupsAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false)
     {
-        take = Math.Clamp(take, 0, _pagination.MaxPageSize);
+        take = Math.Clamp(take, 0, AppConstants.MaxPageSize);
 
         if (take == 0)
             return new Page<GroupModel>();
@@ -75,7 +72,7 @@ public class GroupService(
 
     public async Task<Page<GroupModel>> GetTeacherGroupsAsync(Guid teacherId, int skip = 0, int take = 15)
     {
-        take = Math.Clamp(take, 0, _pagination.MaxPageSize);
+        take = Math.Clamp(take, 0, AppConstants.MaxPageSize);
         
         if (take == 0) 
             return new Page<GroupModel>();
@@ -113,7 +110,7 @@ public class GroupService(
 
     public async Task<Page<StudentModel>> GetGroupStudentsAsync(Guid groupId, int skip = 0, int take = 15, string? search = null, string? orderBy = null, bool isDescending = false)
     {
-        take = Math.Clamp(take, 0, _pagination.MaxPageSize);
+        take = Math.Clamp(take, 0, AppConstants.MaxPageSize);
 
         if (take == 0)
             return new Page<StudentModel>();

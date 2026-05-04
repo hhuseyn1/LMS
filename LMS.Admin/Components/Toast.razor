@@ -42,14 +42,14 @@
             StateHasChanged();
 
             await Task.Delay(duration);
-            _toasts.RemoveAll(t => t.Id == toast.Id);
+            _toasts.RemoveAll(teacher => teacher.Id == toast.Id);
             StateHasChanged();
         });
     }
 
     private void Remove(ToastModel toast)
     {
-        _toasts.RemoveAll(t => t.Id == toast.Id);
+        _toasts.RemoveAll(teacher => teacher.Id == toast.Id);
         StateHasChanged();
     }
 

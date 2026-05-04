@@ -21,4 +21,7 @@ public class ExamModel
 
     [JsonPropertyName("Created")]
     public DateTime Created { get; set; }
+
+    [JsonPropertyName("IsPastDeadline")]
+    public bool IsPastDeadline { get; set; }
 }

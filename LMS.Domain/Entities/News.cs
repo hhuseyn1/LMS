@@ -1,5 +1,4 @@
 ﻿using LMS.Domain.Enums;
-using LMS.Domain.Models;
 
 namespace LMS.Domain.Entities;
 
@@ -17,7 +16,7 @@ public class News : BaseEntity
         Description = description;
         Banner = banner;
         Type = type;
-        Created = DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
+        Created = DateTime.UtcNow;
     }
 
     public Guid Id { get; set; }

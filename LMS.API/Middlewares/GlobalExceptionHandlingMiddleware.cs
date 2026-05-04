@@ -40,6 +40,11 @@ public class GlobalExceptionHandlingMiddleware(
             LogWarning(_logger, ex);
             await WriteErrorAsync(context, StatusCodes.Status404NotFound, ex.Message);
         }
+        catch (FileNotFoundException ex)
+        {
+            LogWarning(_logger, ex);
+            await WriteErrorAsync(context, StatusCodes.Status404NotFound, "File not found");
+        }
         catch (AlreadyExistsException ex)
         {
             LogWarning(_logger, ex);

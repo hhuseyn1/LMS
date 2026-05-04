@@ -1,4 +1,5 @@
-﻿using LMS.Domain.Entities;
+﻿using LMS.Application.Helpers;
+using LMS.Domain.Entities;
 using LMS.Domain.Models;
 
 namespace LMS.Infrastructure.Extensions;
@@ -12,6 +13,6 @@ public static class NewsExtensions
         Type = news.Type,
         Description = news.Description,
         Banner = news.Banner,
-        Created = news.Created
+        Created = BakuTimeConverter.ToBaku(news.Created),
     };
 }

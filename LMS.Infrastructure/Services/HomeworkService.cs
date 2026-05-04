@@ -1,4 +1,5 @@
 using LMS.Application.Helpers;
+using LMS.Application.Constants;
 using LMS.Application.Interfaces;
 using LMS.Application.Models.Requests;
 using LMS.Application.Services;
@@ -10,23 +11,19 @@ using LMS.Domain.Models.Requests;
 using LMS.Infrastructure.Context;
 using LMS.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
-using LMS.Application.Settings;
-using Microsoft.Extensions.Options;
 
 namespace LMS.Infrastructure.Services;
 
 public class HomeworkService(
     ApplicationDbContext context,
-    IFileStorageService fileStorage,
-    IOptionsSnapshot<PaginationSettings> paginationOptions) : IHomeworkService
+    IFileStorageService fileStorage) : IHomeworkService
 {
     private readonly ApplicationDbContext _context = context;
     private readonly IFileStorageService _fileStorage = fileStorage;
-    private readonly PaginationSettings _pagination = paginationOptions.Value;
 
     public async Task<Page<HomeworkModel>> GetHomeworksAsync(int skip = 0, int take = 15, Guid? groupId = null, Guid? lessonId = null, bool? activeOnly = null)
     {
-        take = Math.Clamp(take, 0, _pagination.MaxPageSize);
+        take = Math.Clamp(take, 0, AppConstants.MaxPageSize);
         if (take == 0) return new Page<HomeworkModel>();
 
         var query = _context.Homeworks
@@ -43,7 +40,7 @@ public class HomeworkService(
             query = query.Where(homework => homework.LessonId == lessonId.Value);
 
         if (activeOnly == true)
-            query = query.Where(homework => homework.Deadline > DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours));
+            query = query.Where(homework => homework.Deadline > DateTime.UtcNow);
 
         var count = await query.CountAsync();
 
@@ -76,7 +73,7 @@ public class HomeworkService(
 
     public async Task<Page<HomeworkModel>> GetHomeworksForTeacherAsync(Guid teacherId, int skip = 0, int take = 15, Guid? groupId = null, bool? activeOnly = null)
     {
-        take = Math.Clamp(take, 0, _pagination.MaxPageSize);
+        take = Math.Clamp(take, 0, AppConstants.MaxPageSize);
 
         if (take == 0)
             return new Page<HomeworkModel>();
@@ -106,7 +103,7 @@ public class HomeworkService(
         }
 
         if (activeOnly == true)
-            query = query.Where(homework => homework.Deadline > DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours));
+            query = query.Where(homework => homework.Deadline > DateTime.UtcNow);
 
         var count = await query.CountAsync();
 
@@ -186,7 +183,7 @@ public class HomeworkService(
             homework.Banner = await SaveBannerAsync(request.Banner, request.BannerFileName);
         }
 
-        homework.Modified = DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
+        homework.Modified = DateTime.UtcNow;
 
         await _context.SaveChangesAsync();
     }
@@ -212,7 +209,7 @@ public class HomeworkService(
 
     public async Task<Page<HomeworkSubmissionModel>> GetSubmissionsAsync(Guid homeworkId, int skip = 0, int take = 15, SubmissionStatus? status = null)
     {
-        take = Math.Clamp(take, 0, _pagination.MaxPageSize);
+        take = Math.Clamp(take, 0, AppConstants.MaxPageSize);
         if (take == 0) return new Page<HomeworkSubmissionModel>();
 
         var query = _context.HomeworkSubmissions
@@ -270,7 +267,7 @@ public class HomeworkService(
                 existingSubmission.GradedByTeacherId = null;
                 existingSubmission.RejectionReason = null;
                 existingSubmission.RejectedAt = null;
-                existingSubmission.Modified = DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
+                existingSubmission.Modified = DateTime.UtcNow;
 
                 await _context.SaveChangesAsync();
                 return existingSubmission.Id;
@@ -281,7 +278,7 @@ public class HomeworkService(
             }
         }
 
-        if (DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours) > homework.Deadline)
+        if (DateTime.UtcNow > homework.Deadline)
             throw new ParameterValidationException("Deadline has passed");
 
         if (request.File is null)
@@ -305,9 +302,9 @@ public class HomeworkService(
         submission.Point = request.Point!.Value;
         submission.TeacherNote = request.Note;
         submission.Status = SubmissionStatus.Graded;
-        submission.GradedAt = DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
+        submission.GradedAt = DateTime.UtcNow;
         submission.GradedByTeacherId = teacherId;
-        submission.Modified = DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
+        submission.Modified = DateTime.UtcNow;
 
         await _context.SaveChangesAsync();
     }
@@ -320,12 +317,12 @@ public class HomeworkService(
 
         submission.Status = SubmissionStatus.Rejected;
         submission.RejectionReason = request.Reason;
-        submission.RejectedAt = DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
+        submission.RejectedAt = DateTime.UtcNow;
         submission.Point = null;
         submission.TeacherNote = null;
         submission.GradedAt = null;
         submission.GradedByTeacherId = teacherId;
-        submission.Modified = DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
+        submission.Modified = DateTime.UtcNow;
 
         await _context.SaveChangesAsync();
     }
@@ -400,7 +397,7 @@ public class HomeworkService(
 
     public async Task<Page<HomeworkModel>> GetHomeworksForStudentAsync(Guid studentId, int skip = 0, int take = 15, bool? pendingOnly = null)
     {
-        take = Math.Clamp(take, 0, _pagination.MaxPageSize);
+        take = Math.Clamp(take, 0, AppConstants.MaxPageSize);
         if (take == 0) return new Page<HomeworkModel>();
 
         var student = await _context.Students.FirstOrDefaultAsync(student => student.Id == studentId)

@@ -1,7 +1,6 @@
 using LMS.Admin;
 using LMS.Admin.Configs;
 using LMS.Admin.Settings;
-using LMS.Application.Settings;
 using LMS.Domain.Exceptions;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
@@ -16,9 +15,6 @@ var settings = section.Get<ApplicationSettings>();
 
 if (string.IsNullOrWhiteSpace(settings?.ApiBaseAddress))
     throw new MissingSettingException(nameof(ApplicationSettings.ApiBaseAddress));
-
-builder.Services.Configure<AuthSettings>(builder.Configuration.GetSection("Auth"));
-builder.Services.Configure<FileUploadSettings>(builder.Configuration.GetSection("FileUpload"));
 
 builder.Services.AddAuthorizationCore();
 

@@ -1,6 +1,4 @@
-﻿using LMS.Domain.Models;
-
-namespace LMS.Domain.Entities;
+﻿namespace LMS.Domain.Entities;
 
 public class Group : BaseEntity
 {
@@ -18,7 +16,7 @@ public class Group : BaseEntity
     public Group(string name) : this()
     {
         Name = name;
-        Created = DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
+        Created = DateTime.UtcNow;
     }
 
     public Guid Id { get; set; }

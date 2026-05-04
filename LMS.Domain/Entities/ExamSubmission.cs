@@ -1,5 +1,3 @@
-using LMS.Domain.Models;
-
 namespace LMS.Domain.Entities;
 
 public class ExamSubmission : BaseEntity
@@ -18,8 +16,8 @@ public class ExamSubmission : BaseEntity
         StudentId = studentId;
         FilePath = filePath;
         Note = note;
-        SubmittedAt = DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
-        Created = DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
+        SubmittedAt = DateTime.UtcNow;
+        Created = DateTime.UtcNow;
     }
 
     public Guid Id { get; set; }

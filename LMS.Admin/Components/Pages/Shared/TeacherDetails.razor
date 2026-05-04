@@ -270,7 +270,7 @@ else
 
             var allGroups = page.Items.ToList();
             var assigned = allGroups
-                .Where(g => g.Teachers != null && g.Teachers.Any(t => t.Id == TeacherId))
+                .Where(g => g.Teachers != null && g.Teachers.Any(teacher => teacher.Id == TeacherId))
                 .ToList();
 
             var assignedIds = assigned.Select(g => g.Id).ToHashSet();

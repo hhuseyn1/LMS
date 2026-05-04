@@ -23,7 +23,7 @@ public class ExamService(
     public async Task<Guid> CreateExamAsync(CreateExamRequest request, Guid createdByUserId)
     {
         var deadlineUtc = ToUtc(DeadlineHelper.ToEndOfDay(request.Deadline));
-        if (deadlineUtc <= DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours))
+        if (deadlineUtc <= DateTime.UtcNow)
             throw new ParameterValidationException("Deadline must be in the future.");
 
         var creator = await _context.Users.AsNoTracking()
@@ -77,7 +77,7 @@ public class ExamService(
         if (student.GroupId is null || student.GroupId != exam.GroupId)
             throw new UnauthorizedAccessException("Student does not belong to this exam's group.");
 
-        var now = DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
+        var now = DateTime.UtcNow;
         var existing = await _context.ExamSubmissions
             .FirstOrDefaultAsync(submission => submission.ExamId == examId && submission.StudentId == studentId);
 
@@ -89,7 +89,7 @@ public class ExamService(
             if (!string.IsNullOrEmpty(existing.FilePath))
                 _fileStorage.Delete(existing.FilePath);
 
-            existing.FilePath = await _fileStorage.SaveAsync(fileStream, fileName, "uploads/exam-submissions");
+            existing.FilePath = await _fileStorage.SaveAsync(fileStream, "uploads/exam-submissions", fileName);
             existing.Note = note;
             existing.SubmittedAt = now;
             await _context.SaveChangesAsync();
@@ -99,7 +99,7 @@ public class ExamService(
         if (now > exam.Deadline)
             throw new ParameterValidationException("The deadline has passed.");
 
-        var path = await _fileStorage.SaveAsync(fileStream, fileName, "uploads/exam-submissions");
+        var path = await _fileStorage.SaveAsync(fileStream, "uploads/exam-submissions", fileName);
         var submission = new ExamSubmission(examId, studentId, path, note);
         _context.ExamSubmissions.Add(submission);
         await _context.SaveChangesAsync();
@@ -122,7 +122,7 @@ public class ExamService(
         submission.Grade = request.Grade;
         submission.TeacherNote = request.TeacherNote;
         submission.GradedByTeacherId = teacherId;
-        submission.GradedAt = DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
+        submission.GradedAt = DateTime.UtcNow;
         await _context.SaveChangesAsync();
     }
 

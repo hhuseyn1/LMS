@@ -1,3 +1,4 @@
+using LMS.Application.Helpers;
 using LMS.Domain.Entities;
 using LMS.Domain.Models;
 
@@ -5,27 +6,36 @@ namespace LMS.Infrastructure.Extensions;
 
 public static class ExamExtensions
 {
-    public static ExamModel MapToModel(this Exam exam) => new()
+    public static ExamModel MapToModel(this Exam exam)
     {
-        Id = exam.Id,
-        Title = exam.Title,
-        GroupId = exam.GroupId,
-        Deadline = exam.Deadline,
-        HasProjectGuide = !string.IsNullOrEmpty(exam.ExamProjectGuidePath),
-        Created = exam.Created
-    };
+        var deadlineUtc = exam.Deadline;
 
-    public static ExamSubmissionModel MapToModel(this ExamSubmission submission) => new()
+        return new ExamModel
+        {
+            Id = exam.Id,
+            Title = exam.Title,
+            GroupId = exam.GroupId,
+            Deadline = BakuTimeConverter.ToBaku(deadlineUtc),
+            HasProjectGuide = !string.IsNullOrEmpty(exam.ExamProjectGuidePath),
+            Created = BakuTimeConverter.ToBaku(exam.Created),
+            IsPastDeadline = DateTime.UtcNow > deadlineUtc,
+        };
+    }
+
+    public static ExamSubmissionModel MapToModel(this ExamSubmission submission)
     {
-        Id = submission.Id,
-        ExamId = submission.ExamId,
-        StudentId = submission.StudentId,
-        StudentFullName = submission.Student != null
-            ? $"{submission.Student.Name} {submission.Student.Surname}"
-            : null,
-        SubmittedAt = submission.SubmittedAt,
-        Grade = submission.Grade,
-        TeacherNote = submission.TeacherNote,
-        GradedAt = submission.GradedAt
-    };
+        return new ExamSubmissionModel
+        {
+            Id = submission.Id,
+            ExamId = submission.ExamId,
+            StudentId = submission.StudentId,
+            StudentFullName = submission.Student != null
+                ? $"{submission.Student.Name} {submission.Student.Surname}"
+                : null,
+            SubmittedAt = BakuTimeConverter.ToBaku(submission.SubmittedAt),
+            Grade = submission.Grade,
+            TeacherNote = submission.TeacherNote,
+            GradedAt = BakuTimeConverter.ToBaku(submission.GradedAt),
+        };
+    }
 }

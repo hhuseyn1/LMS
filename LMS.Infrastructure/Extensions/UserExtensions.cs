@@ -1,4 +1,5 @@
-﻿using LMS.Domain.Entities;
+﻿using LMS.Application.Helpers;
+using LMS.Domain.Entities;
 using LMS.Domain.Models;
 
 namespace LMS.Infrastructure.Extensions;
@@ -15,7 +16,7 @@ public static class UserExtensions
         Email = user.Email,
         PhoneNumber = user.PhoneNumber,
         Role = user.Role,
-        Disabled = user.Disabled
+        Disabled = BakuTimeConverter.ToBaku(user.Disabled),
     };
 
     public static UserProfileModel MapToProfileModel(this User user)
@@ -30,7 +31,7 @@ public static class UserExtensions
             PhoneNumber = user.PhoneNumber,
             PhotoUrl = user.PhotoUrl,
             Role = user.Role,
-            Disabled = user.Disabled
+            Disabled = BakuTimeConverter.ToBaku(user.Disabled),
         };
 
         switch (user)
@@ -45,7 +46,7 @@ public static class UserExtensions
                     .Select(group => new GroupShortModel
                     {
                         Id = group.Id,
-                        Name = group.Name
+                        Name = group.Name,
                     })
                     .ToList() ?? [];
                 break;

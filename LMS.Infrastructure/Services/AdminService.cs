@@ -1,35 +1,28 @@
+using LMS.Application.Constants;
 using LMS.Application.Interfaces;
-using LMS.Application.Settings;
 using LMS.Domain.Entities;
 using LMS.Domain.Models;
 using LMS.Infrastructure.Context;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 
 namespace LMS.Infrastructure.Services;
 
 public class AdminService(
-    ApplicationDbContext context,
-    IOptionsSnapshot<DashboardSettings> dashboardOptions) : IAdminService
+    ApplicationDbContext context) : IAdminService
 {
     private readonly ApplicationDbContext _context = context;
-    private readonly DashboardSettings _dashboard = dashboardOptions.Value;
 
     public async Task<AdminDashboardStatsModel> GetDashboardStatsAsync(int months = 6)
     {
         if (months <= 0)
-            months = _dashboard.DefaultMonths;
+            months = AppConstants.DashboardDefaultMonths;
 
-        if (months > _dashboard.MaxMonths)
-            months = _dashboard.MaxMonths;
+        if (months > AppConstants.DashboardMaxMonths)
+            months = AppConstants.DashboardMaxMonths;
 
-        var now = DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
-        var fromDate = new DateTime(
-            now.Year,
-            now.Month,
-            1, 0, 0, 0,
-            DateTimeKind.Utc
-        ).AddMonths(-(months - 1));
+        var nowUtc = DateTime.UtcNow;
+        var firstOfUtcMonth = new DateTime(nowUtc.Year, nowUtc.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        var fromDate = firstOfUtcMonth.AddMonths(-(months - 1));
 
         var totalStudents = await _context.Students.CountAsync();
         var totalTeachers = await _context.Teachers.CountAsync();

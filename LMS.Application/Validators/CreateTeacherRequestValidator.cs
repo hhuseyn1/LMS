@@ -1,21 +1,18 @@
 using FluentValidation;
-using LMS.Application.Settings;
+using LMS.Application.Constants;
 using LMS.Domain.Models.Requests;
-using Microsoft.Extensions.Options;
 
 namespace LMS.Application.Validators;
 
 public class CreateTeacherRequestValidator : AbstractValidator<CreateTeacherRequest>
 {
-    public CreateTeacherRequestValidator(IOptions<AuthSettings> authOptions)
+    public CreateTeacherRequestValidator()
     {
-        var minPasswordLength = authOptions.Value.MinPasswordLength;
-
         RuleFor(request => request.Name).NotEmpty();
         RuleFor(request => request.Surname).NotEmpty();
         RuleFor(request => request.Email).NotEmpty().EmailAddress();
         RuleFor(request => request.Password)
             .NotEmpty()
-            .MinimumLength(minPasswordLength);
+            .MinimumLength(AppConstants.MinPasswordLength);
     }
 }

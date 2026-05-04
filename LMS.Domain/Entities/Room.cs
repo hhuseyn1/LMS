@@ -1,6 +1,4 @@
-﻿using LMS.Domain.Models;
-
-namespace LMS.Domain.Entities;
+﻿namespace LMS.Domain.Entities;
 
 public class Room : BaseEntity
 {
@@ -13,7 +11,7 @@ public class Room : BaseEntity
     public Room(string name) : this()
     {
         Name = name;
-        Created = DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
+        Created = DateTime.UtcNow;
         IsAvailable = true;
     }
 

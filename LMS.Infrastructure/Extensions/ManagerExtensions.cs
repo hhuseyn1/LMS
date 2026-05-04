@@ -1,4 +1,5 @@
-﻿using LMS.Domain.Entities;
+﻿using LMS.Application.Helpers;
+using LMS.Domain.Entities;
 using LMS.Domain.Models;
 
 namespace LMS.Infrastructure.Extensions;
@@ -13,6 +14,6 @@ public static class ManagerExtensions
         Patronymic = manager.Patronymic ?? "",
         Email = manager.Email,
         PhoneNumber = manager.PhoneNumber ?? "",
-        Created = manager.Created
+        Created = BakuTimeConverter.ToBaku(manager.Created),
     };
 }

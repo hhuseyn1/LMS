@@ -1,5 +1,4 @@
 using LMS.Domain.Enums;
-using LMS.Domain.Models;
 
 namespace LMS.Domain.Entities;
 
@@ -20,7 +19,7 @@ public abstract class User : BaseEntity
         Surname = surname;
         Email = email;
         Password = password;
-        Created = DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours);
+        Created = DateTime.UtcNow;
     }
 
     public Guid Id { get; set; }

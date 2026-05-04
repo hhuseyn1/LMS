@@ -20,7 +20,7 @@ public class HomeworkDetailModel
     public string? CreatedByTeacherName { get; set; }
     public DateTime Created { get; set; }
     public DateTime? Modified { get; set; }
-    public bool IsExpired => DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours) > Deadline;
+    public bool IsExpired { get; set; }
     public List<HomeworkSubmissionModel> Submissions { get; set; } = [];
     public int TotalStudentsInGroup { get; set; }
     public int TotalSubmissions => Submissions.Count;

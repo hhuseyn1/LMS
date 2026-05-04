@@ -1,25 +1,21 @@
+using LMS.Application.Constants;
 using LMS.Application.Interfaces;
 using LMS.Application.Services;
-using LMS.Application.Settings;
 using LMS.Domain.Enums;
 using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
 using LMS.Infrastructure.Context;
 using LMS.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
-using System.ComponentModel.DataAnnotations;
 
 namespace LMS.Infrastructure.Services;
 
 public class UserService(
     ApplicationDbContext context,
-    IFileStorageService fileStorage,
-    IOptionsSnapshot<FileUploadSettings> fileUploadOptions) : IUserService
+    IFileStorageService fileStorage) : IUserService
 {
     private readonly ApplicationDbContext _context = context;
     private readonly IFileStorageService _fileStorage = fileStorage;
-    private readonly FileUploadSettings _fileUpload = fileUploadOptions.Value;
 
     public async Task<UserModel> GetUserAsync(Guid userId)
     {
@@ -74,12 +70,12 @@ public class UserService(
         var extension = Path.GetExtension(fileName).ToLowerInvariant();
 
         if (!allowedExtensions.Contains(extension))
-            throw new ValidationException("Only JPG, PNG, and WebP formats are supported.");
+            throw new ParameterValidationException(nameof(photo), "Only JPG, PNG, and WebP formats are supported.");
 
-        if (length > _fileUpload.MaxPhotoBytes)
-            throw new ValidationException($"Image size cannot exceed {_fileUpload.MaxPhotoBytes / (1024 * 1024)} MB.");
+        if (length > AppConstants.MaxPhotoBytes)
+            throw new ParameterValidationException(nameof(photo), $"Image size cannot exceed {AppConstants.MaxPhotoBytes / (1024 * 1024)} MB.");
 
-        var storedOriginalName = $"{userId}_{DateTime.UtcNow.AddHours(Localization.TimeZoneOffsetHours):yyyyMMddHHmmss}{extension}";
+        var storedOriginalName = $"{userId}_{DateTime.UtcNow:yyyyMMddHHmmss}{extension}";
 
         if (!string.IsNullOrEmpty(user.PhotoUrl))
             _fileStorage.Delete(user.PhotoUrl);
@@ -128,6 +124,4 @@ public class UserService(
             .Where(session => session.UserId == userId)
             .ExecuteDeleteAsync();
     }
-
-   
 }

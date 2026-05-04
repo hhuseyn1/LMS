@@ -1,9 +1,8 @@
-﻿using LMS.Application.Settings;
+﻿using LMS.Application.Constants;
 using LMS.Domain.Interfaces;
 using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
 using LMS.Domain.Models.Responses;
-using Microsoft.Extensions.Options;
 using System.Net.Http.Json;
 using System.Text.Json;
 
@@ -13,16 +12,14 @@ public class TokenProvider : ITokenProvider
 {
     private readonly LocalStorage _localStorage;
     private readonly IHttpClientFactory _httpClientFactory;
-    private readonly AuthSettings _authSettings;
     private TokenResponse? _tokens;
 
     private readonly SemaphoreSlim _refreshLock = new(1, 1);
 
-    public TokenProvider(LocalStorage localStorage, IHttpClientFactory httpClientFactory, IOptions<AuthSettings> authOptions)
+    public TokenProvider(LocalStorage localStorage, IHttpClientFactory httpClientFactory)
     {
         _localStorage = localStorage;
         _httpClientFactory = httpClientFactory;
-        _authSettings = authOptions.Value;
     }
 
     public bool IsAuthenticated => _tokens is not null && !string.IsNullOrEmpty(_tokens.AccessToken);
@@ -36,7 +33,7 @@ public class TokenProvider : ITokenProvider
             return null;
         }
 
-        if (_tokens.AccessTokenExpires <= DateTime.UtcNow.AddMinutes(_authSettings.RefreshWindowMinutes))
+        if (_tokens.AccessTokenExpires <= DateTime.UtcNow.AddMinutes(AppConstants.RefreshWindowMinutes))
         {
             var refreshed = await RefreshTokensAsync();
             if (!refreshed)
@@ -53,7 +50,7 @@ public class TokenProvider : ITokenProvider
         {
             _tokens ??= await GetTokensFromStorageAsync();
 
-            if (_tokens?.AccessTokenExpires > DateTime.UtcNow.AddMinutes(_authSettings.RefreshWindowMinutes / 2.0))
+            if (_tokens?.AccessTokenExpires > DateTime.UtcNow.AddMinutes(AppConstants.RefreshWindowMinutes / 2.0))
             {
                 return true;
             }

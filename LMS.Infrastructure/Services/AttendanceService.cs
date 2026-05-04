@@ -1,5 +1,5 @@
+using LMS.Application.Constants;
 using LMS.Application.Interfaces;
-using LMS.Application.Settings;
 using LMS.Domain.Entities;
 using LMS.Domain.Enums;
 using LMS.Domain.Exceptions;
@@ -8,16 +8,13 @@ using LMS.Domain.Models.Requests;
 using LMS.Infrastructure.Context;
 using LMS.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 
 namespace LMS.Infrastructure.Services;
 
 public class AttendanceService(
-    ApplicationDbContext context,
-    IOptionsSnapshot<GradingSettings> gradingOptions) : IAttendanceService
+    ApplicationDbContext context) : IAttendanceService
 {
     private readonly ApplicationDbContext _context = context;
-    private readonly GradingSettings _grading = gradingOptions.Value;
 
     public async Task<TeacherLessonCardModel[]> GetLessonsByDateAsync(Guid teacherId, DateOnly date)
     {
@@ -105,8 +102,8 @@ public class AttendanceService(
         Guid currentUserId,
         bool enforceConductingTeacherValidation)
     {
-        if (request.Mark.HasValue && (request.Mark.Value < _grading.MinMark || request.Mark.Value > _grading.MaxMark))
-            throw new ParameterValidationException($"Mark must be between {_grading.MinMark} and {_grading.MaxMark}.");
+        if (request.Mark.HasValue && (request.Mark.Value < AppConstants.MinMark || request.Mark.Value > AppConstants.MaxMark))
+            throw new ParameterValidationException($"Mark must be between {AppConstants.MinMark} and {AppConstants.MaxMark}.");
 
         var lesson = await _context.Lessons
             .AsNoTracking()

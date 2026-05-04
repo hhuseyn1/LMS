@@ -1,4 +1,5 @@
-﻿using LMS.Domain.Entities;
+﻿using LMS.Application.Helpers;
+using LMS.Domain.Entities;
 using LMS.Domain.Enums;
 using LMS.Domain.Models;
 
@@ -26,12 +27,14 @@ public static class HomeworkExtensions
             mySubmission = submissions.FirstOrDefault(submission => submission.StudentId == studentId.Value);
         }
 
+        var deadlineUtc = homework.Deadline;
+
         return new HomeworkModel
         {
             Id = homework.Id,
             Title = homework.Title,
             Comment = homework.Comment,
-            Deadline = homework.Deadline,
+            Deadline = BakuTimeConverter.ToBaku(deadlineUtc),
             File = homework.File,
             FileName = GetFileName(homework.File),
             Banner = homework.Banner,
@@ -47,7 +50,7 @@ public static class HomeworkExtensions
                 ? $"{homework.CreatedByTeacher.Name} {homework.CreatedByTeacher.Surname}".Trim()
                 : null,
 
-            Created = homework.Created,
+            Created = BakuTimeConverter.ToBaku(homework.Created),
 
             TotalSubmissions = submissions.Count,
             GradedSubmissions = submissions.Count(submission => submission.Status == SubmissionStatus.Graded),
@@ -56,18 +59,22 @@ public static class HomeworkExtensions
 
             IsSubmitted = mySubmission is not null,
             MySubmissionStatus = mySubmission?.Status,
-            MyGrade = mySubmission?.Point
+            MyGrade = mySubmission?.Point,
+
+            IsExpired = DateTime.UtcNow > deadlineUtc,
         };
     }
 
     public static HomeworkDetailModel MapToDetailModel(this Homework homework)
     {
+        var deadlineUtc = homework.Deadline;
+
         return new HomeworkDetailModel
         {
             Id = homework.Id,
             Title = homework.Title,
             Comment = homework.Comment,
-            Deadline = homework.Deadline,
+            Deadline = BakuTimeConverter.ToBaku(deadlineUtc),
             File = homework.File,
             FileName = GetFileName(homework.File),
             Banner = homework.Banner,
@@ -84,8 +91,10 @@ public static class HomeworkExtensions
                 ? $"{homework.CreatedByTeacher.Name} {homework.CreatedByTeacher.Surname}".Trim()
                 : null,
 
-            Created = homework.Created,
-            Modified = homework.Modified,
+            Created = BakuTimeConverter.ToBaku(homework.Created),
+            Modified = homework.Modified == default ? null : BakuTimeConverter.ToBaku(homework.Modified),
+
+            IsExpired = DateTime.UtcNow > deadlineUtc,
 
             TotalStudentsInGroup = homework.Group?.Students?.Count ?? 0,
 
@@ -101,7 +110,7 @@ public static class HomeworkExtensions
         if (string.IsNullOrEmpty(filePath))
             return null;
 
-        var fileName = Path.GetFileName(filePath);
+        var fileName = Path.GetFileName(filePath.TrimEnd('/'));
 
         var underscoreIndex = fileName.IndexOf('_');
         if (underscoreIndex > 0 && Guid.TryParse(fileName[..underscoreIndex], out _))

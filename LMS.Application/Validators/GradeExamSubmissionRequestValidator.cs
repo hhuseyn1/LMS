@@ -1,18 +1,15 @@
 using FluentValidation;
-using LMS.Application.Settings;
+using LMS.Application.Constants;
 using LMS.Domain.Models.Requests;
-using Microsoft.Extensions.Options;
 
 namespace LMS.Application.Validators;
 
 public class GradeExamSubmissionRequestValidator : AbstractValidator<GradeExamSubmissionRequest>
 {
-    public GradeExamSubmissionRequestValidator(IOptionsSnapshot<GradingSettings> gradingSettingsSnapshot)
+    public GradeExamSubmissionRequestValidator()
     {
-        var grading = gradingSettingsSnapshot.Value;
-
         RuleFor(request => request.Grade)
-            .InclusiveBetween(grading.MinMark, grading.MaxMark)
-            .WithMessage($"Grade must be between {grading.MinMark} and {grading.MaxMark}.");
+            .InclusiveBetween(AppConstants.MinMark, AppConstants.MaxMark)
+            .WithMessage($"Grade must be between {AppConstants.MinMark} and {AppConstants.MaxMark}.");
     }
 }

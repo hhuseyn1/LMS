@@ -8,7 +8,6 @@ using LMS.API.Middlewares;
 using LMS.API.Services;
 using LMS.Application.Interfaces;
 using LMS.Application.Services;
-using LMS.Application.Settings;
 using LMS.Application.Validators;
 using LMS.Domain.Enums;
 using LMS.Domain.Exceptions;
@@ -39,12 +38,6 @@ var authSettings = authSection.Get<AuthenticationSettings>();
 var appSection = builder.Configuration.GetSection(nameof(ApiSettings));
 builder.Services.Configure<ApiSettings>(appSection);
 var appSettings = appSection.Get<ApiSettings>();
-
-builder.Services.Configure<GradingSettings>(builder.Configuration.GetSection("App:Grading"));
-builder.Services.Configure<PaginationSettings>(builder.Configuration.GetSection("App:Pagination"));
-builder.Services.Configure<FileUploadSettings>(builder.Configuration.GetSection("App:FileUpload"));
-builder.Services.Configure<DashboardSettings>(builder.Configuration.GetSection("App:Dashboard"));
-builder.Services.Configure<AuthSettings>(builder.Configuration.GetSection("Auth"));
 
 if (string.IsNullOrWhiteSpace(appSettings?.ElasticsearchBaseAddress))
     throw new MissingSettingException(nameof(appSettings.ElasticsearchBaseAddress));

@@ -1,4 +1,5 @@
-﻿using LMS.Domain.Entities;
+﻿using LMS.Application.Helpers;
+using LMS.Domain.Entities;
 using LMS.Domain.Models;
 
 namespace LMS.Infrastructure.Extensions;
@@ -25,17 +26,17 @@ public static class HomeworkSubmissionExtensions
 
             Point = submission.Point,
             TeacherNote = submission.TeacherNote,
-            GradedAt = submission.GradedAt,
+            GradedAt = BakuTimeConverter.ToBaku(submission.GradedAt),
             GradedByTeacherId = submission.GradedByTeacherId,
             GradedByTeacherName = submission.GradedByTeacher is not null
                 ? $"{submission.GradedByTeacher.Name} {submission.GradedByTeacher.Surname}".Trim()
                 : null,
 
             RejectionReason = submission.RejectionReason,
-            RejectedAt = submission.RejectedAt,
+            RejectedAt = BakuTimeConverter.ToBaku(submission.RejectedAt),
 
-            Created = submission.Created,
-            Modified = submission.Modified
+            Created = BakuTimeConverter.ToBaku(submission.Created),
+            Modified = BakuTimeConverter.ToBaku(submission.Modified),
         };
     }
 
@@ -44,7 +45,7 @@ public static class HomeworkSubmissionExtensions
         if (string.IsNullOrEmpty(filePath))
             return null;
 
-        var fileName = Path.GetFileName(filePath);
+        var fileName = Path.GetFileName(filePath.TrimEnd('/'));
 
         var underscoreIndex = fileName.IndexOf('_');
         if (underscoreIndex > 0 && Guid.TryParse(fileName[..underscoreIndex], out _))

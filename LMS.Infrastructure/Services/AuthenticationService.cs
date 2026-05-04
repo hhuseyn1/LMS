@@ -1,5 +1,4 @@
 using LMS.Application.Interfaces;
-using LMS.Application.Settings;
 using LMS.Domain.Entities;
 using LMS.Domain.Enums;
 using LMS.Domain.Exceptions;
@@ -20,13 +19,11 @@ namespace LMS.Infrastructure.Services;
 public class AuthenticationService(
     ApplicationDbContext context,
     IOptions<AuthenticationSettings> authOptions,
-    IOptionsSnapshot<AuthSettings> authSettingsOptions,
     IStudentService studentService,
     IPasswordService passwordService) : IAuthenticationService
 {
     private readonly ApplicationDbContext _context = context;
     private readonly AuthenticationSettings _settings = authOptions.Value;
-    private readonly AuthSettings _authSettings = authSettingsOptions.Value;
     private readonly IStudentService _studentService = studentService;
     private readonly IPasswordService _passwordService = passwordService;
 
@@ -174,7 +171,7 @@ public class AuthenticationService(
             UserId = user.Id,
             AccessTokenId = Guid.NewGuid(),
             RefreshTokenId = Guid.NewGuid(),
-            Expires = DateTime.UtcNow.AddDays(30)
+            Expires = DateTime.UtcNow.AddDays(_settings.RefreshTokenExpiresInDays)
         };
 
         _context.Sessions.Add(session);
@@ -205,7 +202,7 @@ public class AuthenticationService(
             new Claim(JwtRegisteredClaimNames.Jti, session.RefreshTokenId.ToString()),
         };
 
-        var accessTokenExpires = DateTime.UtcNow.AddMinutes(_authSettings.AccessTokenMinutes);
+        var accessTokenExpires = DateTime.UtcNow.AddMinutes(_settings.AccessTokenExpiresInMinutes);
 
         var accessJwt = new JwtSecurityToken(
             issuer: _settings.Issuer,

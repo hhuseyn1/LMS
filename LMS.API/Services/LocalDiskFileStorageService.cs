@@ -10,17 +10,22 @@ public class LocalDiskFileStorageService(IWebHostEnvironment env) : IFileStorage
 
     public async Task<string> SaveAsync(Stream content, string folder, string originalFileName, CancellationToken ct = default)
     {
-        var safeFolder = Path.Combine(_env.WebRootPath ?? Path.Combine(_env.ContentRootPath, "wwwroot"), folder.TrimStart('/', '\\'));
-        Directory.CreateDirectory(safeFolder);
+        var safeName = Path.GetFileName(originalFileName);
+        if (string.IsNullOrWhiteSpace(safeName))
+            throw new ArgumentException("File name is required", nameof(originalFileName));
 
-        var ext = Path.GetExtension(originalFileName);
-        var fileName = $"{Guid.NewGuid()}{ext}";
-        var fullPath = Path.Combine(safeFolder, fileName);
+        var webRoot = _env.WebRootPath ?? Path.Combine(_env.ContentRootPath, "wwwroot");
+        var subfolder = Guid.NewGuid().ToString("N");
+        var folderSegment = folder.TrimStart('/', '\\');
+        var folderPath = Path.Combine(webRoot, folderSegment, subfolder);
+        Directory.CreateDirectory(folderPath);
 
-        await using var fs = new FileStream(fullPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-        await content.CopyToAsync(fs, ct);
+        var fullPath = Path.Combine(folderPath, safeName);
 
-        return $"/{folder.Trim('/', '\\').Replace('\\', '/')}/{fileName}";
+        await using var fileStream = new FileStream(fullPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        await content.CopyToAsync(fileStream, ct);
+
+        return $"/{folderSegment.Replace('\\', '/')}/{subfolder}/{safeName}".Replace("\\", "/");
     }
 
     public void Delete(string storedPath)
