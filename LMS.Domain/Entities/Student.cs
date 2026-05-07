@@ -16,6 +16,7 @@ public class Student : User
     public Guid? GroupId { get; set; }
     public Group? Group { get; set; }
 
+    public DateTime EnrolledAt { get; set; }
     public DateTime? GraduatedAt { get; set; }
 
     public ICollection<LessonAttendance> LessonAttendances { get; set; }
