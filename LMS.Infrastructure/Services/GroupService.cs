@@ -271,12 +271,7 @@ public class GroupService(
             group.IsDefault = request.IsDefault.Value;
 
         if (request.MaxStudent.HasValue)
-        {
-            var enrolled = await _context.Students.CountAsync(s => s.GroupId == groupId);
-            if (request.MaxStudent.Value < enrolled)
-                throw new ParameterValidationException(nameof(request.MaxStudent));
             group.MaxStudent = request.MaxStudent.Value;
-        }
 
         await _context.SaveChangesAsync();
     }

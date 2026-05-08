@@ -97,8 +97,7 @@ public class StudentService(
         var newStudent = new Student(request.Name!, request.Surname!, request.Email!, hashedPassword)
         {
             GroupId = group.Id,
-            Group = group,
-            EnrolledAt = DateTime.UtcNow
+            Group = group
         };
 
         _context.Students.Add(newStudent);
@@ -143,7 +142,6 @@ public class StudentService(
             ?? throw new GroupNotFoundException(groupId);
 
         student.GroupId = groupId;
-        student.EnrolledAt = DateTime.UtcNow;
         await _context.SaveChangesAsync();
     }
 
@@ -154,7 +152,6 @@ public class StudentService(
 
         var defaultGroup = await EnsureDefaultGroupWithCapacityAsync();
         student.GroupId = defaultGroup.Id;
-        student.EnrolledAt = DateTime.UtcNow;
         await _context.SaveChangesAsync();
     }
 

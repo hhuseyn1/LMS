@@ -55,10 +55,9 @@ public class AttendanceService(
         if (lesson is null)
             throw new LessonNotFoundException(lessonId);
 
-        var enrolledAtCutoff = lesson.Date.ToDateTime(TimeOnly.MaxValue);
         var students = await _context.Students
             .AsNoTracking()
-            .Where(student => student.GroupId == lesson.GroupId && student.EnrolledAt <= enrolledAtCutoff)
+            .Where(student => student.GroupId == lesson.GroupId)
             .ToArrayAsync();
 
         var attendances = await _context.LessonAttendances

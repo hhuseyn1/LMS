@@ -1,5 +1,4 @@
 ﻿using LMS.Admin.Models;
-using LMS.Application.Constants;
 using LMS.Domain.Models;
 using LMS.Infrastructure.ApiClients;
 
@@ -76,7 +75,7 @@ public class StudentTableDataSource : ITableDataSource<StudentTableItem>
         var useLocalPaging = _groupId.HasValue || !string.IsNullOrWhiteSpace(_search);
 
         var backendSkip = useLocalPaging ? 0 : request.Skip;
-        var backendTake = useLocalPaging ? AppConstants.LocalFilterBatchSize : request.Take;
+        var backendTake = useLocalPaging ? 100 : request.Take;
 
         var studentPage = await _studentApiClient!.GetStudentsAsync(backendSkip,
           backendTake,
