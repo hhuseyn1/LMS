@@ -10,4 +10,7 @@ public interface IRoomService
     Task<int> CreateRoomAsync(CreateRoomRequest request);
     Task UpdateRoomAsync(int roomId, UpdateRoomRequest request);
     Task DeleteRoomAsync(int roomId);
+    Task<RoomAvailabilityModel[]> GetRoomsAvailabilityAsync(
+        RoomAvailabilityRequest request,
+        CancellationToken cancellationToken);
 }

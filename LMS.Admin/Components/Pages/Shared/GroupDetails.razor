@@ -171,7 +171,7 @@ else
                                     <td>@r.DayOfWeek</td>
                                     <td>@r.StartTime.ToString(@"hh\:mm")</td>
                                     <td>@r.Duration.ToString(@"hh\:mm")</td>
-                                    <td>@r.RoomId</td>
+                                    <td>@r.RoomName</td>
                                     <td>@r.MainTeacherName</td>
                                     <td>@r.ValidFrom.ToString("yyyy-MM-dd")</td>
                                     <td>@(r.ValidTo.ToString("yyyy-MM-dd") ?? "-")</td>
@@ -281,7 +281,7 @@ else
                                     <td>@l.Date</td>
                                     <td>@l.StartTime.ToString(@"hh\:mm")</td>
                                     <td>@l.Duration.ToString(@"hh\:mm")</td>
-                                    <td>@l.RoomId</td>
+                                    <td>@l.RoomName</td>
                                     <td>@(string.IsNullOrWhiteSpace(l.MainTeacherFullName) ? l.MainTeacherId.ToString() : l.MainTeacherFullName)</td>
                                     <td>@(string.IsNullOrWhiteSpace(l.SubstituteTeacherFullName) ? "—" : l.SubstituteTeacherFullName)</td>
                                     <td>

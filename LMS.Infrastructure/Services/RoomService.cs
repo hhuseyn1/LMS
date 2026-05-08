@@ -75,4 +75,58 @@ public class RoomService(ApplicationDbContext context) : IRoomService
         _context.Rooms.Remove(room);
         await _context.SaveChangesAsync();
     }
+
+    public async Task<RoomAvailabilityModel[]> GetRoomsAvailabilityAsync(
+        RoomAvailabilityRequest request,
+        CancellationToken cancellationToken)
+    {
+        var date = request.Date;
+        var startTime = request.StartTime;
+        var duration = TimeSpan.FromMinutes(request.DurationMinutes);
+        var endTime = startTime + duration;
+
+        var rooms = await _context.Rooms
+            .AsNoTracking()
+            .Where(room => room.IsAvailable)
+            .OrderBy(room => room.Name)
+            .Select(room => new { room.Id, room.Name })
+            .ToArrayAsync(cancellationToken);
+
+        var conflicts = await _context.Lessons
+            .AsNoTracking()
+            .Where(lesson => lesson.Date == date && !lesson.IsCancelled)
+            .Where(lesson => lesson.StartTime < endTime
+                          && startTime < lesson.StartTime + lesson.Duration)
+            .Select(lesson => new
+            {
+                lesson.RoomId,
+                lesson.StartTime,
+                lesson.Duration,
+                GroupName = lesson.Group.Name,
+            })
+            .ToArrayAsync(cancellationToken);
+
+        var conflictByRoom = conflicts
+            .GroupBy(conflict => conflict.RoomId)
+            .ToDictionary(
+                grouping => grouping.Key,
+                grouping => grouping.OrderBy(conflict => conflict.StartTime).First());
+
+        return rooms
+            .Select(room => conflictByRoom.TryGetValue(room.Id, out var conflict)
+                ? new RoomAvailabilityModel
+                {
+                    RoomId = room.Id,
+                    RoomName = room.Name,
+                    IsAvailable = false,
+                    ConflictReason = $"Booked {conflict.StartTime:hh\\:mm}\u2013{conflict.StartTime + conflict.Duration:hh\\:mm} by {conflict.GroupName}",
+                }
+                : new RoomAvailabilityModel
+                {
+                    RoomId = room.Id,
+                    RoomName = room.Name,
+                    IsAvailable = true,
+                })
+            .ToArray();
+    }
 }

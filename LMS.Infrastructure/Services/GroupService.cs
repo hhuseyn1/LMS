@@ -255,10 +255,21 @@ public class GroupService(
             throw new ParameterValidationException("At least one of IsDefault or MaxStudent must be provided.");
 
         if (request.MaxStudent.HasValue && request.MaxStudent.Value <= 0)
-            throw new ParameterValidationException(nameof(request.MaxStudent));
+            throw new ParameterValidationException("MaxStudent must be greater than zero.");
 
         var group = await _context.Groups.FirstOrDefaultAsync(group => group.Id == groupId)
             ?? throw new GroupNotFoundException(groupId);
+
+        if (request.MaxStudent.HasValue)
+        {
+            var currentStudentCount = await _context.Students
+                .CountAsync(student => student.GroupId == groupId);
+
+            if (request.MaxStudent.Value < currentStudentCount)
+            {
+                throw new ParameterValidationException($"Max student count cannot less than actual group student count.");
+            }
+        }
 
         if (request.IsDefault.HasValue && request.IsDefault.Value)
         {

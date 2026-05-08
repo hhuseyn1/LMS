@@ -18,6 +18,14 @@ public class RoomsController(IRoomService roomService) : BaseApiController
         return await _roomService.GetRoomsAsync();
     }
 
+    [HttpGet("availability")]
+    public async Task<RoomAvailabilityModel[]> GetRoomsAvailability(
+        [FromQuery] RoomAvailabilityRequest request,
+        CancellationToken cancellationToken)
+    {
+        return await _roomService.GetRoomsAvailabilityAsync(request, cancellationToken);
+    }
+
     [HttpGet("{roomId}")]
     public async Task<RoomModel> GetRoom(int roomId)
     {

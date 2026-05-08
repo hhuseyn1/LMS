@@ -2,6 +2,7 @@
 @attribute [Authorize(Roles = "Admin")]
 @inject NavigationManager Navigation
 @inject ManagerApiClient ManagerApiClient
+@inject AuthenticationApiClient AuthApiClient
 @inject ToastService Toast
 
 <h3>Manager details</h3>
@@ -35,6 +36,13 @@ else
             <div>
                 @if (!isEditingInfo)
                 {
+                    <button class="btn btn-sm btn-warning me-2"
+                            @onclick="OpenResetPasswordModal"
+                            title="Reset password">
+                        <span class="bi bi-key me-1"></span>
+                        Reset Password
+                    </button>
+
                     <button class="btn btn-sm btn-primary me-2" @onclick="StartEditInfo">
                         Edit
                     </button>
@@ -126,6 +134,16 @@ else
     </div>
 }
 
+
+<ResetPasswordModal IsVisible="_showResetPasswordModal"
+                    Id="ManagerId"
+                    UserName="@manager?.Name"
+                    UserSurname="@manager?.Surname"
+                    UserEmail="@manager?.Email"
+                    UserRole="Manager"
+                    OnClose="CloseResetPasswordModal"
+                    OnSuccess="HandleResetPasswordAsync" />
+
 @code {
     [Parameter]
     public Guid ManagerId { get; set; }
@@ -141,6 +159,8 @@ else
 
     private bool _isSaving;
     private bool _isDeleting;
+    private bool _showResetPasswordModal;
+
 
     protected override async Task OnInitializedAsync()
     {
@@ -254,6 +274,35 @@ else
         finally
         {
             _isDeleting = false;
+        }
+    }
+
+    private void OpenResetPasswordModal()
+    {
+        _showResetPasswordModal = true;
+    }
+
+    private void CloseResetPasswordModal()
+    {
+        _showResetPasswordModal = false;
+    }
+
+    private async Task HandleResetPasswordAsync(string newPassword)
+    {
+        try
+        {
+            var request = new ResetPasswordRequest
+            {
+                NewPassword = newPassword
+            };
+
+            await AuthApiClient.ResetPasswordAsync(ManagerId, request);
+            Toast.ShowSuccess($"Password reset successfully for {manager?.Name} {manager?.Surname}.");
+            _showResetPasswordModal = false;
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError($"Error: {ex.Message}");
         }
     }
 }

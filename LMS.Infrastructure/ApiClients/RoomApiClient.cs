@@ -90,4 +90,27 @@ public class RoomApiClient
             throw new ApiRequestException(error?.Message);
         }
     }
+
+    public async Task<RoomAvailabilityModel[]> GetRoomsAvailabilityAsync(
+        DateOnly date,
+        TimeSpan startTime,
+        int durationMinutes,
+        CancellationToken cancellationToken = default)
+    {
+        var uri = $"/Api/V1.0/Rooms/availability"
+                + $"?date={date:yyyy-MM-dd}"
+                + $"&startTime={startTime:hh\\:mm}"
+                + $"&durationMinutes={durationMinutes}";
+
+        var response = await _http.GetAsync(uri, cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions, cancellationToken);
+            throw new ApiRequestException(error?.Message);
+        }
+
+        return await response.Content.ReadFromJsonAsync<RoomAvailabilityModel[]>(_serializerOptions, cancellationToken)
+            ?? throw new ApiRequestException("Failed to parse response data.");
+    }
 }

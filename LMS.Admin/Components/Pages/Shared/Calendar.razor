@@ -6,6 +6,7 @@
 @inject TeacherApiClient TeachersClient
 @inject RoomApiClient RoomsClient
 @inject ToastService Toast
+@implements IDisposable
 
 <h3>Manager Calendar</h3>
 
@@ -54,22 +55,38 @@
                 <div class="row g-2">
                     <div class="col-md-3">
                         <label>Date</label>
-                        <InputDate @bind-Value="_newLesson.Date" class="form-control" />
+                        <InputDate @bind-Value="_newLesson.Date"
+                                   @bind-Value:after="OnRoomDependencyChanged"
+                                   class="form-control" />
                     </div>
 
                     <div class="col-md-3">
                         <label>Start (HH:mm)</label>
-                        <InputText @bind-Value="_startTimeText" class="form-control" />
+                        <InputText @bind-Value="_startTimeText"
+                                   @bind-Value:after="OnRoomDependencyChanged"
+                                   class="form-control" />
                     </div>
 
                     <div class="col-md-3">
                         <label>Duration (HH:mm)</label>
-                        <InputText @bind-Value="_durationText" class="form-control" />
+                        <InputText @bind-Value="_durationText"
+                                   @bind-Value:after="OnRoomDependencyChanged"
+                                   class="form-control" />
                     </div>
 
                     <div class="col-md-3">
                         <label>Room</label>
-                        <InputText @bind-Value="_roomNameText" class="form-control" />
+                        <select class="form-control" @bind="_newLesson.RoomId">
+                            <option value="0">-- Select room --</option>
+                            @foreach (var availability in _roomAvailability)
+                            {
+                                <option value="@availability.RoomId"
+                                        disabled="@(!availability.IsAvailable)"
+                                        title="@availability.ConflictReason">
+                                    @availability.RoomName@(availability.IsAvailable ? "" : " (busy)")
+                                </option>
+                            }
+                        </select>
                     </div>
 
                     <div class="col-md-6 mt-2">
@@ -197,11 +214,13 @@ else
 
     private string _startTimeText = "09:00";
     private string _durationText = "01:20";
-    private string _roomNameText = "";
 
     private string _groupSearch = "";
     private string _teacherSearch = "";
     private string _roomSearch = "";
+
+    private RoomAvailabilityModel[] _roomAvailability = Array.Empty<RoomAvailabilityModel>();
+    private CancellationTokenSource? _availabilityCts;
 
     protected override async Task OnInitializedAsync()
     {
@@ -216,6 +235,16 @@ else
             _groups = (await groupsTask).Items.ToList();
             _teachers = (await teachersTask).Items.ToList();
             _rooms = (await roomsTask).ToList();
+
+            _roomAvailability = _rooms
+                .Where(room => room.IsAvailable)
+                .Select(room => new RoomAvailabilityModel
+                {
+                    RoomId = room.Id,
+                    RoomName = room.Name,
+                    IsAvailable = true,
+                })
+                .ToArray();
         }
         catch (Exception ex)
         {
@@ -361,8 +390,9 @@ else
 
         _startTimeText = "09:00";
         _durationText = "01:20";
-        _roomNameText = "";
         _teacherSearch = "";
+
+        _ = ScheduleRoomAvailabilityRefresh();
     }
 
     private void CloseCreateForm()
@@ -441,5 +471,69 @@ else
         {
             _isSaving = false;
         }
+    }
+
+    private void OnRoomDependencyChanged()
+    {
+        _ = ScheduleRoomAvailabilityRefresh();
+    }
+
+    private async Task ScheduleRoomAvailabilityRefresh()
+    {
+        _availabilityCts?.Cancel();
+        _availabilityCts?.Dispose();
+        _availabilityCts = new CancellationTokenSource();
+        var token = _availabilityCts.Token;
+
+        try
+        {
+            await Task.Delay(300, token);
+            await RefreshRoomAvailabilityAsync(token);
+        }
+        catch (TaskCanceledException)
+        {
+        }
+    }
+
+    private async Task RefreshRoomAvailabilityAsync(CancellationToken cancellationToken)
+    {
+        if (!TimeSpan.TryParse(_startTimeText, out var startTime) ||
+            !TimeSpan.TryParse(_durationText, out var duration) ||
+            duration <= TimeSpan.Zero)
+        {
+            return;
+        }
+
+        try
+        {
+            var availability = await RoomsClient.GetRoomsAvailabilityAsync(
+                _newLesson.Date,
+                startTime,
+                (int)duration.TotalMinutes,
+                cancellationToken);
+
+            _roomAvailability = availability;
+
+            if (_newLesson.RoomId != 0 &&
+                _roomAvailability.FirstOrDefault(room => room.RoomId == _newLesson.RoomId) is { IsAvailable: false })
+            {
+                _newLesson.RoomId = 0;
+            }
+
+            StateHasChanged();
+        }
+        catch (TaskCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+    }
+
+    public void Dispose()
+    {
+        _availabilityCts?.Cancel();
+        _availabilityCts?.Dispose();
     }
 }
