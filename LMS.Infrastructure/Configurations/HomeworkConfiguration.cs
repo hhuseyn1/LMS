@@ -8,6 +8,8 @@ public class HomeworkConfiguration : IEntityTypeConfiguration<Homework>
 {
     public void Configure(EntityTypeBuilder<Homework> builder)
     {
+        builder.ToTable("Homeworks");
+
         builder.HasKey(homework => homework.Id);
 
         builder.Property(homework => homework.Created)

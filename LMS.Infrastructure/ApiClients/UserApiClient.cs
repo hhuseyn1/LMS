@@ -2,6 +2,7 @@
 using System.Text.Json;
 using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
+using LMS.Domain.Models.Requests;
 using LMS.Domain.Models.Responses;
 using LMS.Infrastructure.Services;
 
@@ -33,6 +34,19 @@ public class UserApiClient
 
         return await response.Content.ReadFromJsonAsync<UserInfoResponse>(_serializerOptions)
             ?? throw new ApiRequestException("Failed to parse response data.");
+    }
+
+    public async Task UpdateSelfProfileAsync(UpdateUserRequest request)
+    {
+        var uri = "/Api/V1.0/Self/Profile";
+
+        var response = await _http.PatchAsJsonAsync(uri, request, _serializerOptions);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions);
+            throw new ApiRequestException(error?.Message);
+        }
     }
 
     public async Task<UserProfileModel> GetSelfProfileAsync()

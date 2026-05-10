@@ -4,6 +4,7 @@ using LMS.Application.Services;
 using LMS.Domain.Enums;
 using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
+using LMS.Domain.Models.Requests;
 using LMS.Infrastructure.Context;
 using LMS.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
@@ -60,6 +61,23 @@ public class UserService(
         return user.MapToProfileModel();
     }
 
+
+    public async Task UpdateSelfProfileAsync(Guid userId, UpdateUserRequest request)
+    {
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId)
+            ?? throw new UserNotFoundException(userId);
+
+        if (!string.IsNullOrWhiteSpace(request.Name))
+            user.Name = request.Name.Trim();
+
+        if (!string.IsNullOrWhiteSpace(request.Surname))
+            user.Surname = request.Surname.Trim();
+
+        user.Patronymic = string.IsNullOrWhiteSpace(request.Patronymic) ? null : request.Patronymic.Trim();
+        user.PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber) ? null : request.PhoneNumber.Trim();
+
+        await _context.SaveChangesAsync();
+    }
 
     public async Task UploadProfilePhotoAsync(Guid userId, Stream photo, string fileName, long length)
     {

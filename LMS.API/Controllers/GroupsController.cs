@@ -94,8 +94,8 @@ public class GroupsController(IGroupService groupService) : BaseApiController
 
     [HttpDelete("{groupId}/Teachers/{teacherId}")]
     [Authorize(Roles = "Admin,Manager")]
-    public Task RemoveTeacherFromGroup(Guid groupId, Guid teacherId)
+    public Task RemoveTeacherFromGroup(Guid groupId, Guid teacherId, [FromQuery] Guid? replacementTeacherId = null)
     {
-        return _groupService.RemoveTeacherFromGroupAsync(groupId, teacherId);
+        return _groupService.RemoveTeacherFromGroupAsync(groupId, teacherId, replacementTeacherId);
     }
 }

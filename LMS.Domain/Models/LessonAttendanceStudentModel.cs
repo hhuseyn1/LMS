@@ -17,6 +17,9 @@ public class LessonAttendanceStudentModel
     [JsonPropertyName("Mark")]
     public int? Mark { get; set; }
 
+    [JsonPropertyName("PhotoUrl")]
+    public string? PhotoUrl { get; set; }
+
     [JsonPropertyName("Note")]
     public string? Note { get; set; }
 }

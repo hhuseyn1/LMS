@@ -2,6 +2,7 @@
 @attribute [Authorize(Roles = "Teacher")]
 @inject AttendanceApiClient AttendanceClient
 @inject UserApiClient UserClient
+@inject PhotoUrlHelper PhotoHelper
 @inject ToastService Toast
 
 <div class="container-fluid py-4">
@@ -156,7 +157,23 @@
                                         var rowState = GetRowState(student.StudentId);
 
                                         <tr>
-                                            <td class="fw-semibold">@student.StudentFullName</td>
+                                            <td>
+                                                <div class="d-flex align-items-center gap-2">
+                                                    @if (!string.IsNullOrEmpty(student.PhotoUrl))
+                                                    {
+                                                        <img src="@PhotoHelper.GetFullUrl(student.PhotoUrl)"
+                                                             alt="@student.StudentFullName"
+                                                             style="width:32px;height:32px;border-radius:50%;object-fit:cover;flex-shrink:0;" />
+                                                    }
+                                                    else
+                                                    {
+                                                        <div style="width:32px;height:32px;border-radius:50%;background:#6c757d;display:flex;align-items:center;justify-content:center;flex-shrink:0;color:white;font-size:0.7rem;font-weight:700;">
+                                                            @GetInitials(student.StudentFullName)
+                                                        </div>
+                                                    }
+                                                    <span class="fw-semibold">@student.StudentFullName</span>
+                                                </div>
+                                            </td>
                                             <td>
                                                 <div class="btn-group btn-group-sm" role="group">
                                                     <button type="button"
@@ -430,6 +447,15 @@
         {
             await InvokeAsync(StateHasChanged);
         }
+    }
+
+    private static string GetInitials(string? fullName)
+    {
+        if (string.IsNullOrWhiteSpace(fullName)) return "?";
+        var parts = fullName.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length >= 2
+            ? $"{parts[0][0]}{parts[^1][0]}".ToUpper()
+            : parts[0][0].ToString().ToUpper();
     }
 
     private enum RowSaveState

@@ -52,6 +52,9 @@ public class NewsService(
             .FirstOrDefaultAsync()
             ?? throw new NewsNotFoundException(newsId);
 
+        if (userRole is null)
+            throw new NewsNotFoundException(newsId);
+
         if (userRole is Roles.Admin or Roles.Manager or Roles.Teacher)
             return news;
 

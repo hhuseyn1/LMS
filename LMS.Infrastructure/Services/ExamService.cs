@@ -344,6 +344,19 @@ public class ExamService(
         }
     }
 
+    public async Task ResetExamSubmissionAsync(Guid submissionId)
+    {
+        var submission = await _context.ExamSubmissions
+            .FirstOrDefaultAsync(s => s.Id == submissionId)
+            ?? throw new ExamSubmissionNotFoundException(submissionId);
+
+        if (!string.IsNullOrEmpty(submission.FilePath))
+            _fileStorage.Delete(submission.FilePath);
+
+        _context.ExamSubmissions.Remove(submission);
+        await _context.SaveChangesAsync();
+    }
+
     private static DateTime ToUtc(DateTime dateTime)
     {
         return dateTime.Kind switch

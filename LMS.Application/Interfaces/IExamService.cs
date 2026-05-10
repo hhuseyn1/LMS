@@ -28,4 +28,6 @@ public interface IExamService
     Task<(Stream FileStream, string FileName, string ContentType)> DownloadExamGuideAsync(Guid examId, Guid userId);
 
     Task<(Stream FileStream, string FileName)> DownloadExamSubmissionAsync(Guid submissionId, Guid userId);
+
+    Task ResetExamSubmissionAsync(Guid submissionId);
 }

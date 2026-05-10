@@ -255,7 +255,7 @@ namespace LMS.Infrastructure.Migrations
 
                     b.HasIndex("LessonId");
 
-                    b.ToTable("Homeworks");
+                    b.ToTable("Homeworks", (string)null);
                 });
 
             modelBuilder.Entity("LMS.Domain.Entities.HomeworkSubmission", b =>
@@ -316,7 +316,7 @@ namespace LMS.Infrastructure.Migrations
 
                     b.HasIndex("StudentId");
 
-                    b.ToTable("HomeworkSubmissions");
+                    b.ToTable("HomeworkSubmissions", (string)null);
                 });
 
             modelBuilder.Entity("LMS.Domain.Entities.Lesson", b =>
@@ -552,7 +552,8 @@ namespace LMS.Infrastructure.Migrations
                         .HasColumnType("character varying(30)");
 
                     b.Property<string>("PhotoUrl")
-                        .HasColumnType("text");
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<Roles>("Role")
                         .HasColumnType("roles");
@@ -610,6 +611,9 @@ namespace LMS.Infrastructure.Migrations
 
                     b.Property<DateTime?>("GraduatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly?>("GroupEnrolledAt")
+                        .HasColumnType("date");
 
                     b.Property<Guid?>("GroupId")
                         .HasColumnType("uuid");
@@ -725,7 +729,8 @@ namespace LMS.Infrastructure.Migrations
                 {
                     b.HasOne("LMS.Domain.Entities.Teacher", "GradedByTeacher")
                         .WithMany()
-                        .HasForeignKey("GradedByTeacherId");
+                        .HasForeignKey("GradedByTeacherId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("LMS.Domain.Entities.Homework", "Homework")
                         .WithMany("Submissions")
@@ -837,7 +842,7 @@ namespace LMS.Infrastructure.Migrations
                     b.HasOne("LMS.Domain.Entities.Group", "Group")
                         .WithMany("Students")
                         .HasForeignKey("GroupId")
-                        .OnDelete(DeleteBehavior.Restrict);
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Group");
                 });

@@ -125,9 +125,13 @@ public class HomeworkService(
 
         if (request.LessonId.HasValue)
         {
-            var lessonExists = await _context.Lessons.AnyAsync(lesson => lesson.Id == request.LessonId.Value);
-            if (!lessonExists)
-                throw new LessonNotFoundException(request.LessonId.Value);
+            var lesson = await _context.Lessons
+                .AsNoTracking()
+                .FirstOrDefaultAsync(lesson => lesson.Id == request.LessonId.Value)
+                ?? throw new LessonNotFoundException(request.LessonId.Value);
+
+            if (lesson.GroupId != request.GroupId!.Value)
+                throw new ParameterValidationException(nameof(request.LessonId), "Lesson does not belong to this group.");
         }
 
         var teacherExists = await _context.Teachers.AnyAsync(teacher => teacher.Id == teacherId);
@@ -154,10 +158,14 @@ public class HomeworkService(
         return homework.Id;
     }
 
-    public async Task UpdateHomeworkAsync(Guid homeworkId, UpdateHomeworkRequest request)
+    public async Task UpdateHomeworkAsync(Guid homeworkId, UpdateHomeworkRequest request, Guid currentUserId)
     {
         var homework = await _context.Homeworks.FirstOrDefaultAsync(homework => homework.Id == homeworkId)
             ?? throw new HomeworkNotFoundException(homeworkId);
+
+        var isTeacher = await _context.Teachers.AnyAsync(t => t.Id == currentUserId);
+        if (isTeacher && homework.CreatedByTeacherId != currentUserId)
+            throw new ForbiddenException();
 
         if (!string.IsNullOrWhiteSpace(request.Title))
             homework.Title = request.Title;
@@ -188,12 +196,16 @@ public class HomeworkService(
         await _context.SaveChangesAsync();
     }
 
-    public async Task DeleteHomeworkAsync(Guid homeworkId)
+    public async Task DeleteHomeworkAsync(Guid homeworkId, Guid currentUserId)
     {
         var homework = await _context.Homeworks
             .Include(homework => homework.Submissions)
             .FirstOrDefaultAsync(homework => homework.Id == homeworkId)
             ?? throw new HomeworkNotFoundException(homeworkId);
+
+        var isTeacher = await _context.Teachers.AnyAsync(t => t.Id == currentUserId);
+        if (isTeacher && homework.CreatedByTeacherId != currentUserId)
+            throw new ForbiddenException();
 
         DeletePhysicalFile(homework.File);
         DeletePhysicalFile(homework.Banner);
@@ -296,8 +308,11 @@ public class HomeworkService(
     public async Task GradeSubmissionAsync(Guid submissionId, GradeSubmissionRequest request, Guid teacherId)
     {
         var submission = await _context.HomeworkSubmissions
+            .Include(s => s.Homework)
             .FirstOrDefaultAsync(submission => submission.Id == submissionId)
             ?? throw new HomeworkSubmissionNotFoundException(submissionId);
+
+        await EnforceTeacherGroupAccessAsync(teacherId, submission.Homework!.GroupId);
 
         submission.Point = request.Point!.Value;
         submission.TeacherNote = request.Note;
@@ -312,8 +327,11 @@ public class HomeworkService(
     public async Task RejectSubmissionAsync(Guid submissionId, RejectSubmissionRequest request, Guid teacherId)
     {
         var submission = await _context.HomeworkSubmissions
+            .Include(s => s.Homework)
             .FirstOrDefaultAsync(submission => submission.Id == submissionId)
             ?? throw new HomeworkSubmissionNotFoundException(submissionId);
+
+        await EnforceTeacherGroupAccessAsync(teacherId, submission.Homework!.GroupId);
 
         submission.Status = SubmissionStatus.Rejected;
         submission.RejectionReason = request.Reason;
@@ -321,7 +339,7 @@ public class HomeworkService(
         submission.Point = null;
         submission.TeacherNote = null;
         submission.GradedAt = null;
-        submission.GradedByTeacherId = teacherId;
+        submission.GradedByTeacherId = null;
         submission.Modified = DateTime.UtcNow;
 
         await _context.SaveChangesAsync();
@@ -393,6 +411,21 @@ public class HomeworkService(
             return;
 
         _fileStorage.Delete(storedPath);
+    }
+
+    private async Task EnforceTeacherGroupAccessAsync(Guid userId, Guid groupId)
+    {
+        var isTeacher = await _context.Teachers.AnyAsync(t => t.Id == userId);
+        if (!isTeacher)
+            return;
+
+        var inGroup = await _context.Groups
+            .Where(g => g.Id == groupId)
+            .SelectMany(g => g.Teachers)
+            .AnyAsync(t => t.Id == userId);
+
+        if (!inGroup)
+            throw new ForbiddenException();
     }
 
     public async Task<Page<HomeworkModel>> GetHomeworksForStudentAsync(Guid studentId, int skip = 0, int take = 15, bool? pendingOnly = null)

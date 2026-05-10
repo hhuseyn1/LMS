@@ -141,10 +141,14 @@ public class TeacherService(
 
     public async Task DeleteTeacherAsync(Guid teacherId)
     {
-        var teacher = await _context.Teachers.FirstOrDefaultAsync(teacher => teacher.Id == teacherId);
+        var teacher = await _context.Teachers.FirstOrDefaultAsync(teacher => teacher.Id == teacherId)
+            ?? throw new TeacherNotFoundException(teacherId);
 
-        if (teacher is null)
-            throw new TeacherNotFoundException(teacherId);
+        var hasLessons = await _context.Lessons.AnyAsync(l => l.MainTeacherId == teacherId);
+        var hasRules = await _context.GroupScheduleRules.AnyAsync(r => r.MainTeacherId == teacherId);
+
+        if (hasLessons || hasRules)
+            throw new TeacherHasActiveLessonsException(teacherId);
 
         _context.Teachers.Remove(teacher);
         await _context.SaveChangesAsync();

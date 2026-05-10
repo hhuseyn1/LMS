@@ -16,6 +16,6 @@ public class StudentConfiguration : IEntityTypeConfiguration<Student>
                .WithMany(group => group.Students)
                .HasForeignKey(student => student.GroupId)
                .IsRequired(false)
-               .OnDelete(DeleteBehavior.Restrict);
+               .OnDelete(DeleteBehavior.SetNull);
     }
 }

@@ -101,14 +101,14 @@ public class HomeworksController(IHomeworkService homeworkService) : BaseApiCont
             BannerLength = form.Banner?.Length ?? 0,
         };
 
-        await _homeworkService.UpdateHomeworkAsync(homeworkId, request);
+        await _homeworkService.UpdateHomeworkAsync(homeworkId, request, GetUserId());
     }
 
     [HttpDelete("{homeworkId}")]
     [Authorize(Roles = "Admin,Manager,Teacher")]
     public async Task DeleteHomeworkAsync(Guid homeworkId)
     {
-        await _homeworkService.DeleteHomeworkAsync(homeworkId);
+        await _homeworkService.DeleteHomeworkAsync(homeworkId, GetUserId());
     }
 
     [HttpGet("{homeworkId}:Download")]

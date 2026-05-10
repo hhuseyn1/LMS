@@ -186,4 +186,17 @@ public class ExamApiClient
             throw new ApiRequestException(error?.Message);
         }
     }
+
+    public async Task ResetSubmissionAsync(Guid submissionId)
+    {
+        var uri = $"/Api/V1.0/Exams/Submissions/{submissionId}";
+
+        var response = await _http.DeleteAsync(uri);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions);
+            throw new ApiRequestException(error?.Message);
+        }
+    }
 }

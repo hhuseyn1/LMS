@@ -65,6 +65,11 @@ public class GlobalExceptionHandlingMiddleware(
             LogWarning(_logger, ex);
             await WriteErrorAsync(context, StatusCodes.Status400BadRequest, ex.Message);
         }
+        catch (TeacherHasActiveLessonsException ex)
+        {
+            LogWarning(_logger, ex);
+            await WriteErrorAsync(context, StatusCodes.Status400BadRequest, ex.Message);
+        }
         catch (Exception ex)
         {
             LogError(_logger, ex);

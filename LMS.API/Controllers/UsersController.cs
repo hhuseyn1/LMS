@@ -1,5 +1,6 @@
 using LMS.Application.Interfaces;
 using LMS.Domain.Models;
+using LMS.Domain.Models.Requests;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -21,6 +22,12 @@ public class UserController(IUserService userService) : BaseApiController
     public async Task<UserProfileModel> GetSelfProfileAsync()
     {
         return await _userService.GetUserProfileAsync(GetUserId());
+    }
+
+    [HttpPatch("Self/Profile")]
+    public async Task UpdateSelfProfileAsync([FromBody] UpdateUserRequest request)
+    {
+        await _userService.UpdateSelfProfileAsync(GetUserId(), request);
     }
 
     [HttpPost("Self/Profile/Photo:Upload")]

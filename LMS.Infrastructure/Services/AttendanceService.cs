@@ -11,8 +11,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LMS.Infrastructure.Services;
 
-public class AttendanceService(
-    ApplicationDbContext context) : IAttendanceService
+public class AttendanceService(ApplicationDbContext context) : IAttendanceService
 {
     private readonly ApplicationDbContext _context = context;
 
@@ -57,7 +56,8 @@ public class AttendanceService(
 
         var students = await _context.Students
             .AsNoTracking()
-            .Where(student => student.GroupId == lesson.GroupId)
+            .Where(student => student.GroupId == lesson.GroupId
+                && (student.GroupEnrolledAt == null || student.GroupEnrolledAt <= lesson.Date))
             .ToArrayAsync();
 
         var attendances = await _context.LessonAttendances
@@ -75,6 +75,7 @@ public class AttendanceService(
                 {
                     StudentId = student.Id,
                     StudentFullName = $"{student.Name} {student.Surname}",
+                    PhotoUrl = student.PhotoUrl,
                     Status = attendance?.Status,
                     Mark = attendance?.Mark,
                     Note = attendance?.Note
@@ -137,6 +138,9 @@ public class AttendanceService(
             ?? throw new StudentNotFoundException(studentId);
 
         if (student.GroupId is null || student.GroupId != lesson.GroupId)
+            throw new ForbiddenException();
+
+        if (student.GroupEnrolledAt.HasValue && student.GroupEnrolledAt.Value > lesson.Date)
             throw new ForbiddenException();
 
         var attendance = await _context.LessonAttendances

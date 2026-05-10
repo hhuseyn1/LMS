@@ -218,6 +218,7 @@ else
                                 <th>Status</th>
                                 <th>Grade</th>
                                 <th>Guide</th>
+                                <th>Actions</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -266,6 +267,29 @@ else
                                                 else
                                                 {
                                                     <span>Download</span>
+                                                }
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">—</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        @if (sub is not null)
+                                        {
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-warning"
+                                                    @onclick="() => AllowRetakeAsync(sub.Id)"
+                                                    disabled="@(_retakingSubmissionId.HasValue)"
+                                                    title="Reset submission so student can resubmit">
+                                                @if (_retakingSubmissionId == sub.Id)
+                                                {
+                                                    <span class="spinner-border spinner-border-sm"></span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="bi bi-arrow-counterclockwise me-1"></span><span>Allow retake</span>
                                                 }
                                             </button>
                                         }
@@ -351,6 +375,7 @@ else
 
     private bool _isLoadingStudentExams;
     private Guid? _adminDownloadingGuideExamId;
+    private Guid? _retakingSubmissionId;
     private List<AdminExamRowModel> _adminExamRows = new();
 
     private sealed class AdminExamRowModel
@@ -457,6 +482,31 @@ else
         {
             _adminDownloadingGuideExamId = null;
             StateHasChanged();
+        }
+    }
+
+    private async Task AllowRetakeAsync(Guid submissionId)
+    {
+        var confirmed = await JS.InvokeAsync<bool>("confirm", "Reset this submission so the student can resubmit? The uploaded file will be permanently deleted.");
+        if (!confirmed)
+            return;
+
+        _retakingSubmissionId = submissionId;
+        StateHasChanged();
+
+        try
+        {
+            await ExamClient.ResetSubmissionAsync(submissionId);
+            Toast.ShowSuccess("Submission reset. The student can now resubmit.");
+            await LoadStudentExamsForAdminAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _retakingSubmissionId = null;
         }
     }
 

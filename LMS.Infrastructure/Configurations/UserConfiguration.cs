@@ -30,12 +30,18 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(user => user.PhoneNumber)
                .HasMaxLength(30);
 
+        builder.Property(user => user.PhotoUrl)
+               .HasMaxLength(500);
+
         builder.Property(user => user.Password)
                .IsRequired()
                .HasMaxLength(100);
 
         builder.Property(user => user.Role)
                .IsRequired();
+
+        builder.Property(user => user.Disabled)
+               .IsRequired(false);
 
         builder.Property(user => user.Created)
                .HasDefaultValueSql("now()");

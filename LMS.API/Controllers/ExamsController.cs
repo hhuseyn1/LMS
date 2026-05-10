@@ -115,4 +115,11 @@ public class ExamsController(IExamService examService) : BaseApiController
         var (fileStream, fileName) = await _examService.DownloadExamSubmissionAsync(submissionId, GetUserId());
         return File(fileStream, "application/octet-stream", fileName);
     }
+
+    [HttpDelete("Submissions/{submissionId:guid}")]
+    [Authorize(Roles = "Admin,Manager")]
+    public async Task ResetExamSubmissionAsync(Guid submissionId)
+    {
+        await _examService.ResetExamSubmissionAsync(submissionId);
+    }
 }

@@ -58,6 +58,10 @@ public class GroupScheduleService(ApplicationDbContext context, IGroupService gr
         if (!teacherExists)
             throw new TeacherNotFoundException(request.MainTeacherId);
 
+        var roomExists = await _context.Rooms.AnyAsync(room => room.Id == request.RoomId);
+        if (!roomExists)
+            throw new RoomNotFoundException(request.RoomId);
+
         await _groupService.EnsureTeacherInGroupAsync(request.MainTeacherId, groupId);
 
         await ValidateRuleConflictsAsync(

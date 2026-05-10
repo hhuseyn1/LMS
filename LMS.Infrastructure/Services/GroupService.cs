@@ -191,6 +191,12 @@ public class GroupService(
         var group = await _context.Groups.FirstOrDefaultAsync(group => group.Id == groupId)
             ?? throw new GroupNotFoundException(groupId);
 
+        await _context.Students
+            .Where(s => s.GroupId == groupId)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(st => st.GroupId, (Guid?)null)
+                .SetProperty(st => st.GroupEnrolledAt, (DateOnly?)null));
+
         _context.Groups.Remove(group);
         await _context.SaveChangesAsync();
     }
@@ -212,7 +218,7 @@ public class GroupService(
         }
     }
 
-    public async Task RemoveTeacherFromGroupAsync(Guid groupId, Guid teacherId)
+    public async Task RemoveTeacherFromGroupAsync(Guid groupId, Guid teacherId, Guid? replacementTeacherId = null)
     {
         var group = await _context.Groups
             .Include(group => group.Teachers)
@@ -220,11 +226,42 @@ public class GroupService(
             ?? throw new GroupNotFoundException(groupId);
 
         var teacher = group.Teachers.FirstOrDefault(teacher => teacher.Id == teacherId);
-        if (teacher is not null)
+        if (teacher is null)
+            return;
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+        var hasUpcomingLessons = await _context.Lessons
+            .AnyAsync(lesson => lesson.GroupId == groupId
+                && lesson.MainTeacherId == teacherId
+                && lesson.Date >= today);
+
+        var hasActiveRules = await _context.GroupScheduleRules
+            .AnyAsync(rule => rule.GroupId == groupId
+                && rule.MainTeacherId == teacherId);
+
+        if (hasUpcomingLessons || hasActiveRules)
         {
-            group.Teachers.Remove(teacher);
-            await _context.SaveChangesAsync();
+            if (replacementTeacherId is null)
+                throw new TeacherHasActiveLessonsException(teacherId);
+
+            bool replacementInGroup = group.Teachers.Any(t => t.Id == replacementTeacherId.Value);
+            if (!replacementInGroup)
+                throw new TeacherNotFoundException(replacementTeacherId.Value);
+
+            await _context.Lessons
+                .Where(lesson => lesson.GroupId == groupId
+                    && lesson.MainTeacherId == teacherId
+                    && lesson.Date >= today)
+                .ExecuteUpdateAsync(s => s.SetProperty(l => l.MainTeacherId, replacementTeacherId.Value));
+
+            await _context.GroupScheduleRules
+                .Where(rule => rule.GroupId == groupId && rule.MainTeacherId == teacherId)
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.MainTeacherId, replacementTeacherId.Value));
         }
+
+        group.Teachers.Remove(teacher);
+        await _context.SaveChangesAsync();
     }
 
     public async Task EnsureTeacherInGroupAsync(Guid teacherId, Guid groupId)

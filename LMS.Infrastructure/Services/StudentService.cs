@@ -142,6 +142,7 @@ public class StudentService(
             ?? throw new GroupNotFoundException(groupId);
 
         student.GroupId = groupId;
+        student.GroupEnrolledAt = DateOnly.FromDateTime(DateTime.UtcNow);
         await _context.SaveChangesAsync();
     }
 
@@ -152,6 +153,7 @@ public class StudentService(
 
         var defaultGroup = await EnsureDefaultGroupWithCapacityAsync();
         student.GroupId = defaultGroup.Id;
+        student.GroupEnrolledAt = DateOnly.FromDateTime(DateTime.UtcNow);
         await _context.SaveChangesAsync();
     }
 

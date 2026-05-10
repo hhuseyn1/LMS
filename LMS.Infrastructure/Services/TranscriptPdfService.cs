@@ -29,7 +29,7 @@ public class TranscriptPdfService(ApplicationDbContext context) : ITranscriptPdf
             .Include(examSubmission => examSubmission.Exam)
             .Where(examSubmission => examSubmission.StudentId == studentId)
             .OrderBy(examSubmission => examSubmission.Exam!.Title)
-            .Select(examSubmission => new TranscriptRow(examSubmission.Exam!.Title, examSubmission.SubmittedAt, examSubmission.Grade, examSubmission.GradedAt))
+            .Select(examSubmission => new TranscriptRow(examSubmission.Exam!.Title, examSubmission.SubmittedAt, examSubmission.Grade))
             .ToListAsync();
 
         var document = Document.Create(container =>
@@ -54,7 +54,6 @@ public class TranscriptPdfService(ApplicationDbContext context) : ITranscriptPdf
                             columns.RelativeColumn(2.2f);
                             columns.RelativeColumn(2f);
                             columns.RelativeColumn(0.9f);
-                            columns.RelativeColumn(2f);
                         });
 
                         table.Header(header =>
@@ -62,7 +61,6 @@ public class TranscriptPdfService(ApplicationDbContext context) : ITranscriptPdf
                             header.Cell().Element(HeaderCell).Text("Exam");
                             header.Cell().Element(HeaderCell).Text("Submitted (UTC)");
                             header.Cell().Element(HeaderCell).Text("Grade");
-                            header.Cell().Element(HeaderCell).Text("Graded (UTC)");
                         });
 
                         foreach (var row in rows)
@@ -70,7 +68,6 @@ public class TranscriptPdfService(ApplicationDbContext context) : ITranscriptPdf
                             table.Cell().Element(BodyCell).Text(row.Title);
                             table.Cell().Element(BodyCell).Text(row.SubmittedAt.ToString("u"));
                             table.Cell().Element(BodyCell).Text(row.Grade?.ToString() ?? "—");
-                            table.Cell().Element(BodyCell).Text(row.GradedAt?.ToString("u") ?? "—");
                         }
                     });
                 });
@@ -92,5 +89,5 @@ public class TranscriptPdfService(ApplicationDbContext context) : ITranscriptPdf
     private static IContainer BodyCell(IContainer container) =>
         container.PaddingVertical(5).BorderBottom(1).BorderColor(Colors.Grey.Lighten2);
 
-    private sealed record TranscriptRow(string Title, DateTime SubmittedAt, int? Grade, DateTime? GradedAt);
+    private sealed record TranscriptRow(string Title, DateTime SubmittedAt, int? Grade);
 }

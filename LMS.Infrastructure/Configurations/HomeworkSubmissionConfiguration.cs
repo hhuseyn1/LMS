@@ -9,6 +9,8 @@ public class HomeworkSubmissionConfiguration : IEntityTypeConfiguration<Homework
 {
     public void Configure(EntityTypeBuilder<HomeworkSubmission> builder)
     {
+        builder.ToTable("HomeworkSubmissions");
+
         builder.HasKey(submission => submission.Id);
 
         builder.Property(submission => submission.Status)
@@ -26,6 +28,17 @@ public class HomeworkSubmissionConfiguration : IEntityTypeConfiguration<Homework
                .WithMany(homework => homework.Submissions)
                .HasForeignKey(submission => submission.HomeworkId)
                .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne(submission => submission.Student)
+               .WithMany()
+               .HasForeignKey(submission => submission.StudentId)
+               .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne(submission => submission.GradedByTeacher)
+               .WithMany()
+               .HasForeignKey(submission => submission.GradedByTeacherId)
+               .IsRequired(false)
+               .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(submission => submission.StudentId);
     }

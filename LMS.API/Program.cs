@@ -8,7 +8,7 @@ using LMS.API.Middlewares;
 using LMS.API.Services;
 using LMS.Application.Interfaces;
 using LMS.Application.Services;
-using LMS.Application.Validators;
+using LMS.Application.Constants;
 using LMS.Domain.Enums;
 using LMS.Domain.Exceptions;
 using LMS.Infrastructure.Context;
@@ -66,7 +66,7 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 
 builder.Services.AddScoped<IFileStorageService, LocalDiskFileStorageService>();
 builder.Services.AddInfrastructureServices();
-builder.Services.AddValidatorsFromAssembly(typeof(CreateStudentRequestValidator).Assembly);
+builder.Services.AddValidatorsFromAssembly(typeof(AppConstants).Assembly);
 builder.Services.AddFluentValidationAutoValidation();
 builder.Services.AddControllers()
     .SetupCustomModelValidationResponse()
