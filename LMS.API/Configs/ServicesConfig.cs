@@ -1,5 +1,7 @@
 using LMS.Application.Interfaces;
 using LMS.Infrastructure.Services;
+using LMS.Infrastructure.Settings;
+using Microsoft.Extensions.Options;
 
 namespace LMS.API.Configs;
 
@@ -23,6 +25,8 @@ public static class ServicesConfig
         services.AddScoped<IGroupScheduleService, GroupScheduleService>();
         services.AddScoped<IExamService, ExamService>();
         services.AddScoped<ITranscriptPdfService, TranscriptPdfService>();
+        services.AddScoped<ISupportService, SupportService>();
+        services.AddScoped<IAiCategorizationService, OpenAiCategorizationService>();
 
         return services;
     }

@@ -1,0 +1,121 @@
+@page "/Admin/Support/Analytics"
+@page "/Manager/Support/Analytics"
+@attribute [Authorize(Roles = "Admin,Manager")]
+@inject SupportApiClient SupportClient
+@inject NavigationManager Navigation
+
+@using LMS.Domain.Enums
+
+<div class="d-flex align-items-center gap-2 mb-3">
+    <button class="btn btn-outline-secondary btn-sm" @onclick="GoBack">
+        ← Ticketlərə qayıt
+    </button>
+    <h4 class="mb-0">Support Analitika</h4>
+</div>
+
+@if (_loading)
+{
+    <div class="text-center py-4"><span class="spinner-border"></span></div>
+}
+else if (_analytics is not null)
+{
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <h2 class="display-5 fw-bold text-primary">@_analytics.TotalTickets</h2>
+                    <p class="text-muted mb-0">Ümumi ticket</p>
+                </div>
+            </div>
+        </div>
+        @foreach (var st in _analytics.StatusBreakdown.OrderBy(x => x.Status))
+        {
+            <div class="col-md-3">
+                <div class="card text-center">
+                    <div class="card-body">
+                        <h2 class="display-5 fw-bold @StatusTextColor(st.Status)">@st.Count</h2>
+                        <p class="text-muted mb-0">@StatusLabel(st.Status)</p>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <strong>Şikayət kateqoriyaları (ən çox yazılandan)</strong>
+        </div>
+        <div class="card-body">
+            @if (_analytics.CategoryBreakdown.Count == 0)
+            {
+                <p class="text-muted">Hələ heç bir ticket yoxdur.</p>
+            }
+            else
+            {
+                @foreach (var cat in _analytics.CategoryBreakdown)
+                {
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between mb-1">
+                            <span class="fw-semibold">@cat.Label</span>
+                            <span class="text-muted">@cat.Count ticket &nbsp; (@cat.Percentage%)</span>
+                        </div>
+                        <div class="progress" style="height:20px;">
+                            <div class="progress-bar @CategoryBarColor(cat.Category)"
+                                 role="progressbar"
+                                 style="width: @cat.Percentage%"
+                                 aria-valuenow="@cat.Percentage"
+                                 aria-valuemin="0"
+                                 aria-valuemax="100">
+                                @if (cat.Percentage > 8)
+                                {
+                                    <span>@cat.Percentage%</span>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private SupportAnalyticsModel? _analytics;
+    private bool _loading = true;
+
+    private void GoBack() => Navigation.NavigateTo(Navigation.Uri.Contains("Admin") ? "/Admin/Support" : "/Manager/Support");
+
+    protected override async Task OnInitializedAsync()
+    {
+        _analytics = await SupportClient.GetAnalyticsAsync();
+        _loading = false;
+    }
+
+    private static string StatusLabel(SupportTicketStatus s) => s switch
+    {
+        SupportTicketStatus.Open => "Açıq",
+        SupportTicketStatus.InProgress => "Davam edir",
+        SupportTicketStatus.Resolved => "Həll edildi",
+        SupportTicketStatus.Closed => "Bağlandı",
+        _ => s.ToString()
+    };
+
+    private static string StatusTextColor(SupportTicketStatus s) => s switch
+    {
+        SupportTicketStatus.Open => "text-danger",
+        SupportTicketStatus.InProgress => "text-warning",
+        SupportTicketStatus.Resolved => "text-success",
+        SupportTicketStatus.Closed => "text-secondary",
+        _ => ""
+    };
+
+    private static string CategoryBarColor(SupportCategory c) => c switch
+    {
+        SupportCategory.TechnicalError => "bg-danger",
+        SupportCategory.AboutTeacher => "bg-warning",
+        SupportCategory.AboutLesson => "bg-info",
+        SupportCategory.AboutCourse => "bg-primary",
+        SupportCategory.AboutAnotherStudent => "bg-success",
+        _ => "bg-secondary"
+    };
+}

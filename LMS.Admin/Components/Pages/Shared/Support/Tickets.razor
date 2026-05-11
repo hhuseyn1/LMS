@@ -1,0 +1,151 @@
+@page "/Admin/Support"
+@page "/Manager/Support"
+@attribute [Authorize(Roles = "Admin,Manager")]
+@inject SupportApiClient SupportClient
+@inject NavigationManager Navigation
+@inject ToastService Toast
+
+@using LMS.Domain.Enums
+@using LMS.Application.Models.Requests
+
+<h3>Support Tickets</h3>
+
+<div class="d-flex gap-2 mb-3 flex-wrap">
+    <a class="btn btn-outline-primary" href="@(Navigation.Uri.Contains("Admin") ? "/Admin/Support/Analytics" : "/Manager/Support/Analytics")">
+        Analytics
+    </a>
+
+    <select class="form-select" style="max-width:180px;" @bind="_statusFilter" @bind:after="LoadAsync">
+        <option value="">Bütün statuslar</option>
+        @foreach (var s in Enum.GetValues<SupportTicketStatus>())
+        {
+            <option value="@s">@StatusLabel(s)</option>
+        }
+    </select>
+</div>
+
+@if (_loading)
+{
+    <div class="text-center py-4"><span class="spinner-border"></span></div>
+}
+else if (_tickets.Count == 0)
+{
+    <p class="text-muted">Heç bir ticket tapılmadı.</p>
+}
+else
+{
+    <table class="table table-hover">
+        <thead>
+            <tr>
+                <th>Yaradıcı</th>
+                <th>Başlıq</th>
+                <th>Kateqoriya</th>
+                <th>Status</th>
+                <th>Tarix</th>
+                <th>Mesajlar</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var t in _tickets)
+            {
+                <tr>
+                    <td>
+                        @t.CreatorName
+                        <span class="badge @(t.CreatorRole == LMS.Domain.Enums.Roles.Teacher ? "bg-info text-dark" : "bg-light text-dark") ms-1" style="font-size:.7em">
+                            @(t.CreatorRole == LMS.Domain.Enums.Roles.Teacher ? "Müəllim" : "Tələbə")
+                        </span>
+                    </td>
+                    <td>@t.Title</td>
+                    <td><span class="badge bg-secondary">@CategoryLabel(t.Category)</span></td>
+                    <td><span class="badge @StatusBadge(t.Status)">@StatusLabel(t.Status)</span></td>
+                    <td>@t.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+                    <td>@t.MessageCount</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-primary"
+                                @onclick="() => Navigation.NavigateTo(GetDetailUrl(t.Id))">
+                            Aç
+                        </button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <div class="d-flex gap-2 align-items-center">
+        <button class="btn btn-outline-secondary btn-sm" @onclick="PrevPage" disabled="@(_skip == 0)">←</button>
+        <span class="small">@(_skip / _take + 1). səhifə (@_total cəmi)</span>
+        <button class="btn btn-outline-secondary btn-sm" @onclick="NextPage" disabled="@(_skip + _take >= _total)">→</button>
+    </div>
+}
+
+@code {
+    private List<SupportTicketModel> _tickets = [];
+    private int _skip, _take = 20, _total;
+    private bool _loading = true;
+    private string _statusFilter = "";
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _loading = true;
+        _skip = 0;
+        SupportTicketStatus? status = Enum.TryParse<SupportTicketStatus>(_statusFilter, out var s) ? s : null;
+        var page = await SupportClient.GetTicketsAsync(_skip, _take, status);
+        _tickets = page.Items.ToList();
+        _total = page.Count;
+        _loading = false;
+    }
+
+    private async Task PrevPage()
+    {
+        _skip = Math.Max(0, _skip - _take);
+        await FetchPage();
+    }
+
+    private async Task NextPage()
+    {
+        _skip += _take;
+        await FetchPage();
+    }
+
+    private async Task FetchPage()
+    {
+        SupportTicketStatus? status = Enum.TryParse<SupportTicketStatus>(_statusFilter, out var s) ? s : null;
+        var page = await SupportClient.GetTicketsAsync(_skip, _take, status);
+        _tickets = page.Items.ToList();
+        _total = page.Count;
+    }
+
+    private string GetDetailUrl(Guid id)
+        => Navigation.Uri.Contains("Admin") ? $"/Admin/Support/{id}" : $"/Manager/Support/{id}";
+
+    private static string CategoryLabel(SupportCategory c) => c switch
+    {
+        SupportCategory.TechnicalError => "Texniki xəta",
+        SupportCategory.AboutTeacher => "Müəllim",
+        SupportCategory.AboutLesson => "Dərs",
+        SupportCategory.AboutCourse => "Kurs",
+        SupportCategory.AboutAnotherStudent => "Başqa tələbə",
+        _ => "Digər"
+    };
+
+    private static string StatusLabel(SupportTicketStatus s) => s switch
+    {
+        SupportTicketStatus.Open => "Açıq",
+        SupportTicketStatus.InProgress => "Davam edir",
+        SupportTicketStatus.Resolved => "Həll edildi",
+        SupportTicketStatus.Closed => "Bağlandı",
+        _ => s.ToString()
+    };
+
+    private static string StatusBadge(SupportTicketStatus s) => s switch
+    {
+        SupportTicketStatus.Open => "bg-danger",
+        SupportTicketStatus.InProgress => "bg-warning text-dark",
+        SupportTicketStatus.Resolved => "bg-success",
+        SupportTicketStatus.Closed => "bg-secondary",
+        _ => "bg-light text-dark"
+    };
+}

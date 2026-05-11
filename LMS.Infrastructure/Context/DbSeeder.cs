@@ -8,7 +8,7 @@ public static class DbSeeder
 {
     public static async Task SeedAsync(ApplicationDbContext context, IPasswordService passwordService)
     {
-        if (await context.Users.AnyAsync())
+        if (await context.Admins.AnyAsync())
             return;
 
         // Admin

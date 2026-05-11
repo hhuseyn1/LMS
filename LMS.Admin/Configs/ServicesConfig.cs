@@ -77,6 +77,10 @@ public static class ServicesConfig
             .AddHttpClient<RoomApiClient>(client => client.BaseAddress = baseUri)
             .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
 
+        services
+            .AddHttpClient<SupportApiClient>(client => client.BaseAddress = baseUri)
+            .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
+
         return services;
     }
 

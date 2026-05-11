@@ -29,6 +29,16 @@ public static class AuthConfig
          .AddJwtBearer("AuthScheme", options =>
          {
              options.MapInboundClaims = false;
+             options.Events = new Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerEvents
+             {
+                 OnMessageReceived = context =>
+                 {
+                     var token = context.Request.Query["access_token"];
+                     if (!string.IsNullOrEmpty(token) && context.Request.Path.StartsWithSegments("/hubs"))
+                         context.Token = token;
+                     return Task.CompletedTask;
+                 }
+             };
              options.TokenValidationParameters = new TokenValidationParameters
              {
                  ValidateIssuer = true,

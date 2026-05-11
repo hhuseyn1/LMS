@@ -24,6 +24,8 @@ public class ApplicationDbContext : DbContext
     public DbSet<Room> Rooms { get; set; } = null!;
     public DbSet<Exam> Exams { get; set; } = null!;
     public DbSet<ExamSubmission> ExamSubmissions { get; set; } = null!;
+    public DbSet<SupportTicket> SupportTickets { get; set; } = null!;
+    public DbSet<SupportMessage> SupportMessages { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
