@@ -40,6 +40,10 @@ var appSection = builder.Configuration.GetSection(nameof(ApiSettings));
 builder.Services.Configure<ApiSettings>(appSection);
 var appSettings = appSection.Get<ApiSettings>();
 
+var aiSection = builder.Configuration.GetSection(nameof(OpenAISettings));
+builder.Services.Configure<OpenAISettings>(aiSection);
+var aiSettings = aiSection.Get<OpenAISettings>();
+
 if (string.IsNullOrWhiteSpace(appSettings?.ElasticsearchBaseAddress))
     throw new MissingSettingException(nameof(appSettings.ElasticsearchBaseAddress));
 
@@ -75,7 +79,6 @@ builder.Services.AddControllers()
     .AddNewtonsoftJson(options => options.SerializerSettings.ContractResolver = new DefaultContractResolver());
 
 builder.Services.AddSignalR();
-builder.Services.Configure<OpenAiSettings>(builder.Configuration.GetSection("OpenAI"));
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddTransient<GlobalExceptionHandlingMiddleware>();
 builder.Services.SetupAuth(authSettings);

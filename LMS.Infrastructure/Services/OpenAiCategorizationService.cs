@@ -10,7 +10,7 @@ namespace LMS.Infrastructure.Services;
 
 public class OpenAiCategorizationService : IAiCategorizationService
 {
-    private readonly OpenAiSettings _settings;
+    private readonly OpenAISettings _settings;
     private readonly ILogger<OpenAiCategorizationService> _logger;
 
     private static readonly Dictionary<string, SupportCategory> _categoryMap = new(StringComparer.OrdinalIgnoreCase)
@@ -23,7 +23,7 @@ public class OpenAiCategorizationService : IAiCategorizationService
         ["Other"] = SupportCategory.Other,
     };
 
-    public OpenAiCategorizationService(IOptions<OpenAiSettings> settings, ILogger<OpenAiCategorizationService> logger)
+    public OpenAiCategorizationService(IOptions<OpenAISettings> settings, ILogger<OpenAiCategorizationService> logger)
     {
         _settings = settings.Value;
         _logger = logger;

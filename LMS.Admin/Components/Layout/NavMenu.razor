@@ -55,6 +55,9 @@
                     <NavLink class="nav-link" href="/Admin/Rooms">
                         <span class="bi bi-door-closed me-2"></span> Rooms
                     </NavLink>
+                    <NavLink class="nav-link" href="/Admin/Support">
+                        <span class="bi bi-headset me-2"></span> Support
+                    </NavLink>
                 }
                 else if (user.IsInRole("Manager"))
                 {
@@ -85,6 +88,9 @@
                     <NavLink class="nav-link" href="/Manager/Rooms">
                         <span class="bi bi-door-closed me-2"></span> Rooms
                     </NavLink>
+                    <NavLink class="nav-link" href="/Manager/Support">
+                        <span class="bi bi-headset me-2"></span> Support
+                    </NavLink>
                 }
                 else if (user.IsInRole("Teacher"))
                 {
@@ -112,6 +118,9 @@
                     <NavLink class="nav-link" href="/Teacher/Profile">
                         <span class="bi bi-person-circle me-2"></span> Profile
                     </NavLink>
+                    <NavLink class="nav-link" href="/Teacher/Support">
+                        <span class="bi bi-headset me-2"></span> Support
+                    </NavLink>
                 }
                 else if (user.IsInRole("Student"))
                 {
@@ -132,6 +141,9 @@
                     </NavLink>
                     <NavLink class="nav-link" href="/Student/Profile">
                         <span class="bi bi-person-circle me-2"></span> Profile
+                    </NavLink>
+                    <NavLink class="nav-link" href="/Student/Support">
+                        <span class="bi bi-headset me-2"></span> Support
                     </NavLink>
                 }
 

@@ -1,0 +1,174 @@
+@page "/Student/Support/{TicketId:guid}"
+@attribute [Authorize(Roles = "Student")]
+@inject SupportApiClient SupportClient
+@inject NavigationManager Navigation
+@inject ITokenProvider TokenProvider
+@inject Microsoft.Extensions.Options.IOptions<LMS.Admin.Settings.ApplicationSettings> AppSettings
+
+@using LMS.Domain.Enums
+@using LMS.Domain.Interfaces
+@using Microsoft.AspNetCore.SignalR.Client
+@implements IAsyncDisposable
+
+<div class="d-flex align-items-center gap-2 mb-3">
+    <button class="btn btn-outline-secondary btn-sm" @onclick="GoBack">← Geri</button>
+    <h4 class="mb-0">@_ticket?.Title</h4>
+</div>
+
+@if (_loading)
+{
+    <div class="text-center py-4"><span class="spinner-border"></span></div>
+}
+else if (_ticket is not null)
+{
+    <div class="row g-3">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between">
+                    <span>Yazışma</span>
+                    <small class="text-muted">@(_hubConnected ? "🟢 Canlı" : "🔴 Kəsildi")</small>
+                </div>
+                <div class="card-body" style="max-height:500px;overflow-y:auto;">
+                    @if (_ticket.Messages.Count == 0)
+                    {
+                        <p class="text-muted small">Hələ cavab yoxdur.</p>
+                    }
+                    @foreach (var m in _ticket.Messages)
+                    {
+                        <div class="mb-2 d-flex @(m.IsFromStaff ? "justify-content-end" : "justify-content-start")">
+                            <div class="p-2 rounded @(m.IsFromStaff ? "bg-primary text-white" : "bg-light border")"
+                                 style="max-width:70%;">
+                                <div class="small fw-bold">@m.SenderName</div>
+                                <div>@m.Content</div>
+                                <div class="small opacity-75 text-end">@m.SentAt.ToLocalTime().ToString("HH:mm")</div>
+                            </div>
+                        </div>
+                    }
+                </div>
+                <div class="card-footer">
+                    @if (_ticket.Status != SupportTicketStatus.Closed && _ticket.Status != SupportTicketStatus.Resolved)
+                    {
+                        <div class="input-group">
+                            <input class="form-control" placeholder="Mesaj yazın..."
+                                   @bind="_newMessage"
+                                   @onkeyup="OnKeyUp" />
+                            <button class="btn btn-primary" @onclick="SendMessageAsync"
+                                    disabled="@(string.IsNullOrWhiteSpace(_newMessage) || !_hubConnected)">
+                                Göndər
+                            </button>
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="text-muted mb-0 small">
+                            @((_ticket.Status == SupportTicketStatus.Resolved) ? "Müraciət həll edildi." : "Bu müraciət bağlanıb.")
+                        </p>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-body">
+                    <h6 class="card-title">Müraciət məlumatı</h6>
+                    <table class="table table-sm mb-0">
+                        <tr><th>Status</th><td><span class="badge @StatusBadge(_ticket.Status)">@StatusLabel(_ticket.Status)</span></td></tr>
+                        <tr><th>Kateqoriya</th><td>@CategoryLabel(_ticket.Category)</td></tr>
+                        <tr><th>Yaradılıb</th><td>@_ticket.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td></tr>
+                        @if (_ticket.ResolvedAt.HasValue)
+                        {
+                            <tr><th>Bağlandı</th><td>@_ticket.ResolvedAt.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td></tr>
+                        }
+                    </table>
+                    <hr />
+                    <h6>Göndərdiyiniz mesaj</h6>
+                    <p class="small">@_ticket.InitialMessage</p>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public Guid TicketId { get; set; }
+
+    private SupportTicketDetailModel? _ticket;
+    private bool _loading = true;
+    private bool _hubConnected;
+    private string _newMessage = "";
+    private HubConnection? _hub;
+
+    private void GoBack() => Navigation.NavigateTo("/Student/Support");
+
+    protected override async Task OnInitializedAsync()
+    {
+        _ticket = await SupportClient.GetTicketDetailAsync(TicketId);
+        _loading = false;
+
+        var token = await TokenProvider.GetAccessTokenAsync();
+        var hubUrl = AppSettings.Value.ApiBaseAddress.TrimEnd('/') + "/hubs/support?access_token=" + token;
+
+        _hub = new HubConnectionBuilder()
+            .WithUrl(hubUrl)
+            .WithAutomaticReconnect()
+            .Build();
+
+        _hub.On<SupportMessageModel>("ReceiveMessage", msg =>
+        {
+            _ticket?.Messages.Add(msg);
+            InvokeAsync(StateHasChanged);
+        });
+
+        await _hub.StartAsync();
+        _hubConnected = _hub.State == HubConnectionState.Connected;
+        await _hub.InvokeAsync("JoinTicket", TicketId);
+    }
+
+    private async Task SendMessageAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_newMessage) || _hub is null) return;
+        await _hub.InvokeAsync("SendMessage", TicketId, _newMessage);
+        _newMessage = "";
+    }
+
+    private async Task OnKeyUp(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await SendMessageAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_hub is not null)
+            await _hub.DisposeAsync();
+    }
+
+    private static string CategoryLabel(SupportCategory c) => c switch
+    {
+        SupportCategory.TechnicalError => "Texniki xəta",
+        SupportCategory.AboutTeacher => "Müəllim",
+        SupportCategory.AboutLesson => "Dərs",
+        SupportCategory.AboutCourse => "Kurs",
+        SupportCategory.AboutAnotherStudent => "Başqa tələbə",
+        SupportCategory.TeacherTechnicalSupport => "Texniki dəstək",
+        _ => "Digər"
+    };
+
+    private static string StatusLabel(SupportTicketStatus s) => s switch
+    {
+        SupportTicketStatus.Open => "Açıq",
+        SupportTicketStatus.InProgress => "Davam edir",
+        SupportTicketStatus.Resolved => "Həll edildi",
+        SupportTicketStatus.Closed => "Bağlandı",
+        _ => s.ToString()
+    };
+
+    private static string StatusBadge(SupportTicketStatus s) => s switch
+    {
+        SupportTicketStatus.Open => "bg-danger",
+        SupportTicketStatus.InProgress => "bg-warning text-dark",
+        SupportTicketStatus.Resolved => "bg-success",
+        SupportTicketStatus.Closed => "bg-secondary",
+        _ => "bg-light"
+    };
+}
