@@ -1,143 +1,155 @@
-﻿@page "/Admin/Dashboard"
+@page "/Admin/Dashboard"
 @page "/Manager/Dashboard"
 @attribute [Authorize(Roles = "Admin,Manager")]
 @inject AdminApiClient DashboardClient
 @inject IJSRuntime JS
 @inject ToastService Toast
 
-<h3>Dashboard</h3>
+<div class="page-header">
+    <h1>Dashboard</h1>
+    <div class="d-flex align-items-center gap-2">
+        <label class="text-muted" style="font-size:var(--font-size-sm); white-space:nowrap;">Period:</label>
+        <select class="form-select form-select-sm"
+                style="width:auto;"
+                value="@selectedMonths"
+                @onchange="OnMonthsChanged">
+            <option value="3">Last 3 months</option>
+            <option value="6">Last 6 months</option>
+            <option value="12">Last 12 months</option>
+        </select>
+    </div>
+</div>
 
 @if (isLoading)
 {
     <div class="d-flex justify-content-center py-5">
-        <div class="spinner-border text-primary" role="status">
+        <div class="spinner-border" style="color:var(--color-accent);" role="status">
             <span class="visually-hidden">Loading...</span>
         </div>
     </div>
 }
 else if (stats is null)
 {
-    <p>No data.</p>
+    <div class="alert alert-warning">No data available.</div>
 }
 else
 {
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <div>
-            <span class="me-2">Period:</span>
-            <select class="form-select form-select-sm d-inline-block w-auto"
-                    value="@selectedMonths"
-                    @onchange="OnMonthsChanged">
-                <option value="3">Last 3 months</option>
-                <option value="6">Last 6 months</option>
-                <option value="12">Last 12 months</option>
-            </select>
-        </div>
-    </div>
-
-    <div class="row mb-4">
-        <div class="col-md-3 mb-3">
-            <div class="card text-bg-primary">
-                <div class="card-body">
-                    <div class="card-title">Total students</div>
-                    <h2 class="card-text">@stats.TotalStudents</h2>
-                </div>
+    <!-- Stat cards -->
+    <div class="row g-3 mb-5">
+        <div class="col-6 col-md-3">
+            <div class="dash-stat-card" style="--accent:#7c3aed;">
+                <div class="dash-stat-icon"><span class="bi bi-mortarboard"></span></div>
+                <div class="dash-stat-value">@stats.TotalStudents</div>
+                <div class="dash-stat-label">Students</div>
             </div>
         </div>
-        <div class="col-md-3 mb-3">
-            <div class="card text-bg-success">
-                <div class="card-body">
-                    <div class="card-title">Total teachers</div>
-                    <h2 class="card-text">@stats.TotalTeachers</h2>
-                </div>
+        <div class="col-6 col-md-3">
+            <div class="dash-stat-card" style="--accent:#16a34a;">
+                <div class="dash-stat-icon"><span class="bi bi-person-workspace"></span></div>
+                <div class="dash-stat-value">@stats.TotalTeachers</div>
+                <div class="dash-stat-label">Teachers</div>
             </div>
         </div>
-        <div class="col-md-3 mb-3">
-            <div class="card text-bg-warning">
-                <div class="card-body">
-                    <div class="card-title">Total managers</div>
-                    <h2 class="card-text">@stats.TotalManagers</h2>
-                </div>
+        <div class="col-6 col-md-3">
+            <div class="dash-stat-card" style="--accent:#d97706;">
+                <div class="dash-stat-icon"><span class="bi bi-people"></span></div>
+                <div class="dash-stat-value">@stats.TotalManagers</div>
+                <div class="dash-stat-label">Managers</div>
             </div>
         </div>
-        <div class="col-md-3 mb-3">
-            <div class="card text-bg-info">
-                <div class="card-body">
-                    <div class="card-title">Total groups</div>
-                    <h2 class="card-text">@stats.TotalGroups</h2>
-                </div>
+        <div class="col-6 col-md-3">
+            <div class="dash-stat-card" style="--accent:#2563eb;">
+                <div class="dash-stat-icon"><span class="bi bi-collection"></span></div>
+                <div class="dash-stat-value">@stats.TotalGroups</div>
+                <div class="dash-stat-label">Groups</div>
             </div>
         </div>
     </div>
 
-    @if (!orderedMonthly.Any())
+    @if (orderedMonthly.Any())
     {
-        <p>No monthly data.</p>
-    }
-    else
-    {
-        <div class="row">
-            <div class="col-md-6 mb-4">
-                <div class="card">
-                    <div class="card-header">Students</div>
-                    <div class="card-body">
-                        <canvas id="studentsLine" height="180"></canvas>
-                    </div>
-                </div>
+        <!-- Combined trend chart -->
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span class="fw-semibold">Monthly Trends</span>
+                <span class="text-muted" style="font-size:var(--font-size-xs);">New entries per month</span>
             </div>
-
-            <div class="col-md-6 mb-4">
-                <div class="card">
-                    <div class="card-header">Teachers</div>
-                    <div class="card-body">
-                        <canvas id="teachersLine" height="180"></canvas>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-md-6 mb-4">
-                <div class="card">
-                    <div class="card-header">Managers</div>
-                    <div class="card-body">
-                        <canvas id="managersLine" height="180"></canvas>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-md-6 mb-4">
-                <div class="card">
-                    <div class="card-header">Groups</div>
-                    <div class="card-body">
-                        <canvas id="groupsLine" height="180"></canvas>
-                    </div>
-                </div>
+            <div class="card-body">
+                <canvas id="combinedLine" height="90"></canvas>
             </div>
         </div>
 
-        <div class="row">
-            <div class="col-md-6 mb-4">
-                <div class="card">
-                    <div class="card-header">Distribution (total)</div>
-                    <div class="card-body text-center">
+        <!-- Distribution chart -->
+        <div class="row g-3">
+            <div class="col-md-5">
+                <div class="card h-100">
+                    <div class="card-header fw-semibold">Distribution (total)</div>
+                    <div class="card-body d-flex align-items-center justify-content-center">
                         @if (stats.TotalStudents + stats.TotalTeachers + stats.TotalManagers + stats.TotalGroups == 0)
                         {
-                            <p>No data.</p>
+                            <p class="text-muted mb-0">No data.</p>
                         }
                         else
                         {
-                            <canvas id="totalsPie" height="220"></canvas>
+                            <canvas id="totalsPie" height="200"></canvas>
                         }
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-7">
+                <div class="card h-100">
+                    <div class="card-header fw-semibold">Breakdown</div>
+                    <div class="card-body">
+                        <canvas id="totalsBar" height="200"></canvas>
                     </div>
                 </div>
             </div>
         </div>
     }
+    else
+    {
+        <div class="alert alert-info">No monthly data for the selected period.</div>
+    }
 }
+
+<style>
+    .dash-stat-card {
+        background: var(--color-bg);
+        border: 1px solid var(--color-border);
+        border-left: 3px solid var(--accent, var(--color-accent));
+        border-radius: var(--radius-lg);
+        padding: var(--space-5);
+        transition: var(--transition-base);
+    }
+    .dash-stat-card:hover {
+        border-color: var(--color-border-strong);
+        box-shadow: var(--shadow-sm);
+    }
+    .dash-stat-icon {
+        font-size: 1.4rem;
+        color: var(--accent, var(--color-accent));
+        margin-bottom: var(--space-2);
+        opacity: 0.85;
+    }
+    .dash-stat-value {
+        font-size: var(--font-size-3xl);
+        font-weight: var(--font-weight-bold);
+        color: var(--color-ink);
+        letter-spacing: -0.03em;
+        line-height: 1;
+        margin-bottom: var(--space-1);
+    }
+    .dash-stat-label {
+        font-size: var(--font-size-sm);
+        color: var(--color-ink-muted);
+        font-weight: var(--font-weight-medium);
+    }
+</style>
 
 @code {
     private bool isLoading;
     private AdminDashboardStatsModel? stats;
     private List<MonthlyDashboardStatsModel> orderedMonthly = new();
-
     private int selectedMonths = 12;
     private bool _shouldRedrawCharts;
 
@@ -149,16 +161,13 @@ else
     private async Task LoadStatsAsync()
     {
         isLoading = true;
-
         try
         {
             stats = await DashboardClient.GetDashboardStatsAsync(selectedMonths);
-
             orderedMonthly = stats.Monthly
                 .OrderBy(m => m.Year)
                 .ThenBy(m => m.Month)
                 .ToList();
-
             _shouldRedrawCharts = true;
         }
         catch (Exception ex)
@@ -173,53 +182,43 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_shouldRedrawCharts && stats is not null && orderedMonthly.Any())
+        if (!_shouldRedrawCharts || stats is null || !orderedMonthly.Any()) return;
+        _shouldRedrawCharts = false;
+
+        var labels = orderedMonthly
+            .Select(m => new DateTime(m.Year, m.Month, 1, 0, 0, 0, DateTimeKind.Utc).ToString("MMM yyyy"))
+            .ToArray();
+
+        var datasets = new[]
         {
-            var labels = orderedMonthly
-                .Select(m => new DateTime(m.Year, m.Month, 1, 0, 0, 0, DateTimeKind.Utc)
-                    .ToString("MMM yyyy"))
-                .ToArray();
+            new { label = "Students", data = orderedMonthly.Select(m => m.NewStudents).ToArray(), color = "rgba(124, 58, 237, 1)" },
+            new { label = "Teachers", data = orderedMonthly.Select(m => m.NewTeachers).ToArray(), color = "rgba(22, 163, 74, 1)" },
+            new { label = "Managers", data = orderedMonthly.Select(m => m.NewManagers).ToArray(), color = "rgba(217, 119, 6, 1)" },
+            new { label = "Groups",   data = orderedMonthly.Select(m => m.NewGroups).ToArray(),    color = "rgba(37, 99, 235, 1)" }
+        };
 
-            var studentData = orderedMonthly.Select(m => m.NewStudents).ToArray();
-            var teacherData = orderedMonthly.Select(m => m.NewTeachers).ToArray();
-            var managerData = orderedMonthly.Select(m => m.NewManagers).ToArray();
-            var groupData = orderedMonthly.Select(m => m.NewGroups).ToArray();
+        await JS.InvokeVoidAsync("dashboardCharts.initMultiLineChart", "combinedLine", labels, datasets);
 
-            await JS.InvokeVoidAsync("dashboardCharts.initLineChart",
-                "studentsLine", "Students", labels, studentData, "rgba(13, 110, 253, 1)");
+        var pieLabels = new[] { "Students", "Teachers", "Managers", "Groups" };
+        var pieData = new[] { stats.TotalStudents, stats.TotalTeachers, stats.TotalManagers, stats.TotalGroups };
+        if (pieData.Sum() > 0)
+        {
+            await JS.InvokeVoidAsync("dashboardCharts.initPieChart", "totalsPie", pieLabels, pieData);
 
-            await JS.InvokeVoidAsync("dashboardCharts.initLineChart",
-                "teachersLine", "Teachers", labels, teacherData, "rgba(25, 135, 84, 1)");
-
-            await JS.InvokeVoidAsync("dashboardCharts.initLineChart",
-                "managersLine", "Managers", labels, managerData, "rgba(255, 193, 7, 1)");
-
-            await JS.InvokeVoidAsync("dashboardCharts.initLineChart",
-                "groupsLine", "Groups", labels, groupData, "rgba(13, 202, 240, 1)");
-
-            var pieLabels = new[] { "Students", "Teachers", "Managers", "Groups" };
-            var pieData = new[]
+            var barColors = new[]
             {
-                stats.TotalStudents,
-                stats.TotalTeachers,
-                stats.TotalManagers,
-                stats.TotalGroups
+                "rgba(124, 58, 237, 0.75)",
+                "rgba(22, 163, 74, 0.75)",
+                "rgba(217, 119, 6, 0.75)",
+                "rgba(37, 99, 235, 0.75)"
             };
-
-            if (pieData.Sum() > 0)
-            {
-                await JS.InvokeVoidAsync("dashboardCharts.initPieChart",
-                    "totalsPie", pieLabels, pieData);
-            }
-
-            _shouldRedrawCharts = false;
+            await JS.InvokeVoidAsync("dashboardCharts.initHorizontalBarChart", "totalsBar", pieLabels, pieData, barColors);
         }
     }
 
     private async Task OnMonthsChanged(ChangeEventArgs e)
     {
-        var val = e.Value?.ToString();
-        if (int.TryParse(val, out var m))
+        if (int.TryParse(e.Value?.ToString(), out var m))
         {
             selectedMonths = m;
             await LoadStatsAsync();

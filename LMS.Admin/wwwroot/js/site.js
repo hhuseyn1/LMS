@@ -6,3 +6,17 @@
     link.click();
     document.body.removeChild(link);
 }
+
+window.sidebarPin = {
+    init: function () {
+        const pinned = localStorage.getItem('sidebarPinned') === '1';
+        const sidebar = document.querySelector('.app-sidebar');
+        if (sidebar) sidebar.classList.toggle('app-sidebar--pinned', pinned);
+        return pinned;
+    },
+    set: function (pinned) {
+        const sidebar = document.querySelector('.app-sidebar');
+        if (sidebar) sidebar.classList.toggle('app-sidebar--pinned', pinned);
+        localStorage.setItem('sidebarPinned', pinned ? '1' : '0');
+    }
+};

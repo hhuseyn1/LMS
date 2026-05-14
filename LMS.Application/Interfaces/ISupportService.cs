@@ -11,5 +11,6 @@ public interface ISupportService
     Task<SupportTicketDetailModel> GetTicketDetailAsync(Guid ticketId, Guid userId, Roles role);
     Task<SupportMessageModel> SaveMessageAsync(Guid ticketId, Guid senderId, string senderName, string content, bool isFromStaff);
     Task UpdateStatusAsync(Guid ticketId, SupportTicketStatus status);
+    Task CloseOwnTicketAsync(Guid ticketId, Guid userId);
     Task<SupportAnalyticsModel> GetAnalyticsAsync();
 }

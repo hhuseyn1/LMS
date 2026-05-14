@@ -46,6 +46,14 @@ public class SupportController(ISupportService supportService) : BaseApiControll
         await supportService.UpdateStatusAsync(ticketId, request.Status);
     }
 
+    [HttpPost("Tickets/{ticketId:guid}/Close")]
+    [Authorize(Roles = "Student,Teacher")]
+    public async Task CloseOwnTicketAsync(Guid ticketId)
+    {
+        var userId = GetUserId();
+        await supportService.CloseOwnTicketAsync(ticketId, userId);
+    }
+
     [HttpGet("Analytics")]
     [Authorize(Roles = "Admin,Manager")]
     public async Task<SupportAnalyticsModel> GetAnalyticsAsync()

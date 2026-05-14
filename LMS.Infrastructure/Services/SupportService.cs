@@ -173,6 +173,22 @@ public class SupportService(ApplicationDbContext context, IAiCategorizationServi
         await context.SaveChangesAsync();
     }
 
+    public async Task CloseOwnTicketAsync(Guid ticketId, Guid userId)
+    {
+        var ticket = await context.SupportTickets.FindAsync(ticketId)
+            ?? throw new SupportTicketNotFoundException(ticketId);
+
+        if (ticket.CreatorId != userId)
+            throw new ForbiddenException();
+
+        if (ticket.Status == SupportTicketStatus.Closed)
+            return;
+
+        ticket.Status = SupportTicketStatus.Closed;
+        ticket.ResolvedAt = DateTime.UtcNow;
+        await context.SaveChangesAsync();
+    }
+
     public async Task<SupportAnalyticsModel> GetAnalyticsAsync()
     {
         var total = await context.SupportTickets.CountAsync();

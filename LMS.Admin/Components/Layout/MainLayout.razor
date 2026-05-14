@@ -1,12 +1,13 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
 
-<div class="page">
-    <div class="sidebar">
+<div class="app-shell">
+    <aside class="app-sidebar">
         <NavMenu />
+    </aside>
+    <div class="app-body">
+        <main class="app-content">
+            @Body
+        </main>
     </div>
-
-    <main>
-        @Body
-    </main>
 </div>
 <Toast toastPosition="ToastPositions.BottomRight" />

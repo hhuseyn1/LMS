@@ -34,6 +34,12 @@ public class SupportApiClient(HttpClient http)
         response.EnsureSuccessStatusCode();
     }
 
+    public async Task CloseOwnTicketAsync(Guid ticketId)
+    {
+        var response = await http.PostAsync($"{Base}/Tickets/{ticketId}/Close", null);
+        response.EnsureSuccessStatusCode();
+    }
+
     public async Task<SupportAnalyticsModel> GetAnalyticsAsync()
         => await http.GetFromJsonAsync<SupportAnalyticsModel>($"{Base}/Analytics") ?? new();
 }

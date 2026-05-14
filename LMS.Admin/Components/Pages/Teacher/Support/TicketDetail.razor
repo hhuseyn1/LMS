@@ -12,7 +12,24 @@
 
 <div class="d-flex align-items-center gap-2 mb-3">
     <button class="btn btn-outline-secondary btn-sm" @onclick="GoBack">← Geri</button>
-    <h4 class="mb-0">@_ticket?.Title</h4>
+    <h4 class="mb-0 flex-grow-1">@_ticket?.Title</h4>
+    @if (_ticket is not null && (_ticket.Status == SupportTicketStatus.Open || _ticket.Status == SupportTicketStatus.InProgress))
+    {
+        @if (_confirmClose)
+        {
+            <span class="text-muted small me-1">Ticketi bağlamaq istəyirsiniz?</span>
+            <button class="btn btn-danger btn-sm" @onclick="ConfirmCloseAsync" disabled="@_closing">
+                @(_closing ? "Bağlanır..." : "Bəli, bağla")
+            </button>
+            <button class="btn btn-outline-secondary btn-sm" @onclick="() => _confirmClose = false">Ləğv et</button>
+        }
+        else
+        {
+            <button class="btn btn-outline-danger btn-sm" @onclick="() => _confirmClose = true">
+                <span class="bi bi-x-circle me-1"></span>Bağla
+            </button>
+        }
+    }
 </div>
 
 @if (_loading)
@@ -97,8 +114,25 @@ else if (_ticket is not null)
     private bool _hubConnected;
     private string _newMessage = "";
     private HubConnection? _hub;
+    private bool _confirmClose = false;
+    private bool _closing = false;
 
     private void GoBack() => Navigation.NavigateTo("/Teacher/Support");
+
+    private async Task ConfirmCloseAsync()
+    {
+        _closing = true;
+        try
+        {
+            await SupportClient.CloseOwnTicketAsync(TicketId);
+            _ticket = await SupportClient.GetTicketDetailAsync(TicketId);
+        }
+        finally
+        {
+            _closing = false;
+            _confirmClose = false;
+        }
+    }
 
     protected override async Task OnInitializedAsync()
     {
