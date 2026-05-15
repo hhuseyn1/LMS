@@ -119,6 +119,36 @@ public class NewsApiClient
             ?? throw new ApiRequestException("Failed to parse response data.");
     }
 
+    public async Task<string> UploadNewsBannerAsync(Stream fileStream, string fileName)
+    {
+        var uri = "/Api/V1.0/News/Banner:Upload";
+
+        using var content = new MultipartFormDataContent();
+        using var streamContent = new StreamContent(fileStream);
+
+        var extension = Path.GetExtension(fileName).ToLowerInvariant();
+        var contentType = extension switch
+        {
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".png" => "image/png",
+            ".webp" => "image/webp",
+            _ => "application/octet-stream"
+        };
+        streamContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(contentType);
+
+        content.Add(streamContent, "file", fileName);
+
+        var response = await _http.PostAsync(uri, content);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions);
+            throw new ApiRequestException(error?.Message);
+        }
+
+        return await response.Content.ReadAsStringAsync();
+    }
+
     public async Task CreateNewsAsync(CreateNewsRequest request)
     {
         var uri = "/Api/V1.0/News";

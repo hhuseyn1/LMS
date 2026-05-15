@@ -30,8 +30,32 @@
             </div>
 
             <div class="mb-2">
-                <label class="form-label">Banner (image url)</label>
-                <input class="form-control" @bind="createBanner" />
+                <label class="form-label">Banner</label>
+                <div class="btn-group mb-2" role="group">
+                    <input type="radio" class="btn-check" id="bannerModeUrl" name="bannerMode"
+                           checked="@(_bannerMode == "url")"
+                           @onchange="@(() => _bannerMode = "url")" />
+                    <label class="btn btn-outline-secondary btn-sm" for="bannerModeUrl">Link</label>
+
+                    <input type="radio" class="btn-check" id="bannerModeFile" name="bannerMode"
+                           checked="@(_bannerMode == "file")"
+                           @onchange="@(() => _bannerMode = "file")" />
+                    <label class="btn btn-outline-secondary btn-sm" for="bannerModeFile">Fayl</label>
+                </div>
+
+                @if (_bannerMode == "url")
+                {
+                    <input class="form-control" @bind="createBanner" placeholder="https://..." />
+                }
+                else
+                {
+                    <InputFile class="form-control" accept=".jpg,.jpeg,.png,.webp"
+                               OnChange="OnBannerFileSelected" />
+                    @if (_bannerFile is not null)
+                    {
+                        <small class="text-muted">@_bannerFile.Name seçildi</small>
+                    }
+                }
             </div>
 
             <div class="mb-3">
@@ -81,6 +105,8 @@
     private string? createDescription;
     private string? createBanner;
     private string? createType;
+    private string _bannerMode = "url";
+    private IBrowserFile? _bannerFile;
 
     private bool CanCreateNews =>
         !string.IsNullOrWhiteSpace(createTitle) &&
@@ -98,6 +124,8 @@
         if (showCreateForm)
         {
             createTitle = createDescription = createBanner = createType = null;
+            _bannerMode = "url";
+            _bannerFile = null;
         }
     }
 
@@ -105,6 +133,13 @@
     {
         showCreateForm = false;
         createTitle = createDescription = createBanner = createType = null;
+        _bannerMode = "url";
+        _bannerFile = null;
+    }
+
+    private void OnBannerFileSelected(InputFileChangeEventArgs e)
+    {
+        _bannerFile = e.File;
     }
 
     private async Task CreateNewsAsync()
@@ -123,11 +158,20 @@
 
         try
         {
+            var bannerUrl = createBanner;
+
+            if (_bannerMode == "file" && _bannerFile is not null)
+            {
+                await using var stream = _bannerFile.OpenReadStream(AppConstants.MaxPhotoBytes);
+                bannerUrl = await NewsApiClient.UploadNewsBannerAsync(stream, _bannerFile.Name);
+                bannerUrl = bannerUrl.Trim('"');
+            }
+
             var request = new CreateNewsRequest
             {
                 Title = createTitle!,
                 Description = createDescription!,
-                Banner = createBanner,
+                Banner = bannerUrl,
                 Type = (NewsTypes)typeValue
             };
 
@@ -137,6 +181,8 @@
 
             showCreateForm = false;
             createTitle = createDescription = createBanner = createType = null;
+            _bannerMode = "url";
+            _bannerFile = null;
             _dataSource = new NewsTableDataSource(NewsApiClient);
         }
         catch (Exception ex)

@@ -9,4 +9,7 @@ public class CreateGroupRequest
 
     [JsonPropertyName("StudentIds")]
     public List<Guid>? StudentIds { get; set; } = [];
+
+    [JsonPropertyName("FacultyId")]
+    public Guid? FacultyId { get; set; }
 }

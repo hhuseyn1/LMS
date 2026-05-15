@@ -15,10 +15,12 @@ namespace LMS.Infrastructure.Services;
 
 public class ExamService(
     ApplicationDbContext context,
-    IFileStorageService fileStorage) : IExamService
+    IFileStorageService fileStorage,
+    IEmailService emailService) : IExamService
 {
     private readonly ApplicationDbContext _context = context;
     private readonly IFileStorageService _fileStorage = fileStorage;
+    private readonly IEmailService _emailService = emailService;
 
     public async Task<Guid> CreateExamAsync(CreateExamRequest request, Guid createdByUserId)
     {
@@ -110,6 +112,7 @@ public class ExamService(
     {
         var submission = await _context.ExamSubmissions
             .Include(examSubmission => examSubmission.Exam)
+            .Include(examSubmission => examSubmission.Student)
             .FirstOrDefaultAsync(examSubmission => examSubmission.Id == submissionId)
             ?? throw new ExamSubmissionNotFoundException(submissionId);
 
@@ -124,6 +127,20 @@ public class ExamService(
         submission.GradedByTeacherId = teacherId;
         submission.GradedAt = DateTime.UtcNow;
         await _context.SaveChangesAsync();
+
+        if (submission.Student?.Email is not null)
+        {
+            try
+            {
+                await _emailService.SendExamGradeNotificationAsync(
+                    submission.Student.Email,
+                    $"{submission.Student.Name} {submission.Student.Surname}",
+                    submission.Exam!.Title,
+                    request.Grade,
+                    request.TeacherNote);
+            }
+            catch { /* email is non-critical */ }
+        }
     }
 
     public async Task<ExamModel> GetExamByIdAsync(Guid examId)

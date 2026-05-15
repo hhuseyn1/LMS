@@ -1,5 +1,6 @@
 using LMS.Application.Constants;
 using LMS.Application.Interfaces;
+using LMS.Application.Services;
 using LMS.Domain.Entities;
 using LMS.Domain.Enums;
 using LMS.Domain.Exceptions;
@@ -12,9 +13,11 @@ using Microsoft.EntityFrameworkCore;
 namespace LMS.Infrastructure.Services;
 
 public class NewsService(
-    ApplicationDbContext context) : INewsService
+    ApplicationDbContext context,
+    IFileStorageService fileStorage) : INewsService
 {
     private readonly ApplicationDbContext _context = context;
+    private readonly IFileStorageService _fileStorage = fileStorage;
 
     public async Task<Page<NewsModel>> GetNewsAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false)
     {
@@ -93,10 +96,19 @@ public class NewsService(
 
     public async Task CreateNewsAsync(CreateNewsRequest request)
     {
-        var news = new News(request.Title!, request.Description!, request.Banner!, request.Type!.Value);
+        var banner = string.IsNullOrWhiteSpace(request.Banner)
+            ? AppConstants.DefaultNewsBannerPath
+            : request.Banner;
+
+        var news = new News(request.Title!, request.Description!, banner, request.Type!.Value);
 
         _context.News.Add(news);
         await _context.SaveChangesAsync();
+    }
+
+    public async Task<string> UploadBannerAsync(Stream content, string fileName)
+    {
+        return await _fileStorage.SaveAsync(content, "news-banners", fileName);
     }
 
     public async Task UpdateNewsAsync(Guid newsId, UpdateNewsRequest request)

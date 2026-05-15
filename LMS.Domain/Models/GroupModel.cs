@@ -21,4 +21,10 @@ public class GroupModel
 
     [JsonPropertyName("MaxStudent")]
     public int MaxStudent { get; set; }
+
+    [JsonPropertyName("FacultyId")]
+    public Guid? FacultyId { get; set; }
+
+    [JsonPropertyName("FacultyName")]
+    public string? FacultyName { get; set; }
 }

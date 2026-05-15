@@ -21,12 +21,14 @@ public static class ServicesConfig
         services.AddScoped<ILessonService, LessonService>();
         services.AddScoped<IAttendanceService, AttendanceService>();
         services.AddScoped<INewsService, NewsService>();
+        services.AddScoped<IFacultyService, FacultyService>();
         services.AddScoped<IRoomService, RoomService>();
         services.AddScoped<IGroupScheduleService, GroupScheduleService>();
         services.AddScoped<IExamService, ExamService>();
         services.AddScoped<ITranscriptPdfService, TranscriptPdfService>();
         services.AddScoped<ISupportService, SupportService>();
         services.AddScoped<IAiCategorizationService, OpenAiCategorizationService>();
+        services.AddScoped<IEmailService, EmailService>();
 
         return services;
     }

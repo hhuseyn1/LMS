@@ -12,4 +12,5 @@ public interface INewsService
     Task CreateNewsAsync(CreateNewsRequest request);
     Task UpdateNewsAsync(Guid newsId, UpdateNewsRequest request);
     Task DeleteNewsAsync(Guid newsId);
+    Task<string> UploadBannerAsync(Stream content, string fileName);
 }

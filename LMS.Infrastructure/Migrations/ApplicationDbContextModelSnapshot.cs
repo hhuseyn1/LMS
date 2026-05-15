@@ -122,6 +122,25 @@ namespace LMS.Infrastructure.Migrations
                     b.ToTable("ExamSubmissions", (string)null);
                 });
 
+            modelBuilder.Entity("LMS.Domain.Entities.Faculty", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("Created")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Faculties", (string)null);
+                });
+
             modelBuilder.Entity("LMS.Domain.Entities.Group", b =>
                 {
                     b.Property<Guid>("Id")
@@ -130,6 +149,9 @@ namespace LMS.Infrastructure.Migrations
 
                     b.Property<DateTime>("Created")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("FacultyId")
+                        .HasColumnType("uuid");
 
                     b.Property<bool>("IsDefault")
                         .ValueGeneratedOnAdd()
@@ -147,6 +169,8 @@ namespace LMS.Infrastructure.Migrations
                         .HasColumnType("character varying(200)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("FacultyId");
 
                     b.HasIndex("IsDefault")
                         .IsUnique()
@@ -768,6 +792,16 @@ namespace LMS.Infrastructure.Migrations
                     b.Navigation("Student");
                 });
 
+            modelBuilder.Entity("LMS.Domain.Entities.Group", b =>
+                {
+                    b.HasOne("LMS.Domain.Entities.Faculty", "Faculty")
+                        .WithMany("Groups")
+                        .HasForeignKey("FacultyId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Faculty");
+                });
+
             modelBuilder.Entity("LMS.Domain.Entities.GroupScheduleRule", b =>
                 {
                     b.HasOne("LMS.Domain.Entities.Group", "Group")
@@ -956,6 +990,11 @@ namespace LMS.Infrastructure.Migrations
             modelBuilder.Entity("LMS.Domain.Entities.Exam", b =>
                 {
                     b.Navigation("Submissions");
+                });
+
+            modelBuilder.Entity("LMS.Domain.Entities.Faculty", b =>
+                {
+                    b.Navigation("Groups");
                 });
 
             modelBuilder.Entity("LMS.Domain.Entities.Group", b =>

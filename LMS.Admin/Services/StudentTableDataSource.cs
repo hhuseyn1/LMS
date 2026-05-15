@@ -11,13 +11,15 @@ public class StudentTableDataSource : ITableDataSource<StudentTableItem>
     private readonly Guid? _groupId;
     private readonly string? _search;
     private readonly bool _useGroupApi;
+    private readonly Guid? _facultyId;
 
-    public StudentTableDataSource(StudentApiClient studentApiClient, string? search = null)
+    public StudentTableDataSource(StudentApiClient studentApiClient, string? search = null, Guid? facultyId = null)
     {
         _studentApiClient = studentApiClient;
         _groupId = null;
         _search = search;
         _useGroupApi = false;
+        _facultyId = facultyId;
     }
 
     public StudentTableDataSource(StudentApiClient studentApiClient, Guid groupId)
@@ -26,6 +28,7 @@ public class StudentTableDataSource : ITableDataSource<StudentTableItem>
         _groupId = groupId;
         _search = null;
         _useGroupApi = false;
+        _facultyId = null;
     }
 
     public StudentTableDataSource(GroupApiClient groupApiClient, Guid groupId, string? search = null)
@@ -34,6 +37,7 @@ public class StudentTableDataSource : ITableDataSource<StudentTableItem>
         _groupId = groupId;
         _search = search;
         _useGroupApi = true;
+        _facultyId = null;
     }
 
     public bool SupportsPagination => true;
@@ -82,7 +86,8 @@ public class StudentTableDataSource : ITableDataSource<StudentTableItem>
             filterBy,
             filterValue,
             request.Sort?.Key,
-            request.Sort?.IsDescending);
+            request.Sort?.IsDescending,
+            _facultyId);
 
         IEnumerable<StudentModel> students = studentPage.Items;
 

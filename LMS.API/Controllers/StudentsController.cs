@@ -22,9 +22,30 @@ public class StudentsController(IStudentService studentService, ITranscriptPdfSe
 
     [HttpGet]
     [Authorize(Roles = "Admin,Manager")]
-    public async Task<Page<StudentModel>> GetAllStudentsAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false)
+    public async Task<Page<StudentModel>> GetAllStudentsAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false, Guid? facultyId = null)
     {
-        return await _studentService.GetStudentsAsync(skip, take, filterBy, filterValue, orderBy, isDescending);
+        return await _studentService.GetStudentsAsync(skip, take, filterBy, filterValue, orderBy, isDescending, facultyId);
+    }
+
+    [HttpGet("Rankings/Group/{groupId:guid}")]
+    [Authorize(Roles = "Admin,Manager,Teacher")]
+    public async Task<StudentRankingModel[]> GetGroupRankingAsync(Guid groupId)
+    {
+        return await _studentService.GetGroupRankingAsync(groupId);
+    }
+
+    [HttpGet("Rankings/Faculty/{facultyId:guid}")]
+    [Authorize(Roles = "Admin,Manager")]
+    public async Task<StudentRankingModel[]> GetFacultyRankingAsync(Guid facultyId)
+    {
+        return await _studentService.GetFacultyRankingAsync(facultyId);
+    }
+
+    [HttpGet("Me/Rankings")]
+    [Authorize(Roles = "Student")]
+    public async Task<MyRankingModel> GetMyRankingAsync()
+    {
+        return await _studentService.GetMyRankingAsync(GetUserId());
     }
 
     [HttpGet("{studentId}")]

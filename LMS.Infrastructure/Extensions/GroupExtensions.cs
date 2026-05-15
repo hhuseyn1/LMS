@@ -12,6 +12,8 @@ public static class GroupExtensions
         Students = group.Students?.Select(student => student.MapToModel()).ToList() ?? [],
         Teachers = group.Teachers?.Select(teacher => teacher.MapToModel()).ToList() ?? [],
         IsDefault = group.IsDefault,
-        MaxStudent = group.MaxStudent
+        MaxStudent = group.MaxStudent,
+        FacultyId = group.FacultyId,
+        FacultyName = group.Faculty?.Name
     };
 }

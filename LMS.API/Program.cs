@@ -44,6 +44,8 @@ var aiSection = builder.Configuration.GetSection(nameof(OpenAISettings));
 builder.Services.Configure<OpenAISettings>(aiSection);
 var aiSettings = aiSection.Get<OpenAISettings>();
 
+builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection(nameof(EmailSettings)));
+
 if (string.IsNullOrWhiteSpace(appSettings?.ElasticsearchBaseAddress))
     throw new MissingSettingException(nameof(appSettings.ElasticsearchBaseAddress));
 

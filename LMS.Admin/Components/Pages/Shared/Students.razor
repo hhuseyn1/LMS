@@ -4,14 +4,28 @@
 @inject NavigationManager Navigation
 @inject StudentApiClient StudentApiClient
 @inject GroupApiClient GroupApiClient
+@inject FacultyApiClient FacultyApiClient
 @inject ToastService Toast
 
 <h3>Students</h3>
 
 <div class="d-flex justify-content-between align-items-center mb-3">
-    <button class="btn btn-success" @onclick="ToggleCreateForm">
-        <span class="bi bi-plus-lg me-1"></span> Create student
-    </button>
+    <div class="d-flex gap-2 align-items-center">
+        <button class="btn btn-success" @onclick="ToggleCreateForm">
+            <span class="bi bi-plus-lg me-1"></span> Create student
+        </button>
+
+        @if (_faculties.Count > 0)
+        {
+            <select class="form-select" style="max-width:200px;" @bind="selectedFacultyId" @bind:after="ApplyFacultyFilter">
+                <option value="">All faculties</option>
+                @foreach (var f in _faculties)
+                {
+                    <option value="@f.Id">@f.Name</option>
+                }
+            </select>
+        }
+    </div>
 
     <div class="input-group" style="max-width: 300px;">
         <span class="input-group-text">Search</span>
@@ -113,7 +127,9 @@
     private string? createGroupId;
 
     private List<GroupModel> _groups = new();
+    private List<FacultyModel> _faculties = [];
     private string? studentSearch;
+    private string? selectedFacultyId;
 
     private bool CanCreateStudent =>
         !string.IsNullOrWhiteSpace(createName) &&
@@ -128,13 +144,15 @@
 
         try
         {
-            var groupsPage = await GroupApiClient.GetGroupsAsync(0, 15);
+            var groupsPage = await GroupApiClient.GetGroupsAsync(0, 30);
             _groups = groupsPage.Items.ToList();
         }
         catch (Exception ex)
         {
             Toast.ShowError(ex.Message);
         }
+
+        try { _faculties = (await FacultyApiClient.GetFacultiesAsync()).ToList(); } catch { }
     }
 
     private void ToggleCreateForm()
@@ -194,15 +212,23 @@
         }
     }
 
+    private Guid? GetSelectedFacultyId() =>
+        Guid.TryParse(selectedFacultyId, out var fid) ? fid : null;
+
     private void ApplySearch()
     {
-        _dataSource = new StudentTableDataSource(StudentApiClient, studentSearch);
+        _dataSource = new StudentTableDataSource(StudentApiClient, studentSearch, GetSelectedFacultyId());
     }
 
     private void ClearSearch()
     {
         studentSearch = null;
-        _dataSource = new StudentTableDataSource(StudentApiClient, studentSearch);
+        _dataSource = new StudentTableDataSource(StudentApiClient, null, GetSelectedFacultyId());
+    }
+
+    private void ApplyFacultyFilter()
+    {
+        _dataSource = new StudentTableDataSource(StudentApiClient, studentSearch, GetSelectedFacultyId());
     }
 
     private void OpenStudent(StudentTableItem student)

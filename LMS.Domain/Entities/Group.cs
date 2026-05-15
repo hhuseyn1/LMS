@@ -23,7 +23,9 @@ public class Group : BaseEntity
     public string Name { get; set; }
     public bool IsDefault { get; set; }
     public int MaxStudent { get; set; }
+    public Guid? FacultyId { get; set; }
 
+    public Faculty? Faculty { get; set; }
     public ICollection<Student> Students { get; set; }
     public ICollection<Teacher> Teachers { get; set; }
     public ICollection<Homework> Homeworks { get; set; }

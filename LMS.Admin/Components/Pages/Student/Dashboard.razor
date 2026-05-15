@@ -3,6 +3,7 @@
 @inject UserApiClient UserClient
 @inject GroupApiClient GroupsClient
 @inject AttendanceApiClient AttendanceClient
+@inject StudentApiClient StudentClient
 @inject PhotoUrlHelper PhotoHelper
 @inject ToastService Toast
 @using LMS.Domain.Enums
@@ -112,6 +113,55 @@
                             </div>
                         </div>
                     </div>
+
+                    <!-- Group Ranking -->
+                    <div class="col-md-6">
+                        <div class="card border-start border-success border-4 shadow-sm h-100">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <h6 class="text-muted mb-1">Qrup sıralaması</h6>
+                                        @if (_ranking is not null)
+                                        {
+                                            <h3 class="mb-0">#@_ranking.GroupRank / @_ranking.GroupSize</h3>
+                                            <small class="text-muted">@_ranking.TotalPoints xal · @_ranking.GradeCategory</small>
+                                        }
+                                        else
+                                        {
+                                            <h3 class="mb-0">—</h3>
+                                        }
+                                    </div>
+                                    <div class="text-success" style="font-size: 2rem;">
+                                        <span class="bi bi-trophy"></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Faculty Ranking -->
+                    @if (_ranking?.FacultyRank is not null)
+                    {
+                        <div class="col-md-6">
+                            <div class="card border-start border-info border-4 shadow-sm h-100">
+                                <div class="card-body">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <div>
+                                            <h6 class="text-muted mb-1">Fakültə sıralaması</h6>
+                                            <h3 class="mb-0">#@_ranking.FacultyRank / @_ranking.FacultySize</h3>
+                                            @if (!string.IsNullOrEmpty(_ranking.FacultyName))
+                                            {
+                                                <small class="text-muted">@_ranking.FacultyName</small>
+                                            }
+                                        </div>
+                                        <div class="text-info" style="font-size: 2rem;">
+                                            <span class="bi bi-award"></span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
                 </div>
             </div>
         </div>
@@ -201,6 +251,7 @@
 @code {
     private UserProfileModel? _currentUser;
     private StudentModel[]? _groupmates;
+    private MyRankingModel? _ranking;
     private string _attendancePercentText = "—";
     private bool _isLoading = true;
 
@@ -250,6 +301,8 @@
                     .OrderBy(student => student.Surname)
                     .ThenBy(student => student.Name)
                     .ToArray();
+
+                try { _ranking = await StudentClient.GetMyRankingAsync(); } catch { }
             }
         }
         catch (Exception ex)

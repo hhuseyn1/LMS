@@ -49,6 +49,17 @@ public class NewsController(INewsService newsService) : BaseApiController
         await _newsService.CreateNewsAsync(request);
     }
 
+    [HttpPost("Banner:Upload")]
+    [Authorize(Roles = "Admin,Manager")]
+    public async Task<string> UploadBannerAsync(IFormFile file)
+    {
+        if (file is null || file.Length == 0)
+            return string.Empty;
+
+        await using var stream = file.OpenReadStream();
+        return await _newsService.UploadBannerAsync(stream, file.FileName);
+    }
+
     [HttpPut("{newsId}")]
     [Authorize(Roles = "Admin,Manager")]
     public async Task UpdateNewsAsync(Guid newsId, UpdateNewsRequest request)

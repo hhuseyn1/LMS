@@ -1,0 +1,178 @@
+@page "/Admin/Faculties"
+@attribute [Authorize(Roles = "Admin")]
+@inject FacultyApiClient FacultyApiClient
+@inject ToastService Toast
+
+<h3>Faculties</h3>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <h5 class="card-title">New faculty</h5>
+        <div class="d-flex gap-2 align-items-center">
+            <input class="form-control" style="max-width: 300px;"
+                   @bind="createName" placeholder="Faculty name..." />
+            <button class="btn btn-success"
+                    @onclick="CreateFacultyAsync"
+                    disabled="@(string.IsNullOrWhiteSpace(createName) || _isCreating)">
+                @if (_isCreating)
+                {
+                    <span class="spinner-border spinner-border-sm me-1"></span>
+                }
+                Add
+            </button>
+        </div>
+    </div>
+</div>
+
+@if (_isLoading)
+{
+    <div class="text-center py-4"><span class="spinner-border"></span></div>
+}
+else if (_faculties.Count == 0)
+{
+    <p class="text-muted">No faculties yet.</p>
+}
+else
+{
+    <table class="table table-hover">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Groups</th>
+                <th>Created</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var f in _faculties)
+            {
+                <tr>
+                    <td>
+                        @if (_editingId == f.Id)
+                        {
+                            <input class="form-control form-control-sm" style="max-width: 250px;"
+                                   @bind="_editName" />
+                        }
+                        else
+                        {
+                            @f.Name
+                        }
+                    </td>
+                    <td>@f.GroupCount</td>
+                    <td>@f.Created.ToString("dd.MM.yyyy")</td>
+                    <td>
+                        @if (_editingId == f.Id)
+                        {
+                            <button class="btn btn-sm btn-success me-1" @onclick="() => SaveEditAsync(f.Id)">Save</button>
+                            <button class="btn btn-sm btn-secondary" @onclick="CancelEdit">Cancel</button>
+                        }
+                        else
+                        {
+                            <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => StartEdit(f)">Edit</button>
+                            <button class="btn btn-sm btn-outline-danger"
+                                    @onclick="() => DeleteFacultyAsync(f.Id)">Delete</button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<FacultyModel> _faculties = [];
+    private bool _isLoading = true;
+    private bool _isCreating;
+    private string? createName;
+    private Guid? _editingId;
+    private string _editName = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            _faculties = (await FacultyApiClient.GetFacultiesAsync()).ToList();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task CreateFacultyAsync()
+    {
+        if (string.IsNullOrWhiteSpace(createName))
+            return;
+
+        _isCreating = true;
+        try
+        {
+            await FacultyApiClient.CreateFacultyAsync(new CreateFacultyRequest { Name = createName });
+            Toast.ShowSuccess($"Faculty '{createName}' created.");
+            createName = null;
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isCreating = false;
+        }
+    }
+
+    private void StartEdit(FacultyModel f)
+    {
+        _editingId = f.Id;
+        _editName = f.Name;
+    }
+
+    private void CancelEdit()
+    {
+        _editingId = null;
+        _editName = "";
+    }
+
+    private async Task SaveEditAsync(Guid facultyId)
+    {
+        if (string.IsNullOrWhiteSpace(_editName))
+            return;
+
+        try
+        {
+            await FacultyApiClient.UpdateFacultyAsync(facultyId, new UpdateFacultyRequest { Name = _editName });
+            Toast.ShowSuccess("Faculty updated.");
+            _editingId = null;
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+    }
+
+    private async Task DeleteFacultyAsync(Guid facultyId)
+    {
+        try
+        {
+            await FacultyApiClient.DeleteFacultyAsync(facultyId);
+            Toast.ShowSuccess("Faculty deleted.");
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+    }
+}

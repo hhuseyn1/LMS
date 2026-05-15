@@ -17,7 +17,7 @@ public class StudentService(
     private readonly ApplicationDbContext _context = context;
     private readonly IPasswordService _passwordService = passwordService;
 
-    public async Task<Page<StudentModel>> GetStudentsAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false)
+    public async Task<Page<StudentModel>> GetStudentsAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false, Guid? facultyId = null)
     {
         take = Math.Clamp(take, 0, AppConstants.MaxPageSize);
 
@@ -28,6 +28,9 @@ public class StudentService(
             .Include(student => student.Group)
             .AsNoTracking()
             .ApplyILikeFilter(filterBy, filterValue);
+
+        if (facultyId.HasValue)
+            query = query.Where(s => s.Group != null && s.Group.FacultyId == facultyId.Value);
 
         var count = await query.CountAsync();
 
@@ -174,6 +177,138 @@ public class StudentService(
         student.GraduatedAt = DateTime.UtcNow;
         await _context.SaveChangesAsync();
     }
+
+    public async Task<StudentRankingModel[]> GetGroupRankingAsync(Guid groupId)
+    {
+        var studentIds = await _context.Students
+            .AsNoTracking()
+            .Where(s => s.GroupId == groupId && s.Disabled == null && s.GraduatedAt == null)
+            .Select(s => new { s.Id, s.Name, s.Surname, s.PhotoUrl })
+            .ToArrayAsync();
+
+        var ranked = new List<(Guid Id, string Name, string Surname, string? Photo, int Total, double Avg)>();
+
+        foreach (var s in studentIds)
+        {
+            var (total, avg) = await CalculateStudentPointsAsync(s.Id);
+            ranked.Add((s.Id, s.Name, s.Surname, s.PhotoUrl, total, avg));
+        }
+
+        return ranked
+            .OrderByDescending(x => x.Total)
+            .Select((x, i) => new StudentRankingModel
+            {
+                StudentId = x.Id,
+                FullName = $"{x.Name} {x.Surname}",
+                PhotoUrl = x.Photo,
+                TotalPoints = x.Total,
+                Rank = i + 1,
+                GradeCategory = GetGradeCategory(x.Avg)
+            })
+            .ToArray();
+    }
+
+    public async Task<StudentRankingModel[]> GetFacultyRankingAsync(Guid facultyId)
+    {
+        var studentIds = await _context.Students
+            .AsNoTracking()
+            .Where(s => s.Group != null && s.Group.FacultyId == facultyId && s.Disabled == null && s.GraduatedAt == null)
+            .Select(s => new { s.Id, s.Name, s.Surname, s.PhotoUrl })
+            .ToArrayAsync();
+
+        var ranked = new List<(Guid Id, string Name, string Surname, string? Photo, int Total, double Avg)>();
+
+        foreach (var s in studentIds)
+        {
+            var (total, avg) = await CalculateStudentPointsAsync(s.Id);
+            ranked.Add((s.Id, s.Name, s.Surname, s.PhotoUrl, total, avg));
+        }
+
+        return ranked
+            .OrderByDescending(x => x.Total)
+            .Select((x, i) => new StudentRankingModel
+            {
+                StudentId = x.Id,
+                FullName = $"{x.Name} {x.Surname}",
+                PhotoUrl = x.Photo,
+                TotalPoints = x.Total,
+                Rank = i + 1,
+                GradeCategory = GetGradeCategory(x.Avg)
+            })
+            .ToArray();
+    }
+
+    public async Task<MyRankingModel> GetMyRankingAsync(Guid studentId)
+    {
+        var student = await _context.Students
+            .AsNoTracking()
+            .Include(s => s.Group)
+                .ThenInclude(g => g!.Faculty)
+            .FirstOrDefaultAsync(s => s.Id == studentId)
+            ?? throw new StudentNotFoundException(studentId);
+
+        var (myTotal, myAvg) = await CalculateStudentPointsAsync(studentId);
+
+        var result = new MyRankingModel
+        {
+            TotalPoints = myTotal,
+            GradeCategory = GetGradeCategory(myAvg),
+            GroupRank = 1,
+            GroupSize = 1
+        };
+
+        if (student.GroupId.HasValue)
+        {
+            var groupRanking = await GetGroupRankingAsync(student.GroupId.Value);
+            result.GroupSize = groupRanking.Length;
+            var myEntry = groupRanking.FirstOrDefault(r => r.StudentId == studentId);
+            result.GroupRank = myEntry?.Rank ?? 1;
+
+            if (student.Group?.FacultyId.HasValue == true)
+            {
+                var facultyRanking = await GetFacultyRankingAsync(student.Group.FacultyId.Value);
+                result.FacultySize = facultyRanking.Length;
+                result.FacultyName = student.Group.Faculty?.Name;
+                var myFacultyEntry = facultyRanking.FirstOrDefault(r => r.StudentId == studentId);
+                result.FacultyRank = myFacultyEntry?.Rank;
+            }
+        }
+
+        return result;
+    }
+
+    private async Task<(int Total, double Avg)> CalculateStudentPointsAsync(Guid studentId)
+    {
+        var hwGrades = await _context.HomeworkSubmissions
+            .Where(h => h.StudentId == studentId && h.Point != null)
+            .Select(h => h.Point!.Value)
+            .ToArrayAsync();
+
+        var examGrades = await _context.ExamSubmissions
+            .Where(e => e.StudentId == studentId && e.Grade != null)
+            .Select(e => e.Grade!.Value)
+            .ToArrayAsync();
+
+        var lessonGrades = await _context.LessonAttendances
+            .Where(la => la.StudentId == studentId && la.Mark != null)
+            .Select(la => la.Mark!.Value)
+            .ToArrayAsync();
+
+        var allGrades = hwGrades.Concat(examGrades).Concat(lessonGrades).ToArray();
+        var total = allGrades.Sum();
+        var avg = allGrades.Length > 0 ? allGrades.Average() : 0.0;
+
+        return (total, avg);
+    }
+
+    private static string GetGradeCategory(double avgGrade) => avgGrade switch
+    {
+        <= 0 => "Zəif",
+        <= 5 => "Zəif",
+        <= 8 => "Orta",
+        <= 10 => "Yaxşı",
+        _ => "Əla"
+    };
 
     private async Task<Group> ResolveTargetGroupForNewStudentAsync(Guid? requestedGroupId)
     {

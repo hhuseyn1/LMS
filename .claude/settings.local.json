@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(\\(Get-Content \"C:\\\\Users\\\\huseyn.hamidov\\\\source\\\\repos\\\\deploy\\\\lms\\\\Dockerfile\" | Measure-Object -Line\\).Lines)",
+      "PowerShell(Get-ChildItem -Path \"c:\\\\Users\\\\huseyn.hamidov\\\\source\\\\repos\\\\deploy\\\\lms\\\\LMS.Admin\" | Where-Object { $_.Extension -eq \".html\" -or $_.Extension -eq \".cshtml\" } | Format-Table FullName)",
+      "PowerShell(Get-ChildItem -Path \"c:\\\\Users\\\\huseyn.hamidov\\\\source\\\\repos\\\\deploy\\\\lms\\\\LMS.Admin\" -Recurse | Where-Object { $_.Extension -eq \".html\" -or $_.Extension -eq \".cshtml\" } | Format-Table FullName)",
+      "PowerShell(Get-ChildItem -Path \"c:\\\\Users\\\\huseyn.hamidov\\\\source\\\\repos\\\\deploy\\\\lms\\\\LMS.Admin\" -Recurse -Filter \"web.config\" -o File)",
+      "Bash(dotnet build *)",
+      "Bash(dotnet add *)"
+    ]
+  }
+}

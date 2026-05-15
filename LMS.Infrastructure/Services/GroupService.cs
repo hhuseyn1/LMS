@@ -25,6 +25,7 @@ public class GroupService(
         var query = _context.Groups
            .Include(group => group.Students)
            .Include(group => group.Teachers)
+           .Include(group => group.Faculty)
            .AsNoTracking()
            .ApplyILikeFilter(filterBy, filterValue);
 
@@ -49,6 +50,7 @@ public class GroupService(
         var group = await _context.Groups
             .Include(group => group.Students)
             .Include(group => group.Teachers)
+            .Include(group => group.Faculty)
             .AsNoTracking()
             .Where(group => group.Id == groupId)
             .Select(group => group.MapToModel())
@@ -80,6 +82,7 @@ public class GroupService(
         var query = _context.Groups
             .Include(group => group.Students)
             .Include(group => group.Teachers)
+            .Include(group => group.Faculty)
             .AsNoTracking()
             .Where(group => group.Teachers.Any(teacher => teacher.Id == teacherId));
 
@@ -100,6 +103,7 @@ public class GroupService(
         var group = await _context.Groups
             .Include(group => group.Students)
             .Include(group => group.Teachers)
+            .Include(group => group.Faculty)
             .AsNoTracking()
             .Where(group => group.Id == groupId && group.Teachers.Any(teacher => teacher.Id == teacherId))
             .Select(group => group.MapToModel())
@@ -167,7 +171,10 @@ public class GroupService(
         if (group is not null)
             throw new GroupAlreadyExistsException(request.Name);
 
-        var newGroup = new Group(request.Name);
+        var newGroup = new Group(request.Name)
+        {
+            FacultyId = request.FacultyId
+        };
 
         _context.Groups.Add(newGroup);
         await _context.SaveChangesAsync();
@@ -182,6 +189,9 @@ public class GroupService(
             ?? throw new GroupNotFoundException(groupId);
 
         group.Name = request.Name;
+
+        if (request.FacultyId.HasValue)
+            group.FacultyId = request.FacultyId.Value;
 
         await _context.SaveChangesAsync();
     }

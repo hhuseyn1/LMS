@@ -22,7 +22,7 @@ public class StudentApiClient
         _serializerOptions.Converters.Add(new LocalDateTimeConverter());
     }
 
-    public async Task<Page<StudentModel>> GetStudentsAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool? isDescending = null)
+    public async Task<Page<StudentModel>> GetStudentsAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool? isDescending = null, Guid? facultyId = null)
     {
         var sb = new StringBuilder("/Api/V1.0/Students");
         sb.Append($"?skip={skip}&take={take}");
@@ -39,6 +39,9 @@ public class StudentApiClient
         if (isDescending.HasValue)
             sb.Append($"&isDescending={isDescending}");
 
+        if (facultyId.HasValue)
+            sb.Append($"&facultyId={facultyId.Value}");
+
         var uri = sb.ToString();
 
         var response = await _http.GetAsync(uri);
@@ -50,6 +53,48 @@ public class StudentApiClient
         }
 
         return await response.Content.ReadFromJsonAsync<Page<StudentModel>>(_serializerOptions)
+            ?? throw new ApiRequestException("Failed to parse response data.");
+    }
+
+    public async Task<StudentRankingModel[]> GetGroupRankingAsync(Guid groupId)
+    {
+        var response = await _http.GetAsync($"/Api/V1.0/Students/Rankings/Group/{groupId}");
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions);
+            throw new ApiRequestException(error?.Message);
+        }
+
+        return await response.Content.ReadFromJsonAsync<StudentRankingModel[]>(_serializerOptions)
+            ?? throw new ApiRequestException("Failed to parse response data.");
+    }
+
+    public async Task<StudentRankingModel[]> GetFacultyRankingAsync(Guid facultyId)
+    {
+        var response = await _http.GetAsync($"/Api/V1.0/Students/Rankings/Faculty/{facultyId}");
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions);
+            throw new ApiRequestException(error?.Message);
+        }
+
+        return await response.Content.ReadFromJsonAsync<StudentRankingModel[]>(_serializerOptions)
+            ?? throw new ApiRequestException("Failed to parse response data.");
+    }
+
+    public async Task<MyRankingModel> GetMyRankingAsync()
+    {
+        var response = await _http.GetAsync("/Api/V1.0/Students/Me/Rankings");
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions);
+            throw new ApiRequestException(error?.Message);
+        }
+
+        return await response.Content.ReadFromJsonAsync<MyRankingModel>(_serializerOptions)
             ?? throw new ApiRequestException("Failed to parse response data.");
     }
 

@@ -3,6 +3,7 @@
 @attribute [Authorize(Roles = "Admin,Manager")]
 @inject NavigationManager Navigation
 @inject GroupApiClient GroupApiClient
+@inject FacultyApiClient FacultyApiClient
 @inject ToastService Toast
 
 <h3>Groups</h3>
@@ -37,6 +38,16 @@
                 <label class="form-label">Name</label>
                 <input class="form-control" @bind="newGroupName" />
             </div>
+            <div class="mb-2">
+                <label class="form-label">Faculty (optional)</label>
+                <select class="form-select" @bind="createFacultyId">
+                    <option value="">-- No faculty --</option>
+                    @foreach (var f in _faculties)
+                    {
+                        <option value="@f.Id">@f.Name</option>
+                    }
+                </select>
+            </div>
             <div>
                 <button class="btn btn-success me-2"
                         @onclick="CreateGroupAsync"
@@ -68,24 +79,29 @@
     private GroupTableDataSource? _dataSource;
     private bool showCreateForm;
     private string? newGroupName;
+    private string? createFacultyId;
     private string? groupSearch;
     private bool _isCreating;
+    private List<FacultyModel> _faculties = [];
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
         _dataSource = new GroupTableDataSource(GroupApiClient, groupSearch);
+        try { _faculties = (await FacultyApiClient.GetFacultiesAsync()).ToList(); } catch { }
     }
 
     private void ToggleCreateForm()
     {
         showCreateForm = !showCreateForm;
         newGroupName = string.Empty;
+        createFacultyId = null;
     }
 
     private void CancelCreate()
     {
         showCreateForm = false;
         newGroupName = string.Empty;
+        createFacultyId = null;
     }
 
     private async Task CreateGroupAsync()
@@ -102,12 +118,14 @@
         {
             await GroupApiClient.CreateGroupAsync(new CreateGroupRequest
             {
-                Name = newGroupName
+                Name = newGroupName,
+                FacultyId = Guid.TryParse(createFacultyId, out var fid) ? fid : null
             });
 
             Toast.ShowSuccess($"Group created: {newGroupName}");
 
             newGroupName = string.Empty;
+            createFacultyId = null;
             showCreateForm = false;
             _dataSource = new GroupTableDataSource(GroupApiClient, groupSearch);
         }

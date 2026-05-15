@@ -5,7 +5,7 @@ namespace LMS.Application.Interfaces;
 
 public interface IStudentService
 {
-    Task<Page<StudentModel>> GetStudentsAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false);
+    Task<Page<StudentModel>> GetStudentsAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false, Guid? facultyId = null);
 
     Task<StudentModel> GetStudentByIdAsync(Guid studentId);
 
@@ -24,4 +24,8 @@ public interface IStudentService
     Task<Guid> GetDefaultGroupIdForNewEnrollmentAsync();
 
     Task RecordGraduationAsync(Guid studentId);
+
+    Task<StudentRankingModel[]> GetGroupRankingAsync(Guid groupId);
+    Task<StudentRankingModel[]> GetFacultyRankingAsync(Guid facultyId);
+    Task<MyRankingModel> GetMyRankingAsync(Guid studentId);
 }

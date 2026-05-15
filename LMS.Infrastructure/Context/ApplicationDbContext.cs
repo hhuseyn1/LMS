@@ -16,6 +16,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<Session> Sessions { get; set; } = null!;
     public DbSet<Homework> Homeworks { get; set; } = null!;
     public DbSet<Group> Groups { get; set; } = null!;
+    public DbSet<Faculty> Faculties { get; set; } = null!;
     public DbSet<News> News { get; set; } = null!;
     public DbSet<HomeworkSubmission> HomeworkSubmissions { get; set; } = null!;
     public DbSet<GroupScheduleRule> GroupScheduleRules { get; set; } = null!;

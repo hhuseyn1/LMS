@@ -10,6 +10,22 @@
     <button class="btn btn-success" @onclick="ToggleCreateForm">
         <span class="bi bi-plus-lg me-1"></span> Create manager
     </button>
+
+    <div class="input-group" style="max-width: 300px;">
+        <span class="input-group-text">Search</span>
+        <input class="form-control"
+               @bind="managerSearch"
+               @bind:event="oninput"
+               placeholder="Search managers..." />
+        <button class="btn btn-outline-secondary" @onclick="ApplySearch">
+            Go
+        </button>
+        <button class="btn btn-outline-secondary"
+                @onclick="ClearSearch"
+                disabled="@string.IsNullOrWhiteSpace(managerSearch)">
+            X
+        </button>
+    </div>
 </div>
 
 @if (showCreateForm)
@@ -79,6 +95,7 @@
     private string? createSurname;
     private string? createEmail;
     private string? createPassword;
+    private string? managerSearch;
 
     private bool CanCreateManager =>
         !string.IsNullOrWhiteSpace(createName) &&
@@ -88,6 +105,17 @@
 
     protected override void OnInitialized()
     {
+        _dataSource = new ManagerTableDataSource(ManagerApiClient);
+    }
+
+    private void ApplySearch()
+    {
+        _dataSource = new ManagerTableDataSource(ManagerApiClient, managerSearch);
+    }
+
+    private void ClearSearch()
+    {
+        managerSearch = null;
         _dataSource = new ManagerTableDataSource(ManagerApiClient);
     }
 
@@ -129,7 +157,7 @@
 
             showCreateForm = false;
             createName = createSurname = createEmail = createPassword = null;
-            _dataSource = new ManagerTableDataSource(ManagerApiClient);
+            _dataSource = new ManagerTableDataSource(ManagerApiClient, managerSearch);
         }
         catch (Exception ex)
         {
