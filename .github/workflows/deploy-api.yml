@@ -1,0 +1,67 @@
+name: Deploy API
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'LMS.API/**'
+      - 'LMS.Application/**'
+      - 'LMS.Infrastructure/**'
+      - 'LMS.Domain/**'
+      - '.github/workflows/deploy-api.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-api-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.x'
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj') }}
+
+      - name: Publish API
+        run: |
+          dotnet publish LMS.API/LMS.API.csproj \
+            --configuration Release \
+            --output ./publish \
+            --nologo
+
+      - name: Verify publish output
+        run: |
+          [ -f "./publish/LMS.API.dll" ] || { echo "::error::LMS.API.dll missing"; exit 1; }
+
+      - name: Azure Login
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy to Azure
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: 'lms-api'
+          package: ./publish
+
+      - name: Azure Logout
+        if: always()
+        run: az logout
