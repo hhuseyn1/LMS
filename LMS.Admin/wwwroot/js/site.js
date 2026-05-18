@@ -9,7 +9,8 @@
 
 window.sidebarPin = {
     init: function () {
-        const pinned = localStorage.getItem('sidebarPinned') === '1';
+        const stored = localStorage.getItem('sidebarPinned');
+        const pinned = stored !== null ? stored === '1' : window.innerWidth >= 992;
         const sidebar = document.querySelector('.app-sidebar');
         if (sidebar) sidebar.classList.toggle('app-sidebar--pinned', pinned);
         return pinned;

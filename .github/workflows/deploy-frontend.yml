@@ -42,14 +42,23 @@ jobs:
             --exclude "*.br" \
             --delete
 
-      - name: Fix CSS Content-Type
+      - name: Fix Content-Type for all CSS files
         run: |
           PUBLISH="./LMS.Admin/bin/Release/net10.0/publish/wwwroot"
-          aws s3 cp "$PUBLISH/css/app.css"           s3://lms-blazor/css/app.css           --content-type "text/css" --metadata-directive REPLACE
-          aws s3 cp "$PUBLISH/css/tokens.css"         s3://lms-blazor/css/tokens.css         --content-type "text/css" --metadata-directive REPLACE
-          aws s3 cp "$PUBLISH/LMS.Admin.styles.css"   s3://lms-blazor/LMS.Admin.styles.css   --content-type "text/css" --metadata-directive REPLACE
+          find "$PUBLISH" -name "*.css" ! -name "*.gz" ! -name "*.br" | while read -r f; do
+            key="${f#$PUBLISH/}"
+            aws s3 cp "$f" "s3://lms-blazor/$key" --content-type "text/css" --metadata-directive REPLACE
+          done
 
-      - name: Fix WASM Content-Type
+      - name: Fix Content-Type for all JS files
+        run: |
+          PUBLISH="./LMS.Admin/bin/Release/net10.0/publish/wwwroot"
+          find "$PUBLISH" -name "*.js" ! -name "*.gz" ! -name "*.br" | while read -r f; do
+            key="${f#$PUBLISH/}"
+            aws s3 cp "$f" "s3://lms-blazor/$key" --content-type "application/javascript" --metadata-directive REPLACE
+          done
+
+      - name: Fix Content-Type for WASM files
         run: |
           PUBLISH="./LMS.Admin/bin/Release/net10.0/publish/wwwroot"
           find "$PUBLISH/_framework" -name "*.wasm" | while read -r f; do
@@ -57,12 +66,24 @@ jobs:
             aws s3 cp "$f" "s3://lms-blazor/$key" --content-type "application/wasm" --metadata-directive REPLACE
           done
 
-      - name: Fix JS Content-Type
+      - name: Fix Content-Type for font files
         run: |
           PUBLISH="./LMS.Admin/bin/Release/net10.0/publish/wwwroot"
-          find "$PUBLISH/_framework" -name "*.js" | while read -r f; do
+          find "$PUBLISH" -name "*.woff2" ! -name "*.gz" | while read -r f; do
             key="${f#$PUBLISH/}"
-            aws s3 cp "$f" "s3://lms-blazor/$key" --content-type "application/javascript" --metadata-directive REPLACE
+            aws s3 cp "$f" "s3://lms-blazor/$key" --content-type "font/woff2" --metadata-directive REPLACE
+          done
+          find "$PUBLISH" -name "*.woff" ! -name "*.gz" | while read -r f; do
+            key="${f#$PUBLISH/}"
+            aws s3 cp "$f" "s3://lms-blazor/$key" --content-type "font/woff" --metadata-directive REPLACE
+          done
+
+      - name: Fix Content-Type for SVG files
+        run: |
+          PUBLISH="./LMS.Admin/bin/Release/net10.0/publish/wwwroot"
+          find "$PUBLISH" -name "*.svg" ! -name "*.gz" ! -name "*.br" | while read -r f; do
+            key="${f#$PUBLISH/}"
+            aws s3 cp "$f" "s3://lms-blazor/$key" --content-type "image/svg+xml" --metadata-directive REPLACE
           done
 
       - name: Set no-cache on index.html
