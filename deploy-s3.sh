@@ -62,6 +62,19 @@ aws s3 cp "$PUBLISH_DIR/index.html" "s3://$BUCKET/index.html" \
   --cache-control "no-store, no-cache, must-revalidate" \
   --metadata-directive REPLACE --region "$REGION"
 
+if [ -n "$DISTRIBUTION_ID" ]; then
+  echo "==> Invalidating CloudFront cache..."
+  aws cloudfront create-invalidation \
+    --distribution-id "$DISTRIBUTION_ID" \
+    --paths "/*"
+  echo "Invalidation submitted. Cache clears in ~1-2 minutes."
+fi
+
 echo ""
 echo "Deploy complete!"
-echo "URL: http://$BUCKET.s3-website.$REGION.amazonaws.com"
+if [ -n "$DISTRIBUTION_ID" ]; then
+  echo "URL: https://$(aws cloudfront get-distribution --id "$DISTRIBUTION_ID" --query 'Distribution.DomainName' --output text)"
+else
+  echo "URL: http://$BUCKET.s3-website.$REGION.amazonaws.com"
+  echo "TIP: CloudFront qurmaq üçün: bash setup-cloudfront.sh"
+fi
