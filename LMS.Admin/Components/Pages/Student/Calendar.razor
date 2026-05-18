@@ -94,7 +94,7 @@
                                                 {
                                                     <div class="mb-1 p-1 rounded @(lesson.IsCancelled ? "bg-danger text-white" : "bg-success text-white")" 
                                                          style="font-size: 0.7rem;">
-                                                        <div class="fw-bold">@lesson.StartTime.ToString(@"hh\:mm")</div>
+                                                        <div class="fw-bold">@lesson.StartTime.ToString(@"HH:mm")</div>
                                                         <div class="text-truncate">@lesson.MainTeacherFullName</div>
                                                     </div>
                                                 }
@@ -148,7 +148,7 @@
                                         <td>@GetDayName(lesson.Date.DayOfWeek)</td>
                                         <td>
                                             <span class="badge bg-secondary">
-                                                @lesson.StartTime.ToString(@"hh\:mm") - @((lesson.StartTime + lesson.Duration).ToString(@"hh\:mm"))
+                                                @lesson.StartTime.ToString(@"HH:mm") - @((lesson.StartTime + lesson.Duration).ToString(@"HH:mm"))
                                             </span>
                                         </td>
                                         <td>@lesson.MainTeacherFullName</td>
@@ -202,7 +202,7 @@
                                     <div class="flex-grow-1">
                                         <h5 class="mb-2">
                                             <span class="badge bg-secondary me-2">
-                                                @lesson.StartTime.ToString(@"hh\:mm") - @((lesson.StartTime + lesson.Duration).ToString(@"hh\:mm"))
+                                                @lesson.StartTime.ToString(@"HH:mm") - @((lesson.StartTime + lesson.Duration).ToString(@"HH:mm"))
                                             </span>
                                             @if (lesson.IsCancelled)
                                             {

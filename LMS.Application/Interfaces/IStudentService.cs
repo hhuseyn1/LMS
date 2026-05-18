@@ -28,4 +28,8 @@ public interface IStudentService
     Task<StudentRankingModel[]> GetGroupRankingAsync(Guid groupId);
     Task<StudentRankingModel[]> GetFacultyRankingAsync(Guid facultyId);
     Task<MyRankingModel> GetMyRankingAsync(Guid studentId);
+    Task<StudentRankingModel[]> GetMyGroupRankingAsync(Guid studentId);
+    Task<StudentRankingModel[]> GetMyFacultyRankingAsync(Guid studentId);
+    Task<StudentWatchlistItemModel[]> GetWatchlistAsync(Guid? groupId);
+    Task<StudentWatchlistItemModel[]> GetTeacherWatchlistAsync(Guid teacherId);
 }

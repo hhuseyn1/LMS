@@ -1,14 +1,14 @@
-﻿using System.Net.Http.Json;
+using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Web;
+using LMS.Client.Services;
 using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
 using LMS.Domain.Models.Responses;
-using LMS.Infrastructure.Services;
 
-namespace LMS.Infrastructure.ApiClients;
+namespace LMS.Client.ApiClients;
 
 public class NewsApiClient
 {

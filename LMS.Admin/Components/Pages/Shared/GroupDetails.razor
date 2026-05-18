@@ -8,6 +8,7 @@
 @inject GroupScheduleRulesApiClient GroupScheduleApiClient
 @inject LessonApiClient LessonApiClient
 @inject RoomApiClient RoomApiClient
+@inject FacultyApiClient FacultyApiClient
 @inject ToastService Toast
 
 <h3>Group details</h3>
@@ -95,6 +96,16 @@ else
                                 <input id="groupMaxStudent" type="number" class="form-control" min="1" @bind="_settingsMaxStudent" />
                             </div>
                             <div class="col-md-4">
+                                <label class="form-label" for="groupFaculty">Faculty</label>
+                                <select id="groupFaculty" class="form-select" @bind="_settingsFacultyId">
+                                    <option value="">-- No faculty --</option>
+                                    @foreach (var f in _faculties)
+                                    {
+                                        <option value="@f.Id">@f.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-4">
                                 <button type="button"
                                         class="btn btn-primary"
                                         @onclick="SaveGroupSettingsAsync"
@@ -173,8 +184,8 @@ else
                                             {
                                                 <tr class="@(IsRuleActive(rule) ? "" : "table-secondary")">
                                                     <td>@GetDayName(rule.DayOfWeek)</td>
-                                                    <td>@rule.StartTime.ToString(@"hh\:mm")</td>
-                                                    <td>@rule.Duration.ToString(@"hh\:mm")</td>
+                                                    <td>@rule.StartTime.ToString(@"HH:mm")</td>
+                                                    <td>@rule.Duration.ToString(@"HH:mm")</td>
                                                     <td>@rule.RoomName</td>
                                                     <td>@rule.MainTeacherName</td>
                                                     <td>@rule.ValidFrom.ToString("dd.MM.yyyy")</td>
@@ -262,7 +273,7 @@ else
                                             <label class="form-label">Teacher (search)</label>
                                             <InputText @bind-Value="_ruleTeacherSearch" class="form-control form-control-sm" placeholder="Search teachers..." />
                                             <select class="form-select mt-1" @bind="_createRule.MainTeacherId">
-                                                <option value="">-- Select teacher --</option>
+                                                <option value="00000000-0000-0000-0000-000000000000">-- Select teacher --</option>
                                                 @foreach (var teacher in FilteredTeachersForCreate)
                                                 {
                                                     <option value="@teacher.Id">@teacher.Name @teacher.Surname</option>
@@ -301,7 +312,7 @@ else
                                     <p>Are you sure you want to delete this rule?</p>
                                     <table class="table table-sm table-bordered">
                                         <tr><th>Day:</th><td>@GetDayName(_ruleToDelete.DayOfWeek)</td></tr>
-                                        <tr><th>Time:</th><td>@_ruleToDelete.StartTime.ToString(@"hh\:mm") - @((_ruleToDelete.StartTime + _ruleToDelete.Duration).ToString(@"hh\:mm"))</td></tr>
+                                        <tr><th>Time:</th><td>@_ruleToDelete.StartTime.ToString(@"HH:mm") - @((_ruleToDelete.StartTime + _ruleToDelete.Duration).ToString(@"HH:mm"))</td></tr>
                                         <tr><th>Room:</th><td>@_ruleToDelete.RoomName</td></tr>
                                         <tr><th>Teacher:</th><td>@_ruleToDelete.MainTeacherName</td></tr>
                                     </table>
@@ -365,7 +376,7 @@ else
                                                 <label class="form-label">Teacher (search)</label>
                                                 <InputText @bind-Value="_editRuleTeacherSearch" class="form-control form-control-sm" placeholder="Search teachers..." />
                                                 <select class="form-select mt-1" @bind="_editRuleModel.MainTeacherId">
-                                                    <option value="">-- Select teacher --</option>
+                                                    <option value="00000000-0000-0000-0000-000000000000">-- Select teacher --</option>
                                                     @foreach (var teacher in FilteredTeachersForEdit)
                                                     {
                                                         <option value="@teacher.Id">@teacher.Name @teacher.Surname</option>
@@ -408,7 +419,7 @@ else
                                 <div class="modal-body">
                                     <div class="alert alert-info">
                                         You are changing the rule for <strong>@GetDayName(_ruleToChangeFromDate.DayOfWeek)</strong> at
-                                        <strong>@_ruleToChangeFromDate.StartTime.ToString(@"hh\:mm")</strong>.
+                                        <strong>@_ruleToChangeFromDate.StartTime.ToString(@"HH:mm")</strong>.
                                         <hr class="my-2" />
                                         <small>The previous rule stays valid until the date you choose; the new rule starts from that date.</small>
                                     </div>
@@ -565,8 +576,8 @@ else
                             {
                                 <tr class="@(l.IsCancelled ? "table-danger" : "")">
                                     <td>@l.Date</td>
-                                    <td>@l.StartTime.ToString(@"hh\:mm")</td>
-                                    <td>@l.Duration.ToString(@"hh\:mm")</td>
+                                    <td>@l.StartTime.ToString(@"HH:mm")</td>
+                                    <td>@l.Duration.ToString(@"HH:mm")</td>
                                     <td>@l.RoomName</td>
                                     <td>@(string.IsNullOrWhiteSpace(l.MainTeacherFullName) ? l.MainTeacherId.ToString() : l.MainTeacherFullName)</td>
                                     <td>@(string.IsNullOrWhiteSpace(l.SubstituteTeacherFullName) ? "—" : l.SubstituteTeacherFullName)</td>
@@ -637,7 +648,9 @@ else
 
     private bool _settingsIsDefault;
     private int _settingsMaxStudent;
+    private string? _settingsFacultyId;
     private bool _isSavingSettings;
+    private List<FacultyModel> _faculties = [];
 
     private TeacherModel[] _teachersForSubstitute = [];
     private readonly Dictionary<Guid, Guid?> _substitutePicks = new();
@@ -687,6 +700,7 @@ else
     {
         _studentsDataSource = new StudentTableDataSource(StudentApiClient, GroupId);
         await LoadGroupAsync();
+        try { _faculties = (await FacultyApiClient.GetFacultiesAsync()).ToList(); } catch { }
         await Task.WhenAll(LoadTeachersForSubstituteAsync(), LoadRulesDataAsync());
         await LoadScheduleAsync();
         await LoadLessonsAsync();
@@ -725,6 +739,7 @@ else
             editName = group.Name;
             _settingsIsDefault = group.IsDefault;
             _settingsMaxStudent = group.MaxStudent;
+            _settingsFacultyId = group.FacultyId?.ToString();
         }
         catch (Exception ex)
         {
@@ -858,7 +873,8 @@ else
             await GroupApiClient.UpdateSettingsAsync(group.Id, new UpdateGroupSettingsRequest
             {
                 IsDefault = _settingsIsDefault,
-                MaxStudent = _settingsMaxStudent
+                MaxStudent = _settingsMaxStudent,
+                FacultyId = Guid.TryParse(_settingsFacultyId, out var fid) ? fid : null
             });
 
             Toast.ShowSuccess("Group settings updated.");
@@ -1064,8 +1080,8 @@ else
             ValidFrom = rule.ValidFrom,
             ValidTo = rule.ValidTo
         };
-        _editRuleStartTimeText = rule.StartTime.ToString(@"hh\:mm");
-        _editRuleDurationText = rule.Duration.ToString(@"hh\:mm");
+        _editRuleStartTimeText = rule.StartTime.ToString(@"HH:mm");
+        _editRuleDurationText = rule.Duration.ToString(@"HH:mm");
     }
 
     private void CancelEditRule() => _ruleToEdit = null;

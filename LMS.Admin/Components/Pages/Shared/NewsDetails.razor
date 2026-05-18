@@ -4,6 +4,7 @@
 @inject NavigationManager Navigation
 @inject NewsApiClient NewsApiClient
 @inject ToastService Toast
+@inject PhotoUrlHelper PhotoHelper
 
 <h3>News details</h3>
 
@@ -89,14 +90,55 @@ else
             </div>
 
             <div class="mb-3">
-                <label class="form-label">Banner (image url)</label>
+                <label class="form-label">Banner</label>
                 @if (isEditing)
                 {
-                    <input class="form-control" @bind="editBanner" />
+                    <div class="btn-group mb-2" role="group">
+                        <input type="radio" class="btn-check" id="editBannerModeUrl" name="editBannerMode"
+                               checked="@(_editBannerMode == "url")"
+                               @onchange="@(() => _editBannerMode = "url")" />
+                        <label class="btn btn-outline-secondary btn-sm" for="editBannerModeUrl">Link</label>
+
+                        <input type="radio" class="btn-check" id="editBannerModeFile" name="editBannerMode"
+                               checked="@(_editBannerMode == "file")"
+                               @onchange="@(() => _editBannerMode = "file")" />
+                        <label class="btn btn-outline-secondary btn-sm" for="editBannerModeFile">File</label>
+                    </div>
+
+                    @if (_editBannerMode == "url")
+                    {
+                        @if (!string.IsNullOrEmpty(editBanner))
+                        {
+                            <img src="@PhotoHelper.GetFullUrl(editBanner)"
+                                 class="img-fluid rounded mb-2 d-block"
+                                 style="max-height:200px;object-fit:cover;"
+                                 alt="Banner preview" />
+                        }
+                        <input class="form-control" @bind="editBanner" placeholder="https://... or /news-banners/..." />
+                    }
+                    else
+                    {
+                        <InputFile class="form-control" accept=".jpg,.jpeg,.png,.webp"
+                                   OnChange="OnEditBannerFileSelected" />
+                        @if (_editBannerFile is not null)
+                        {
+                            <small class="text-muted">@_editBannerFile.Name selected</small>
+                        }
+                    }
                 }
                 else
                 {
-                    <p class="form-control-plaintext">@(news.Banner ?? "-")</p>
+                    @if (!string.IsNullOrEmpty(news.Banner))
+                    {
+                        <img src="@PhotoHelper.GetFullUrl(news.Banner)"
+                             class="img-fluid rounded"
+                             style="max-height:300px;object-fit:cover;"
+                             alt="@news.Title" />
+                    }
+                    else
+                    {
+                        <p class="form-control-plaintext text-muted">—</p>
+                    }
                 }
             </div>
 
@@ -117,7 +159,7 @@ else
 
             <div class="mb-3">
                 <label class="form-label">Created</label>
-                <p class="form-control-plaintext">@news.Created</p>
+                <p class="form-control-plaintext">@news.Created.ToString("dd.MM.yyyy HH:mm")</p>
             </div>
         </div>
     </div>
@@ -135,6 +177,8 @@ else
     private string? editDescription;
     private string? editBanner;
     private int editType;
+    private string _editBannerMode = "url";
+    private IBrowserFile? _editBannerFile;
 
     private bool _isSaving;
     private bool _isDeleting;
@@ -186,11 +230,15 @@ else
         editDescription = news.Description;
         editBanner = news.Banner;
         editType = (int)news.Type;
+        _editBannerMode = "url";
+        _editBannerFile = null;
     }
 
     private void CancelEdit()
     {
         isEditing = false;
+        _editBannerMode = "url";
+        _editBannerFile = null;
 
         if (news is not null)
         {
@@ -199,6 +247,11 @@ else
             editBanner = news.Banner;
             editType = (int)news.Type;
         }
+    }
+
+    private void OnEditBannerFileSelected(InputFileChangeEventArgs e)
+    {
+        _editBannerFile = e.File;
     }
 
     private async Task SaveAsync()
@@ -215,20 +268,31 @@ else
 
         try
         {
+            var bannerUrl = editBanner;
+            if (_editBannerMode == "file" && _editBannerFile is not null)
+            {
+                await using var stream = _editBannerFile.OpenReadStream(AppConstants.MaxPhotoBytes);
+                bannerUrl = await NewsApiClient.UploadNewsBannerAsync(stream, _editBannerFile.Name);
+                bannerUrl = bannerUrl.Trim('"');
+                editBanner = bannerUrl;
+            }
+
             await NewsApiClient.UpdateNewsAsync(news.Id, new UpdateNewsRequest
             {
                 Title = editTitle,
                 Description = editDescription,
-                Banner = editBanner,
+                Banner = bannerUrl,
                 Type = (NewsTypes)editType
             });
 
             news.Title = editTitle;
             news.Description = editDescription;
-            news.Banner = editBanner;
+            news.Banner = bannerUrl;
             news.Type = (NewsTypes)editType;
 
             isEditing = false;
+            _editBannerMode = "url";
+            _editBannerFile = null;
             Toast.ShowSuccess("News updated.");
         }
         catch (Exception ex)

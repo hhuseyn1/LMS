@@ -1,14 +1,14 @@
-﻿using LMS.Domain.Enums;
+using LMS.Client.Services;
+using LMS.Domain.Enums;
 using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
 using LMS.Domain.Models.Responses;
-using LMS.Infrastructure.Services;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 
-namespace LMS.Infrastructure.ApiClients;
+namespace LMS.Client.ApiClients;
 
 public class HomeworkApiClient
 {
@@ -373,5 +373,4 @@ public class HomeworkApiClient
 
         return await response.Content.ReadFromJsonAsync<Guid>();
     }
-
 }

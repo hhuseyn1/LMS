@@ -3,7 +3,7 @@ using LMS.Application.Models.Requests;
 using LMS.Domain.Enums;
 using LMS.Domain.Models;
 
-namespace LMS.Infrastructure.ApiClients;
+namespace LMS.Client.ApiClients;
 
 public class SupportApiClient(HttpClient http)
 {

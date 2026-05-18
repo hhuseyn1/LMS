@@ -1,0 +1,94 @@
+@page "/Teacher/News/{NewsId:guid}"
+@attribute [Authorize(Roles = "Teacher")]
+@inject NewsApiClient NewsApiClient
+@inject NavigationManager Navigation
+@inject ToastService Toast
+@inject PhotoUrlHelper PhotoHelper
+
+<div class="mb-3">
+    <button class="btn btn-link ps-0" @onclick="GoBack">
+        <span class="bi bi-arrow-left"></span> Geri
+    </button>
+</div>
+
+@if (_isLoading)
+{
+    <div class="text-center py-5">
+        <div class="spinner-border text-primary"></div>
+    </div>
+}
+else if (_news is null)
+{
+    <div class="alert alert-warning">Xəbər tapılmadı.</div>
+}
+else
+{
+    <article class="card shadow-sm border-0">
+        @if (!string.IsNullOrEmpty(_news.Banner))
+        {
+            <img src="@PhotoHelper.GetFullUrl(_news.Banner)"
+                 class="card-img-top"
+                 style="max-height: 400px; object-fit: cover;"
+                 alt="@_news.Title" />
+        }
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                <h2 class="card-title mb-0">@_news.Title</h2>
+                <div class="d-flex gap-2 align-items-center">
+                    @if (_news.Type == NewsTypes.Teacher)
+                    {
+                        <span class="badge bg-warning text-dark">
+                            <span class="bi bi-person-workspace me-1"></span>Müəllim
+                        </span>
+                    }
+                    <span class="badge bg-secondary">
+                        <span class="bi bi-calendar3 me-1"></span>
+                        @_news.Created.ToString("dd.MM.yyyy HH:mm")
+                    </span>
+                </div>
+            </div>
+
+            <hr />
+
+            <div class="card-text" style="white-space: pre-wrap; line-height: 1.8;">
+                @_news.Description
+            </div>
+        </div>
+    </article>
+}
+
+@code {
+    [Parameter]
+    public Guid NewsId { get; set; }
+
+    private NewsModel? _news;
+    private bool _isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadNewsAsync();
+    }
+
+    private async Task LoadNewsAsync()
+    {
+        _isLoading = true;
+
+        try
+        {
+            _news = await NewsApiClient.GetNewsByIdAsync(NewsId);
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void GoBack()
+    {
+        Navigation.NavigateTo("/Teacher/News");
+    }
+}

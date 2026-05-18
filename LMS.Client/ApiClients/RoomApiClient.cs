@@ -1,28 +1,28 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using LMS.Client.Services;
 using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
 using LMS.Domain.Models.Responses;
-using LMS.Infrastructure.Services;
 
-namespace LMS.Infrastructure.ApiClients;
+namespace LMS.Client.ApiClients;
 
-public class AttendanceApiClient
+public class RoomApiClient
 {
     private readonly HttpClient _http;
     private readonly JsonSerializerOptions _serializerOptions;
 
-    public AttendanceApiClient(HttpClient http)
+    public RoomApiClient(HttpClient http)
     {
         _http = http;
         _serializerOptions = new JsonSerializerOptions();
         _serializerOptions.Converters.Add(new LocalDateTimeConverter());
     }
 
-    public async Task<TeacherLessonCardModel[]> GetLessonsByDateAsync(Guid teacherId, DateOnly date)
+    public async Task<RoomModel[]> GetRoomsAsync()
     {
-        var uri = $"/Api/V1.0/Attendance/Teacher/{teacherId}/Lessons?date={date:yyyy-MM-dd}";
+        var uri = "/Api/V1.0/Rooms";
 
         var response = await _http.GetAsync(uri);
 
@@ -32,13 +32,13 @@ public class AttendanceApiClient
             throw new ApiRequestException(error?.Message);
         }
 
-        return await response.Content.ReadFromJsonAsync<TeacherLessonCardModel[]>(_serializerOptions)
+        return await response.Content.ReadFromJsonAsync<RoomModel[]>(_serializerOptions)
             ?? throw new ApiRequestException("Failed to parse response data.");
     }
 
-    public async Task<LessonAttendanceDetailsModel> GetLessonDetailsAsync(Guid lessonId)
+    public async Task<RoomModel> GetRoomByIdAsync(int roomId)
     {
-        var uri = $"/Api/V1.0/Attendance/Lesson/{lessonId}/Details";
+        var uri = $"/Api/V1.0/Rooms/{roomId}";
 
         var response = await _http.GetAsync(uri);
 
@@ -48,15 +48,15 @@ public class AttendanceApiClient
             throw new ApiRequestException(error?.Message);
         }
 
-        return await response.Content.ReadFromJsonAsync<LessonAttendanceDetailsModel>(_serializerOptions)
+        return await response.Content.ReadFromJsonAsync<RoomModel>(_serializerOptions)
             ?? throw new ApiRequestException("Failed to parse response data.");
     }
 
-    public async Task UpdateLessonTopicAsync(Guid lessonId, string topic)
+    public async Task CreateRoomAsync(CreateRoomRequest request)
     {
-        var uri = $"/Api/V1.0/Attendance/Lesson/{lessonId}/Topic";
+        var uri = "/Api/V1.0/Rooms";
 
-        var response = await _http.PutAsJsonAsync(uri, new UpdateLessonTopicRequest { Topic = topic }, _serializerOptions);
+        var response = await _http.PostAsJsonAsync(uri, request, _serializerOptions);
 
         if (!response.IsSuccessStatusCode)
         {
@@ -65,9 +65,9 @@ public class AttendanceApiClient
         }
     }
 
-    public async Task UpdateStudentAttendanceAsync(Guid lessonId, Guid studentId, UpdateStudentAttendanceRequest request)
+    public async Task UpdateRoomAsync(int roomId, UpdateRoomRequest request)
     {
-        var uri = $"/Api/V1.0/Attendance/Lesson/{lessonId}/Student/{studentId}";
+        var uri = $"/Api/V1.0/Rooms/{roomId}";
 
         var response = await _http.PutAsJsonAsync(uri, request, _serializerOptions);
 
@@ -78,20 +78,39 @@ public class AttendanceApiClient
         }
     }
 
-    public async Task<StudentAttendanceHistoryItemModel[]> GetStudentAttendanceHistoryAsync(Guid studentId)
+    public async Task DeleteRoomAsync(int roomId)
     {
-        var uri = $"/Api/V1.0/Attendance/Student/{studentId}/History";
+        var uri = $"/Api/V1.0/Rooms/{roomId}";
 
-        var response = await _http.GetAsync(uri);
+        var response = await _http.DeleteAsync(uri);
 
         if (!response.IsSuccessStatusCode)
         {
             var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions);
             throw new ApiRequestException(error?.Message);
         }
+    }
 
-        return await response.Content.ReadFromJsonAsync<StudentAttendanceHistoryItemModel[]>(_serializerOptions)
+    public async Task<RoomAvailabilityModel[]> GetRoomsAvailabilityAsync(
+        DateOnly date,
+        TimeSpan startTime,
+        int durationMinutes,
+        CancellationToken cancellationToken = default)
+    {
+        var uri = $"/Api/V1.0/Rooms/availability"
+                + $"?date={date:yyyy-MM-dd}"
+                + $"&startTime={startTime:hh\\:mm}"
+                + $"&durationMinutes={durationMinutes}";
+
+        var response = await _http.GetAsync(uri, cancellationToken);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions, cancellationToken);
+            throw new ApiRequestException(error?.Message);
+        }
+
+        return await response.Content.ReadFromJsonAsync<RoomAvailabilityModel[]>(_serializerOptions, cancellationToken)
             ?? throw new ApiRequestException("Failed to parse response data.");
     }
 }
-

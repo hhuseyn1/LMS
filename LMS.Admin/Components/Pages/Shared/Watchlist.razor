@@ -1,0 +1,236 @@
+@page "/Admin/Watchlist"
+@page "/Manager/Watchlist"
+@attribute [Authorize(Roles = "Admin,Manager")]
+@inject StudentApiClient StudentClient
+@inject GroupApiClient GroupsClient
+@inject ToastService Toast
+@using LMS.Domain.Enums
+
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <h3 class="mb-0">
+        <span class="bi bi-exclamation-triangle me-2 text-warning"></span>
+        Watchlist
+    </h3>
+    @if (_allItems is not null)
+    {
+        <span class="badge bg-secondary fs-6">@_filteredItems.Length tələbə</span>
+    }
+</div>
+
+<!-- Filters -->
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <div class="row g-3 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label fw-semibold">Qrup filtri</label>
+                <select class="form-select" @onchange="OnGroupFilterChanged">
+                    <option value="">— Bütün qruplar —</option>
+                    @if (_groups is not null)
+                    {
+                        @foreach (var g in _groups)
+                        {
+                            <option value="@g.Id">@g.Name</option>
+                        }
+                    }
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-semibold">Ad axtar</label>
+                <input class="form-control" placeholder="Ad və ya soyad..." @bind="_nameSearch" @bind:event="oninput" @bind:after="ApplyFilters" />
+            </div>
+            <div class="col-md-4 d-flex align-items-end">
+                <div class="form-check form-switch ms-2">
+                    <input class="form-check-input" type="checkbox" id="riskOnly" @bind="_showRiskOnly" @bind:after="ApplyFilters" />
+                    <label class="form-check-label fw-semibold" for="riskOnly">Yalnız problemli</label>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (_isLoading)
+{
+    <div class="text-center py-5">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Yüklənir...</span>
+        </div>
+    </div>
+}
+else if (_allItems is null)
+{
+    <div class="alert alert-danger">Məlumat yüklənmədi.</div>
+}
+else if (_filteredItems.Length == 0)
+{
+    <div class="alert alert-info">
+        <span class="bi bi-info-circle me-2"></span>
+        Heç bir tələbə tapılmadı.
+    </div>
+}
+else
+{
+    <div class="card shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width:40px">#</th>
+                            <th>Ad Soyad Ata adı</th>
+                            <th>Qrup</th>
+                            <th>Davamiyyət</th>
+                            <th>Ev tapşırığı</th>
+                            <th>Xal / Kateqoriya</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @{var idx = 1;}
+                        @foreach (var item in _filteredItems)
+                        {
+                            var attendancePct = item.TotalLessons > 0
+                                ? (int)(100.0 * (item.TotalLessons - item.AbsenceCount) / item.TotalLessons)
+                                : 100;
+                            var isAtRisk = attendancePct < 70 || item.GradeCategory == "Zəif" || item.MissingHomeworkCount > 0;
+
+                            <tr class="@(isAtRisk ? "table-danger bg-opacity-25" : "")">
+                                <td class="text-muted">@(idx++)</td>
+                                <td>
+                                    <div class="fw-semibold">@item.FullName</div>
+                                    @if (!string.IsNullOrEmpty(item.Patronymic))
+                                    {
+                                        <small class="text-muted">@item.Patronymic</small>
+                                    }
+                                </td>
+                                <td>
+                                    @if (!string.IsNullOrEmpty(item.GroupName))
+                                    {
+                                        <span class="badge bg-light text-dark border">@item.GroupName</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">—</span>
+                                    }
+                                </td>
+                                <td>
+                                    @{
+                                        var attClass = attendancePct >= 85 ? "bg-success" : attendancePct >= 70 ? "bg-warning text-dark" : "bg-danger";
+                                    }
+                                    <span class="badge @attClass">
+                                        @(item.TotalLessons - item.AbsenceCount) / @item.TotalLessons
+                                        (@attendancePct%)
+                                    </span>
+                                </td>
+                                <td>
+                                    @if (item.MissingHomeworkCount == 0)
+                                    {
+                                        <span class="badge bg-success">Tam</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-warning text-dark">@item.MissingHomeworkCount çatışmır</span>
+                                    }
+                                </td>
+                                <td>
+                                    @{
+                                        var gradeClass = item.GradeCategory switch
+                                        {
+                                            "Əla" => "bg-success",
+                                            "Yaxşı" => "bg-primary",
+                                            "Orta" => "bg-warning text-dark",
+                                            _ => "bg-danger"
+                                        };
+                                    }
+                                    <div>
+                                        <strong>@item.TotalPoints xal</strong>
+                                    </div>
+                                    <span class="badge @gradeClass">@item.GradeCategory</span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private StudentWatchlistItemModel[]? _allItems;
+    private StudentWatchlistItemModel[] _filteredItems = [];
+    private GroupModel[]? _groups;
+    private bool _isLoading = true;
+    private Guid? _selectedGroupId;
+    private string _nameSearch = string.Empty;
+    private bool _showRiskOnly;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _isLoading = true;
+
+        try
+        {
+            var groupsPage = await GroupsClient.GetGroupsAsync(take: 500);
+            _groups = groupsPage.Items.OrderBy(g => g.Name).ToArray();
+        }
+        catch { }
+
+        try
+        {
+            _allItems = await StudentClient.GetWatchlistAsync();
+            ApplyFilters();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void OnGroupFilterChanged(ChangeEventArgs e)
+    {
+        if (Guid.TryParse(e.Value?.ToString(), out var gid))
+            _selectedGroupId = gid;
+        else
+            _selectedGroupId = null;
+
+        ApplyFilters();
+    }
+
+    private void ApplyFilters()
+    {
+        if (_allItems is null)
+        {
+            _filteredItems = [];
+            return;
+        }
+
+        var q = _allItems.AsEnumerable();
+
+        if (_selectedGroupId.HasValue)
+            q = q.Where(i => i.GroupId == _selectedGroupId.Value);
+
+        if (!string.IsNullOrWhiteSpace(_nameSearch))
+        {
+            var search = _nameSearch.Trim().ToLowerInvariant();
+            q = q.Where(i =>
+                (i.FullName?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (i.Patronymic?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false));
+        }
+
+        if (_showRiskOnly)
+        {
+            q = q.Where(i =>
+            {
+                var pct = i.TotalLessons > 0
+                    ? (int)(100.0 * (i.TotalLessons - i.AbsenceCount) / i.TotalLessons)
+                    : 100;
+                return pct < 70 || i.GradeCategory == "Zəif" || i.MissingHomeworkCount > 0;
+            });
+        }
+
+        _filteredItems = q.ToArray();
+    }
+}

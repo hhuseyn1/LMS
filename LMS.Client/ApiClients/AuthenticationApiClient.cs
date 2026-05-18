@@ -1,11 +1,11 @@
-﻿using LMS.Domain.Exceptions;
+using LMS.Domain.Exceptions;
 using LMS.Domain.Interfaces;
 using LMS.Domain.Models.Requests;
 using LMS.Domain.Models.Responses;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 
-namespace LMS.Infrastructure.ApiClients;
+namespace LMS.Client.ApiClients;
 
 public class AuthenticationApiClient(HttpClient http, ITokenProvider tokenProvider)
 {

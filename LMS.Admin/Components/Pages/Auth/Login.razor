@@ -17,8 +17,8 @@
         }
 
         <div>
-            <label class="form-label">Login</label>
-            <input type="text"
+            <label for="login-email" class="form-label">Login</label>
+            <input id="login-email" type="text"
                    class="form-control @(_showError ? "is-invalid" : "")"
                    @bind="_loginRequest.Email"
                    @oninput="ResetErrorMessage"
@@ -26,8 +26,8 @@
         </div>
 
         <div>
-            <label class="form-label">Password</label>
-            <input type="password"
+            <label for="login-password" class="form-label">Password</label>
+            <input id="login-password" type="password"
                    class="form-control @(_showError ? "is-invalid" : "")"
                    @bind="_loginRequest.Password"
                    @oninput="ResetErrorMessage"

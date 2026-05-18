@@ -183,15 +183,15 @@ public class StudentService(
         var studentIds = await _context.Students
             .AsNoTracking()
             .Where(s => s.GroupId == groupId && s.Disabled == null && s.GraduatedAt == null)
-            .Select(s => new { s.Id, s.Name, s.Surname, s.PhotoUrl })
+            .Select(s => new { s.Id, s.Name, s.Surname, s.Patronymic, s.PhotoUrl })
             .ToArrayAsync();
 
-        var ranked = new List<(Guid Id, string Name, string Surname, string? Photo, int Total, double Avg)>();
+        var ranked = new List<(Guid Id, string Name, string Surname, string? Patronymic, string? Photo, int Total, double Avg)>();
 
         foreach (var s in studentIds)
         {
             var (total, avg) = await CalculateStudentPointsAsync(s.Id);
-            ranked.Add((s.Id, s.Name, s.Surname, s.PhotoUrl, total, avg));
+            ranked.Add((s.Id, s.Name, s.Surname, s.Patronymic, s.PhotoUrl, total, avg));
         }
 
         return ranked
@@ -200,6 +200,7 @@ public class StudentService(
             {
                 StudentId = x.Id,
                 FullName = $"{x.Name} {x.Surname}",
+                Patronymic = x.Patronymic,
                 PhotoUrl = x.Photo,
                 TotalPoints = x.Total,
                 Rank = i + 1,
@@ -213,15 +214,15 @@ public class StudentService(
         var studentIds = await _context.Students
             .AsNoTracking()
             .Where(s => s.Group != null && s.Group.FacultyId == facultyId && s.Disabled == null && s.GraduatedAt == null)
-            .Select(s => new { s.Id, s.Name, s.Surname, s.PhotoUrl })
+            .Select(s => new { s.Id, s.Name, s.Surname, s.Patronymic, s.PhotoUrl })
             .ToArrayAsync();
 
-        var ranked = new List<(Guid Id, string Name, string Surname, string? Photo, int Total, double Avg)>();
+        var ranked = new List<(Guid Id, string Name, string Surname, string? Patronymic, string? Photo, int Total, double Avg)>();
 
         foreach (var s in studentIds)
         {
             var (total, avg) = await CalculateStudentPointsAsync(s.Id);
-            ranked.Add((s.Id, s.Name, s.Surname, s.PhotoUrl, total, avg));
+            ranked.Add((s.Id, s.Name, s.Surname, s.Patronymic, s.PhotoUrl, total, avg));
         }
 
         return ranked
@@ -230,12 +231,41 @@ public class StudentService(
             {
                 StudentId = x.Id,
                 FullName = $"{x.Name} {x.Surname}",
+                Patronymic = x.Patronymic,
                 PhotoUrl = x.Photo,
                 TotalPoints = x.Total,
                 Rank = i + 1,
                 GradeCategory = GetGradeCategory(x.Avg)
             })
             .ToArray();
+    }
+
+    public async Task<StudentRankingModel[]> GetMyGroupRankingAsync(Guid studentId)
+    {
+        var student = await _context.Students
+            .AsNoTracking()
+            .Where(s => s.Id == studentId)
+            .Select(s => new { s.GroupId })
+            .FirstOrDefaultAsync();
+
+        if (student?.GroupId == null)
+            return [];
+
+        return await GetGroupRankingAsync(student.GroupId.Value);
+    }
+
+    public async Task<StudentRankingModel[]> GetMyFacultyRankingAsync(Guid studentId)
+    {
+        var facultyId = await _context.Students
+            .AsNoTracking()
+            .Where(s => s.Id == studentId && s.GroupId != null)
+            .Join(_context.Groups, s => s.GroupId, g => g.Id, (s, g) => g.FacultyId)
+            .FirstOrDefaultAsync();
+
+        if (facultyId == null)
+            return [];
+
+        return await GetFacultyRankingAsync(facultyId.Value);
     }
 
     public async Task<MyRankingModel> GetMyRankingAsync(Guid studentId)
@@ -275,6 +305,158 @@ public class StudentService(
         }
 
         return result;
+    }
+
+    public async Task<StudentWatchlistItemModel[]> GetWatchlistAsync(Guid? groupId)
+    {
+        var studentsQuery = _context.Students
+            .AsNoTracking()
+            .Where(s => s.Disabled == null && s.GraduatedAt == null);
+
+        if (groupId.HasValue)
+            studentsQuery = studentsQuery.Where(s => s.GroupId == groupId.Value);
+
+        var students = await studentsQuery
+            .Select(s => new
+            {
+                s.Id,
+                s.Name,
+                s.Surname,
+                s.Patronymic,
+                s.GroupId,
+                GroupName = s.Group != null ? s.Group.Name : null
+            })
+            .OrderBy(s => s.GroupName)
+            .ThenBy(s => s.Surname)
+            .ThenBy(s => s.Name)
+            .ToArrayAsync();
+
+        var result = new List<StudentWatchlistItemModel>(students.Length);
+        var now = DateTime.UtcNow;
+
+        foreach (var s in students)
+        {
+            var absenceCount = await _context.LessonAttendances
+                .Where(la => la.StudentId == s.Id && la.Status == Domain.Enums.AttendanceStatus.Absent)
+                .CountAsync();
+
+            var totalLessons = await _context.LessonAttendances
+                .Where(la => la.StudentId == s.Id)
+                .CountAsync();
+
+            int missingHomeworkCount = 0;
+            if (s.GroupId.HasValue)
+            {
+                var groupHomeworkIds = await _context.Homeworks
+                    .Where(hw => hw.GroupId == s.GroupId.Value && hw.Deadline < now)
+                    .Select(hw => hw.Id)
+                    .ToArrayAsync();
+
+                var submittedHomeworkIds = await _context.HomeworkSubmissions
+                    .Where(sub => sub.StudentId == s.Id && groupHomeworkIds.Contains(sub.HomeworkId))
+                    .Select(sub => sub.HomeworkId)
+                    .ToArrayAsync();
+
+                missingHomeworkCount = groupHomeworkIds.Length - submittedHomeworkIds.Length;
+                if (missingHomeworkCount < 0) missingHomeworkCount = 0;
+            }
+
+            var (total, avg) = await CalculateStudentPointsAsync(s.Id);
+
+            result.Add(new StudentWatchlistItemModel
+            {
+                StudentId = s.Id,
+                FullName = $"{s.Name} {s.Surname}",
+                Patronymic = s.Patronymic,
+                GroupId = s.GroupId,
+                GroupName = s.GroupName,
+                TotalPoints = total,
+                GradeCategory = GetGradeCategory(avg),
+                AbsenceCount = absenceCount,
+                TotalLessons = totalLessons,
+                MissingHomeworkCount = missingHomeworkCount
+            });
+        }
+
+        return result.ToArray();
+    }
+
+    public async Task<StudentWatchlistItemModel[]> GetTeacherWatchlistAsync(Guid teacherId)
+    {
+        var groupIds = await _context.Groups
+            .AsNoTracking()
+            .Where(g => g.Teachers.Any(t => t.Id == teacherId))
+            .Select(g => g.Id)
+            .ToArrayAsync();
+
+        if (groupIds.Length == 0)
+            return [];
+
+        var students = await _context.Students
+            .AsNoTracking()
+            .Where(s => s.Disabled == null && s.GraduatedAt == null && s.GroupId.HasValue && groupIds.Contains(s.GroupId!.Value))
+            .Select(s => new
+            {
+                s.Id,
+                s.Name,
+                s.Surname,
+                s.Patronymic,
+                s.GroupId,
+                GroupName = s.Group != null ? s.Group.Name : null
+            })
+            .OrderBy(s => s.GroupName)
+            .ThenBy(s => s.Surname)
+            .ThenBy(s => s.Name)
+            .ToArrayAsync();
+
+        var result = new List<StudentWatchlistItemModel>(students.Length);
+        var now = DateTime.UtcNow;
+
+        foreach (var s in students)
+        {
+            var absenceCount = await _context.LessonAttendances
+                .Where(la => la.StudentId == s.Id && la.Status == Domain.Enums.AttendanceStatus.Absent)
+                .CountAsync();
+
+            var totalLessons = await _context.LessonAttendances
+                .Where(la => la.StudentId == s.Id)
+                .CountAsync();
+
+            int missingHomeworkCount = 0;
+            if (s.GroupId.HasValue)
+            {
+                var groupHomeworkIds = await _context.Homeworks
+                    .Where(hw => hw.GroupId == s.GroupId.Value && hw.Deadline < now)
+                    .Select(hw => hw.Id)
+                    .ToArrayAsync();
+
+                var submittedHomeworkIds = await _context.HomeworkSubmissions
+                    .Where(sub => sub.StudentId == s.Id && groupHomeworkIds.Contains(sub.HomeworkId))
+                    .Select(sub => sub.HomeworkId)
+                    .ToArrayAsync();
+
+                missingHomeworkCount = groupHomeworkIds.Length - submittedHomeworkIds.Length;
+                if (missingHomeworkCount < 0) missingHomeworkCount = 0;
+            }
+
+            var (total, avg) = await CalculateStudentPointsAsync(s.Id);
+
+            result.Add(new StudentWatchlistItemModel
+            {
+                StudentId = s.Id,
+                FullName = $"{s.Name} {s.Surname}",
+                Patronymic = s.Patronymic,
+                GroupId = s.GroupId,
+                GroupName = s.GroupName,
+                TotalPoints = total,
+                GradeCategory = GetGradeCategory(avg),
+                AbsenceCount = absenceCount,
+                TotalLessons = totalLessons,
+                MissingHomeworkCount = missingHomeworkCount
+            });
+        }
+
+        return result.ToArray();
     }
 
     private async Task<(int Total, double Avg)> CalculateStudentPointsAsync(Guid studentId)

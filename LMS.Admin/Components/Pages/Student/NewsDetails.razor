@@ -3,6 +3,7 @@
 @inject NewsApiClient NewsApiClient
 @inject NavigationManager Navigation
 @inject ToastService Toast
+@inject PhotoUrlHelper PhotoHelper
 
 <div class="mb-3">
     <button class="btn btn-link" @onclick="GoBack">
@@ -25,7 +26,7 @@ else
     <article class="card shadow-sm">
         @if (!string.IsNullOrEmpty(_news.Banner))
         {
-            <img src="@_news.Banner"
+            <img src="@PhotoHelper.GetFullUrl(_news.Banner)"
                  class="card-img-top"
                  style="max-height: 400px; object-fit: cover;"
                  alt="@_news.Title" />

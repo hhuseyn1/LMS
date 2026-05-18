@@ -58,7 +58,7 @@
 
                         <div class="mt-3">
                             <div class="fs-5 fw-bold">
-                                @lessonCard.StartTime.ToString(@"hh\:mm") - @lessonCard.EndTime.ToString(@"hh\:mm")
+                                @lessonCard.StartTime.ToString(@"HH:mm") - @lessonCard.EndTime.ToString(@"HH:mm")
                             </div>
                             <div class="text-muted small mt-2">
                                 <div>@lessonCard.MainTeacherFullName</div>
@@ -81,8 +81,8 @@
                         <div>
                             <div class="fw-semibold">@_selectedLessonDetails.GroupName</div>
                             <div class="text-muted small">
-                                @_selectedLessonDetails.StartTime.ToString(@"hh\:mm") -
-                                @(_selectedLessonDetails.StartTime.Add(_selectedLessonDetails.Duration).ToString(@"hh\:mm"))
+                                @_selectedLessonDetails.StartTime.ToString(@"HH:mm") -
+                                @(_selectedLessonDetails.StartTime.Add(_selectedLessonDetails.Duration).ToString(@"HH:mm"))
                                 · @_selectedLessonDetails.RoomName
                             </div>
                             <div class="text-muted small">
@@ -196,7 +196,9 @@
                                             <td>
                                                 <select class="form-select form-select-sm"
                                                         value="@(student.Mark?.ToString() ?? "")"
-                                                        @onchange="async e => await UpdateMarkAsync(student.StudentId, e)">
+                                                        @onchange="async e => await UpdateMarkAsync(student.StudentId, e)"
+                                                        disabled="@(currentStatus == AttendanceStatus.Absent)"
+                                                        style="@(currentStatus == AttendanceStatus.Absent ? "cursor:not-allowed;pointer-events:none;opacity:0.6;" : "")">
                                                     <option value="">No Mark</option>
                                                     @for (var i = 1; i <= 12; i++)
                                                     {

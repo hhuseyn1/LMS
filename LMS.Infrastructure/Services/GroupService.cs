@@ -298,8 +298,8 @@ public class GroupService(
 
     public async Task UpdateGroupSettingsAsync(Guid groupId, UpdateGroupSettingsRequest request)
     {
-        if (!request.IsDefault.HasValue && !request.MaxStudent.HasValue)
-            throw new ParameterValidationException("At least one of IsDefault or MaxStudent must be provided.");
+        if (!request.IsDefault.HasValue && !request.MaxStudent.HasValue && !request.FacultyId.HasValue)
+            throw new ParameterValidationException("At least one of IsDefault, MaxStudent, or FacultyId must be provided.");
 
         if (request.MaxStudent.HasValue && request.MaxStudent.Value <= 0)
             throw new ParameterValidationException("MaxStudent must be greater than zero.");
@@ -330,6 +330,9 @@ public class GroupService(
 
         if (request.MaxStudent.HasValue)
             group.MaxStudent = request.MaxStudent.Value;
+
+        if (request.FacultyId.HasValue)
+            group.FacultyId = request.FacultyId.Value;
 
         await _context.SaveChangesAsync();
     }

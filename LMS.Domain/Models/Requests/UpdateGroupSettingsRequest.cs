@@ -9,4 +9,7 @@ public class UpdateGroupSettingsRequest
 
     [JsonPropertyName("MaxStudent")]
     public int? MaxStudent { get; set; }
+
+    [JsonPropertyName("FacultyId")]
+    public Guid? FacultyId { get; set; }
 }

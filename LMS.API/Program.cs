@@ -26,7 +26,7 @@ if (builder.Environment.IsProduction())
     var keyVaultUrl = builder.Configuration["KeyVaultConfig:KeyVaultUrl"];
     if (!string.IsNullOrEmpty(keyVaultUrl))
     {
-        var credential = new ManagedIdentityCredential();
+        var credential = new ManagedIdentityCredential(ManagedIdentityId.SystemAssigned);
 
         builder.Configuration.AddAzureKeyVault(new Uri(keyVaultUrl), credential);
     }

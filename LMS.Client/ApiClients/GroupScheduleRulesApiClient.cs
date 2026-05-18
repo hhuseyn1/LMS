@@ -1,45 +1,28 @@
-﻿using System.Net.Http.Json;
-using System.Text;
+using System.Net.Http.Json;
 using System.Text.Json;
-using System.Web;
+using LMS.Client.Services;
 using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
 using LMS.Domain.Models.Responses;
-using LMS.Infrastructure.Services;
 
-namespace LMS.Infrastructure.ApiClients;
+namespace LMS.Client.ApiClients;
 
-public class ManagerApiClient
+public class GroupScheduleRulesApiClient
 {
     private readonly HttpClient _http;
     private readonly JsonSerializerOptions _serializerOptions;
 
-    public ManagerApiClient(HttpClient http)
+    public GroupScheduleRulesApiClient(HttpClient http)
     {
         _http = http;
         _serializerOptions = new JsonSerializerOptions();
         _serializerOptions.Converters.Add(new LocalDateTimeConverter());
     }
 
-    public async Task<Page<ManagerModel>> GetManagersAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool? isDescending = null)
+    public async Task<GroupScheduleRuleModel[]> GetRulesAsync(Guid groupId)
     {
-        var sb = new StringBuilder("/Api/V1.0/Managers");
-        sb.Append($"?skip={skip}&take={take}");
-
-        if (!string.IsNullOrWhiteSpace(filterBy))
-            sb.Append($"&filterBy={HttpUtility.UrlEncode(filterBy)}");
-
-        if (!string.IsNullOrWhiteSpace(filterValue))
-            sb.Append($"&filterValue={HttpUtility.UrlEncode(filterValue)}");
-
-        if (!string.IsNullOrWhiteSpace(orderBy))
-            sb.Append($"&orderBy={HttpUtility.UrlEncode(orderBy)}");
-
-        if (isDescending.HasValue)
-            sb.Append($"&isDescending={isDescending}");
-
-        var uri = sb.ToString();
+        var uri = $"/Api/V1.0/Groups/{groupId}/Rules";
 
         var response = await _http.GetAsync(uri);
 
@@ -49,13 +32,13 @@ public class ManagerApiClient
             throw new ApiRequestException(error?.Message);
         }
 
-        return await response.Content.ReadFromJsonAsync<Page<ManagerModel>>(_serializerOptions)
+        return await response.Content.ReadFromJsonAsync<GroupScheduleRuleModel[]>(_serializerOptions)
             ?? throw new ApiRequestException("Failed to parse response data.");
     }
 
-    public async Task<ManagerModel> GetManagerByIdAsync(Guid managerId)
+    public async Task<GroupScheduleRuleModel> GetRuleByIdAsync(Guid groupId, Guid ruleId)
     {
-        var uri = $"/Api/V1.0/Managers/{managerId}";
+        var uri = $"/Api/V1.0/Groups/{groupId}/Rules/{ruleId}";
 
         var response = await _http.GetAsync(uri);
 
@@ -65,13 +48,13 @@ public class ManagerApiClient
             throw new ApiRequestException(error?.Message);
         }
 
-        return await response.Content.ReadFromJsonAsync<ManagerModel>(_serializerOptions)
+        return await response.Content.ReadFromJsonAsync<GroupScheduleRuleModel>(_serializerOptions)
             ?? throw new ApiRequestException("Failed to parse response data.");
     }
 
-    public async Task CreateManagerAsync(CreateManagerRequest request)
+    public async Task CreateRuleAsync(Guid groupId, CreateGroupScheduleRuleRequest request)
     {
-        var uri = "/Api/V1.0/Managers";
+        var uri = $"/Api/V1.0/Groups/{groupId}/Rules";
 
         var response = await _http.PostAsJsonAsync(uri, request, _serializerOptions);
 
@@ -82,9 +65,9 @@ public class ManagerApiClient
         }
     }
 
-    public async Task UpdateManagerAsync(Guid managerId, UpdateManagerRequest request)
+    public async Task UpdateRuleAsync(Guid groupId, Guid ruleId, UpdateGroupScheduleRuleRequest request)
     {
-        var uri = $"/Api/V1.0/Managers/{managerId}";
+        var uri = $"/Api/V1.0/Groups/{groupId}/Rules/{ruleId}";
 
         var response = await _http.PutAsJsonAsync(uri, request, _serializerOptions);
 
@@ -95,9 +78,22 @@ public class ManagerApiClient
         }
     }
 
-    public async Task DeleteManagerAsync(Guid managerId)
+    public async Task ChangeRuleFromDateForwardAsync(Guid groupId, Guid ruleId, ChangeRuleFromDateForwardRequest request)
     {
-        var uri = $"/Api/V1.0/Managers/{managerId}";
+        var uri = $"/Api/V1.0/Groups/{groupId}/Rules/{ruleId}:Change";
+
+        var response = await _http.PostAsJsonAsync(uri, request, _serializerOptions);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions);
+            throw new ApiRequestException(error?.Message);
+        }
+    }
+
+    public async Task DeleteRuleAsync(Guid groupId, Guid ruleId)
+    {
+        var uri = $"/Api/V1.0/Groups/{groupId}/Rules/{ruleId}";
 
         var response = await _http.DeleteAsync(uri);
 

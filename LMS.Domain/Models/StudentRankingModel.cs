@@ -10,6 +10,9 @@ public class StudentRankingModel
     [JsonPropertyName("FullName")]
     public string FullName { get; set; } = null!;
 
+    [JsonPropertyName("Patronymic")]
+    public string? Patronymic { get; set; }
+
     [JsonPropertyName("PhotoUrl")]
     public string? PhotoUrl { get; set; }
 

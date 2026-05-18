@@ -48,6 +48,34 @@ public class StudentsController(IStudentService studentService, ITranscriptPdfSe
         return await _studentService.GetMyRankingAsync(GetUserId());
     }
 
+    [HttpGet("Me/Rankings/Group")]
+    [Authorize(Roles = "Student")]
+    public async Task<StudentRankingModel[]> GetMyGroupRankingAsync()
+    {
+        return await _studentService.GetMyGroupRankingAsync(GetUserId());
+    }
+
+    [HttpGet("Me/Rankings/Faculty")]
+    [Authorize(Roles = "Student")]
+    public async Task<StudentRankingModel[]> GetMyFacultyRankingAsync()
+    {
+        return await _studentService.GetMyFacultyRankingAsync(GetUserId());
+    }
+
+    [HttpGet("Watchlist")]
+    [Authorize(Roles = "Admin,Manager")]
+    public async Task<StudentWatchlistItemModel[]> GetWatchlistAsync([FromQuery] Guid? groupId = null)
+    {
+        return await _studentService.GetWatchlistAsync(groupId);
+    }
+
+    [HttpGet("Watchlist/MyStudents")]
+    [Authorize(Roles = "Teacher")]
+    public async Task<StudentWatchlistItemModel[]> GetTeacherWatchlistAsync()
+    {
+        return await _studentService.GetTeacherWatchlistAsync(GetUserId());
+    }
+
     [HttpGet("{studentId}")]
     [Authorize(Roles = "Admin,Manager")]
     public async Task<StudentModel> GetStudentByIdAsync(Guid studentId)

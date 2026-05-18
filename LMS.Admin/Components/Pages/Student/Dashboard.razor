@@ -1,7 +1,6 @@
 @page "/Student/Dashboard"
 @attribute [Authorize(Roles = "Student")]
 @inject UserApiClient UserClient
-@inject GroupApiClient GroupsClient
 @inject AttendanceApiClient AttendanceClient
 @inject StudentApiClient StudentClient
 @inject PhotoUrlHelper PhotoHelper
@@ -80,23 +79,6 @@
             <!-- Stats Cards -->
             <div class="col-lg-8">
                 <div class="row g-4">
-                    <!-- Groupmates count -->
-                    <div class="col-md-6">
-                        <div class="card border-start border-primary border-4 shadow-sm h-100">
-                            <div class="card-body">
-                                <div class="d-flex justify-content-between align-items-center">
-                                    <div>
-                                        <h6 class="text-muted mb-1">Groupmates</h6>
-                                        <h3 class="mb-0">@(_groupmates?.Length ?? 0)</h3>
-                                    </div>
-                                    <div class="text-primary" style="font-size: 2rem;">
-                                        <span class="bi bi-people"></span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
                     <!-- Attendance -->
                     <div class="col-md-6">
                         <div class="card border-start border-warning border-4 shadow-sm h-100">
@@ -120,11 +102,11 @@
                             <div class="card-body">
                                 <div class="d-flex justify-content-between align-items-center">
                                     <div>
-                                        <h6 class="text-muted mb-1">Qrup sıralaması</h6>
+                                        <h6 class="text-muted mb-1">Group Ranking</h6>
                                         @if (_ranking is not null)
                                         {
                                             <h3 class="mb-0">#@_ranking.GroupRank / @_ranking.GroupSize</h3>
-                                            <small class="text-muted">@_ranking.TotalPoints xal · @_ranking.GradeCategory</small>
+                                            <small class="text-muted">@_ranking.TotalPoints pts · @_ranking.GradeCategory</small>
                                         }
                                         else
                                         {
@@ -147,7 +129,7 @@
                                 <div class="card-body">
                                     <div class="d-flex justify-content-between align-items-center">
                                         <div>
-                                            <h6 class="text-muted mb-1">Fakültə sıralaması</h6>
+                                            <h6 class="text-muted mb-1">Faculty Ranking</h6>
                                             <h3 class="mb-0">#@_ranking.FacultyRank / @_ranking.FacultySize</h3>
                                             @if (!string.IsNullOrEmpty(_ranking.FacultyName))
                                             {
@@ -166,92 +148,130 @@
             </div>
         </div>
 
-        <!-- Group Classmates Card - Scrollable -->
-        <div class="row mt-4">
-            <div class="col-12">
-                <div class="card shadow-sm">
-                    <div class="card-header bg-white d-flex justify-content-between align-items-center">
-                        <h5 class="mb-0">
-                            <span class="bi bi-people-fill me-2"></span>
-                            Groupmates
-                            @if (_groupmates != null)
+        <!-- Scoreboards -->
+        <div class="row mt-4 g-4">
+            <!-- Group Scoreboard -->
+            @if (_currentUser.GroupId is not null)
+            {
+                <div class="col-12 col-xl-6">
+                    <div class="card shadow-sm">
+                        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                            <h5 class="mb-0">
+                                <span class="bi bi-trophy me-2 text-warning"></span>
+                                Group Scoreboard
+                                @if (_groupRanking != null)
+                                {
+                                    <span class="badge bg-primary ms-2">@_groupRanking.Length</span>
+                                }
+                            </h5>
+                        </div>
+                        <div class="card-body p-0">
+                            @if (_groupRanking is null)
                             {
-                                <span class="badge bg-primary ms-2">@_groupmates.Length</span>
+                                <div class="p-3 text-center text-muted">Loading...</div>
                             }
-                        </h5>
-                    </div>
-                    <div class="card-body">
-                        @if (_currentUser.GroupId is null)
-                        {
-                            <div class="alert alert-warning mb-0">
-                                <span class="bi bi-info-circle me-2"></span>
-                                You are not assigned to any group yet.
-                            </div>
-                        }
-                        else if (_groupmates is null || _groupmates.Length == 0)
-                        {
-                            <div class="alert alert-info mb-0">
-                                <span class="bi bi-info-circle me-2"></span>
-                                There are no other students in this group.
-                            </div>
-                        }
-                        else
-                        {
-                            <div class="classmates-scroll-container">
-                                <div class="classmates-list">
-                                    @foreach (var classmate in _groupmates)
-                                    {
-                                        <div class="classmate-card">
-                                            <div class="d-flex align-items-center">
-                                                @if (!string.IsNullOrEmpty(classmate.PhotoUrl))
-                                                {
-                                                    <div class="classmate-photo-container me-3">
-                                                        <img src="@PhotoHelper.GetFullUrl(classmate.PhotoUrl)"
-                                                             alt="@classmate.Name @classmate.Surname"
-                                                             class="classmate-photo" />
-                                                    </div>
-                                                }
-                                                else
-                                                {
-                                                    <div class="classmate-initials-container bg-secondary me-3">
-                                                        <span class="classmate-initials">
-                                                            @GetInitials(classmate.Name, classmate.Surname)
-                                                        </span>
-                                                    </div>
-                                                }
-                                                <div class="flex-grow-1 overflow-hidden">
-                                                    <h6 class="mb-0 text-truncate" title="@classmate.Name @classmate.Surname">
-                                                        @classmate.Name @classmate.Surname
-                                                    </h6>
-                                                    <small class="text-muted text-truncate d-block" title="@classmate.Email">
-                                                        <span class="bi bi-envelope me-1"></span>
-                                                        @classmate.Email
-                                                    </small>
-                                                    @if (!string.IsNullOrEmpty(classmate.PhoneNumber))
-                                                    {
-                                                        <small class="text-muted">
-                                                            <span class="bi bi-telephone me-1"></span>
-                                                            @classmate.PhoneNumber
-                                                        </small>
-                                                    }
-                                                </div>
-                                            </div>
-                                        </div>
-                                    }
+                            else if (_groupRanking.Length == 0)
+                            {
+                                <div class="p-3 text-center text-muted">No data.</div>
+                            }
+                            else
+                            {
+                                <div style="max-height:400px;overflow-y:auto;">
+                                    <table class="table table-sm table-hover mb-0">
+                                        <thead class="table-light sticky-top">
+                                            <tr>
+                                                <th style="width:50px">#</th>
+                                                <th>Full Name</th>
+                                                <th class="text-end" style="width:80px">Points</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var entry in _groupRanking)
+                                            {
+                                                var isMe = entry.StudentId == _currentUser.Id;
+                                                <tr class="@(isMe ? "table-warning fw-bold" : "")">
+                                                    <td>@entry.Rank</td>
+                                                    <td>
+                                                        @entry.FullName
+                                                        @if (!string.IsNullOrEmpty(entry.Patronymic))
+                                                        {
+                                                            @(" ") @entry.Patronymic
+                                                        }
+                                                        @if (isMe)
+                                                        {
+                                                            <span class="badge bg-warning text-dark ms-1" style="font-size:0.65rem;">You</span>
+                                                        }
+                                                    </td>
+                                                    <td class="text-end">@entry.TotalPoints</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
                                 </div>
-                            </div>
-                        }
+                            }
+                        </div>
                     </div>
                 </div>
-            </div>
+            }
+
+            <!-- Faculty Scoreboard -->
+            @if (_facultyRanking is not null && _facultyRanking.Length > 0)
+            {
+                <div class="col-12 col-xl-6">
+                    <div class="card shadow-sm">
+                        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                            <h5 class="mb-0">
+                                <span class="bi bi-award me-2 text-info"></span>
+                                Faculty Scoreboard
+                                <span class="badge bg-info ms-2">@_facultyRanking.Length</span>
+                            </h5>
+                        </div>
+                        <div class="card-body p-0">
+                            <div style="max-height:400px;overflow-y:auto;">
+                                <table class="table table-sm table-hover mb-0">
+                                    <thead class="table-light sticky-top">
+                                        <tr>
+                                            <th style="width:50px">#</th>
+                                            <th>Full Name</th>
+                                            <th class="text-end" style="width:80px">Points</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var entry in _facultyRanking)
+                                        {
+                                            var isMe = entry.StudentId == _currentUser.Id;
+                                            <tr class="@(isMe ? "table-warning fw-bold" : "")">
+                                                <td>@entry.Rank</td>
+                                                <td>
+                                                    @entry.FullName
+                                                    @if (!string.IsNullOrEmpty(entry.Patronymic))
+                                                    {
+                                                        @(" ") @entry.Patronymic
+                                                    }
+                                                    @if (isMe)
+                                                    {
+                                                        <span class="badge bg-warning text-dark ms-1" style="font-size:0.65rem;">You</span>
+                                                    }
+                                                </td>
+                                                <td class="text-end">@entry.TotalPoints</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
         </div>
     }
 </div>
 
 @code {
     private UserProfileModel? _currentUser;
-    private StudentModel[]? _groupmates;
     private MyRankingModel? _ranking;
+    private StudentRankingModel[]? _groupRanking;
+    private StudentRankingModel[]? _facultyRanking;
     private string _attendancePercentText = "—";
     private bool _isLoading = true;
 
@@ -294,15 +314,9 @@
 
             if (_currentUser?.GroupId.HasValue == true)
             {
-                var group = await GroupsClient.GetGroupByStudentIdAsync();
-
-                _groupmates = group.Students
-                    .Where(student => student.Id != _currentUser!.Id && student.Disabled == null)
-                    .OrderBy(student => student.Surname)
-                    .ThenBy(student => student.Name)
-                    .ToArray();
-
                 try { _ranking = await StudentClient.GetMyRankingAsync(); } catch { }
+                try { _groupRanking = await StudentClient.GetMyGroupRankingAsync(); } catch { }
+                try { _facultyRanking = await StudentClient.GetMyFacultyRankingAsync(); } catch { }
             }
         }
         catch (Exception ex)
