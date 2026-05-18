@@ -120,10 +120,12 @@ jobs:
             --cache-control "no-store, no-cache, must-revalidate" \
             --metadata-directive REPLACE
 
-          aws s3 cp "$PUBLISH/_framework/blazor.boot.json" "$BUCKET/_framework/blazor.boot.json" \
-            --content-type "application/json" \
-            --cache-control "no-store, no-cache, must-revalidate" \
-            --metadata-directive REPLACE
+          if [ -f "$PUBLISH/_framework/blazor.boot.json" ]; then
+            aws s3 cp "$PUBLISH/_framework/blazor.boot.json" "$BUCKET/_framework/blazor.boot.json" \
+              --content-type "application/json" \
+              --cache-control "no-store, no-cache, must-revalidate" \
+              --metadata-directive REPLACE
+          fi
 
           for f in "$PUBLISH/appsettings.json" "$PUBLISH/appsettings.Production.json"; do
             [ -f "$f" ] || continue
