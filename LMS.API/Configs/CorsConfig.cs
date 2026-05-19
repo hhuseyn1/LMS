@@ -2,12 +2,25 @@
 
 public static class CorsConfig
 {
-    public static IServiceCollection SetupCorsPolicy(this IServiceCollection services)
+    public static IServiceCollection SetupCorsPolicy(
+        this IServiceCollection services,
+        IConfiguration configuration,
+        bool isDevelopment)
     {
         services.AddCors(options =>
-                options.AddPolicy(
-                    name: "Public",
-                    builder => builder.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
+            options.AddPolicy("Public", policy =>
+            {
+                if (isDevelopment)
+                {
+                    policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod();
+                }
+                else
+                {
+                    var origins = configuration.GetSection("ApiSettings:AllowedOrigins")
+                        .Get<string[]>() ?? [];
+                    policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod();
+                }
+            }));
 
         return services;
     }

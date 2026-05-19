@@ -143,6 +143,9 @@ public class AttendanceService(ApplicationDbContext context) : IAttendanceServic
         if (student.GroupEnrolledAt.HasValue && student.GroupEnrolledAt.Value > lesson.Date)
             throw new ForbiddenException();
 
+        if (student.IsFrozen && request.Status != AttendanceStatus.QB)
+            throw new ParameterValidationException("Hesabı dondurulmuş tələbəyə yalnız QB statusu yazıla bilər.");
+
         var attendance = await _context.LessonAttendances
             .FirstOrDefaultAsync(attendance => attendance.LessonId == lessonId && attendance.StudentId == studentId);
 

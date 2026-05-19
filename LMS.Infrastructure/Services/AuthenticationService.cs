@@ -8,6 +8,7 @@ using LMS.Domain.Models.Responses;
 using LMS.Infrastructure.Context;
 using LMS.Infrastructure.Settings;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
@@ -20,25 +21,42 @@ public class AuthenticationService(
     ApplicationDbContext context,
     IOptions<AuthenticationSettings> authOptions,
     IStudentService studentService,
-    IPasswordService passwordService) : IAuthenticationService
+    IPasswordService passwordService,
+    IMemoryCache cache) : IAuthenticationService
 {
     private readonly ApplicationDbContext _context = context;
     private readonly AuthenticationSettings _settings = authOptions.Value;
     private readonly IStudentService _studentService = studentService;
     private readonly IPasswordService _passwordService = passwordService;
+    private readonly IMemoryCache _cache = cache;
+
+    private const int MaxFailedAttempts = 5;
+    private static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
 
     public async Task<TokenResponse> LoginAsync(LoginRequest request)
     {
+        var cacheKey = $"login_fail:{request.Email!.ToLowerInvariant()}";
+
+        if (_cache.TryGetValue(cacheKey, out int attempts) && attempts >= MaxFailedAttempts)
+            throw new TooManyRequestsException();
+
         var user = await _context.Users
             .FirstOrDefaultAsync(user => user.Email == request.Email);
 
         if (user is null || user.Disabled.HasValue)
+        {
+            _cache.Set(cacheKey, attempts + 1, LockoutDuration);
             throw new UnauthorizedAccessException();
+        }
 
         var isPasswordValid = _passwordService.VerifyPassword(user.Password, request.Password!);
         if (!isPasswordValid)
+        {
+            _cache.Set(cacheKey, attempts + 1, LockoutDuration);
             throw new UnauthorizedAccessException();
+        }
 
+        _cache.Remove(cacheKey);
         return await CreateNewSessionAsync(user);
     }
 

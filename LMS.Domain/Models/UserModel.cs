@@ -31,4 +31,7 @@ public class UserModel
 
     [JsonPropertyName("Disabled")]
     public DateTime? Disabled { get; set; }
+
+    [JsonPropertyName("IsFrozen")]
+    public bool IsFrozen { get; set; }
 }

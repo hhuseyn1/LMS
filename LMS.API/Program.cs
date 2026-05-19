@@ -13,6 +13,7 @@ using LMS.Domain.Enums;
 using LMS.Domain.Exceptions;
 using LMS.API.Hubs;
 using LMS.Infrastructure.Context;
+using LMS.Infrastructure.Services;
 using LMS.Infrastructure.Settings;
 using Microsoft.EntityFrameworkCore;
 using Newtonsoft.Json.Serialization;
@@ -45,6 +46,7 @@ builder.Services.Configure<OpenAISettings>(aiSection);
 var aiSettings = aiSection.Get<OpenAISettings>();
 
 builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection(nameof(EmailSettings)));
+builder.Services.Configure<StripeSettings>(builder.Configuration.GetSection(nameof(StripeSettings)));
 
 if (string.IsNullOrWhiteSpace(appSettings?.ElasticsearchBaseAddress))
     throw new MissingSettingException(nameof(appSettings.ElasticsearchBaseAddress));
@@ -72,6 +74,7 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
     )
 );
 
+builder.Services.AddMemoryCache();
 builder.Services.AddScoped<IFileStorageService, LocalDiskFileStorageService>();
 builder.Services.AddInfrastructureServices();
 builder.Services.AddValidatorsFromAssembly(typeof(AppConstants).Assembly);
@@ -80,6 +83,7 @@ builder.Services.AddControllers()
     .SetupCustomModelValidationResponse()
     .AddNewtonsoftJson(options => options.SerializerSettings.ContractResolver = new DefaultContractResolver());
 
+builder.Services.AddHostedService<PaymentReminderBackgroundService>();
 builder.Services.AddSignalR();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddTransient<GlobalExceptionHandlingMiddleware>();
@@ -88,7 +92,7 @@ builder.Services.SetupAuth(authSettings);
 if (builder.Environment.IsDevelopment())
     builder.Services.SetupSwagger(builder.Environment.ApplicationName);
 
-builder.Services.SetupCorsPolicy();
+builder.Services.SetupCorsPolicy(builder.Configuration, builder.Environment.IsDevelopment());
 
 var app = builder.Build();
 

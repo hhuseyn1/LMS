@@ -12,10 +12,17 @@ public class StudentConfiguration : IEntityTypeConfiguration<Student>
 
         builder.HasIndex(student => student.Email).IsUnique();
 
+        builder.Property(s => s.IsFrozen).HasDefaultValue(false);
+
         builder.HasOne(student => student.Group)
                .WithMany(group => group.Students)
                .HasForeignKey(student => student.GroupId)
                .IsRequired(false)
                .OnDelete(DeleteBehavior.SetNull);
+
+        builder.HasMany(student => student.PaymentSchedules)
+               .WithOne(ps => ps.Student)
+               .HasForeignKey(ps => ps.StudentId)
+               .OnDelete(DeleteBehavior.Cascade);
     }
 }

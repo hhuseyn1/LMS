@@ -39,4 +39,7 @@ public class StudentModel
 
     [JsonPropertyName("GraduatedAt")]
     public DateTime? GraduatedAt { get; set; }
+
+    [JsonPropertyName("IsFrozen")]
+    public bool IsFrozen { get; set; }
 }

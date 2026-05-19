@@ -20,5 +20,6 @@ public static class StudentExtensions
         Created = BakuTimeConverter.ToBaku(student.Created),
         Disabled = BakuTimeConverter.ToBaku(student.Disabled),
         GraduatedAt = BakuTimeConverter.ToBaku(student.GraduatedAt),
+        IsFrozen = student.IsFrozen,
     };
 }

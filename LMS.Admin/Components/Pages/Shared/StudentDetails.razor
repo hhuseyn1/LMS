@@ -6,8 +6,11 @@
 @inject GroupApiClient GroupApiClient
 @inject ExamApiClient ExamClient
 @inject AuthenticationApiClient AuthApiClient
+@inject PaymentApiClient PaymentClient
 @inject ToastService Toast
 @inject IJSRuntime JS
+@using LMS.Domain.Models
+@using LMS.Domain.Models.Requests
 
 <h3>Student details</h3>
 
@@ -188,6 +191,163 @@ else
             else
             {
                 <p class="text-muted small mb-3">Transcript download is available after graduation is recorded.</p>
+            }
+
+            <hr />
+
+            <!-- Payment Section -->
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="mb-0">
+                    <span class="bi bi-credit-card me-2"></span>Ödənişlər
+                </h5>
+                <div class="d-flex gap-2">
+                    @if (student.IsFrozen)
+                    {
+                        <span class="badge bg-danger fs-6">
+                            <span class="bi bi-lock-fill me-1"></span>Hesab dondurulub
+                        </span>
+                        <button class="btn btn-sm btn-success" @onclick="UnfreezeAsync" disabled="@_isFreezingOrThawing">
+                            @if (_isFreezingOrThawing)
+                            {
+                                <span class="spinner-border spinner-border-sm me-1"></span>
+                            }
+                            <span class="bi bi-unlock me-1"></span>Açıq et
+                        </button>
+                    }
+                    else
+                    {
+                        <button class="btn btn-sm btn-danger" @onclick="FreezeAsync" disabled="@_isFreezingOrThawing"
+                                title="Yalnız 30 gündən çox gecikmiş taksit varsa aktiv olur">
+                            @if (_isFreezingOrThawing)
+                            {
+                                <span class="spinner-border spinner-border-sm me-1"></span>
+                            }
+                            <span class="bi bi-lock me-1"></span>Hesabı dondur
+                        </button>
+                    }
+                    <button class="btn btn-sm btn-outline-primary" @onclick="() => _showAddSchedule = !_showAddSchedule">
+                        <span class="bi bi-plus me-1"></span>Cədvəl əlavə et
+                    </button>
+                </div>
+            </div>
+
+            @if (_showAddSchedule)
+            {
+                <div class="card mb-3 border-primary">
+                    <div class="card-body">
+                        <h6>Yeni ödəniş cədvəli</h6>
+                        <div class="mb-2">
+                            <label class="form-label">Açıqlama (isteğe bağlı)</label>
+                            <input class="form-control" @bind="_newScheduleDescription" placeholder="məs. Kurs haqqı 2025" />
+                        </div>
+                        <h6 class="mt-3">Taksitlər</h6>
+                        @for (var i = 0; i < _newInstallments.Count; i++)
+                        {
+                            var idx = i;
+                            <div class="row g-2 mb-2 align-items-end">
+                                <div class="col-md-3">
+                                    <label class="form-label small">Tarix</label>
+                                    <input type="date" class="form-control" @bind="_newInstallments[idx].DueDate" />
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small">Məbləğ (AZN)</label>
+                                    <input type="number" class="form-control" @bind="_newInstallments[idx].Amount" min="0" step="0.01" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small">Açıqlama</label>
+                                    <input class="form-control" @bind="_newInstallments[idx].Label" placeholder="məs. 1-ci taksit" />
+                                </div>
+                                <div class="col-md-2">
+                                    <button class="btn btn-outline-danger btn-sm w-100" @onclick="() => _newInstallments.RemoveAt(idx)">
+                                        <span class="bi bi-trash"></span>
+                                    </button>
+                                </div>
+                            </div>
+                        }
+                        <button class="btn btn-outline-secondary btn-sm mb-3" @onclick="AddInstallmentRow">
+                            <span class="bi bi-plus me-1"></span>Taksit əlavə et
+                        </button>
+                        <div class="d-flex gap-2">
+                            <button class="btn btn-primary btn-sm" @onclick="SaveScheduleAsync" disabled="@_isSavingSchedule">
+                                @if (_isSavingSchedule)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-1"></span>
+                                }
+                                Saxla
+                            </button>
+                            <button class="btn btn-secondary btn-sm" @onclick="() => _showAddSchedule = false">Ləğv et</button>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            @if (_isLoadingSchedules)
+            {
+                <div class="text-center py-2">
+                    <div class="spinner-border spinner-border-sm text-primary"></div>
+                </div>
+            }
+            else if (_paymentSchedules.Count == 0)
+            {
+                <p class="text-muted small">Ödəniş cədvəli yoxdur.</p>
+            }
+            else
+            {
+                @foreach (var schedule in _paymentSchedules)
+                {
+                    <div class="card mb-3 shadow-sm">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <span>@(string.IsNullOrWhiteSpace(schedule.Description) ? "Cədvəl" : schedule.Description)</span>
+                            <div class="d-flex align-items-center gap-2">
+                                <small class="text-muted">@schedule.CreatedAt.ToString("dd.MM.yyyy")</small>
+                                <button class="btn btn-outline-danger btn-sm" @onclick="() => DeleteScheduleAsync(schedule.Id)"
+                                        disabled="@_isDeletingSchedule">
+                                    <span class="bi bi-trash"></span>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="card-body p-0">
+                            <table class="table table-sm mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Tarix</th>
+                                        <th>Məbləğ</th>
+                                        <th>Açıqlama</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var inst in schedule.Installments)
+                                    {
+                                        <tr>
+                                            <td>@inst.DueDate.ToString("dd.MM.yyyy")</td>
+                                            <td>@inst.Amount.ToString("0.00") AZN</td>
+                                            <td class="text-muted">@(inst.Label ?? "—")</td>
+                                            <td>
+                                                @if (inst.IsPaid)
+                                                {
+                                                    <span class="badge bg-success">Ödənilib</span>
+                                                }
+                                                else if (inst.DaysOverdue > 30)
+                                                {
+                                                    <span class="badge bg-danger">@inst.DaysOverdue gün gecikib</span>
+                                                }
+                                                else if (inst.DaysOverdue > 0)
+                                                {
+                                                    <span class="badge bg-warning text-dark">@inst.DaysOverdue gün gecikib</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge bg-secondary">Gözlənilir</span>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                }
             }
 
             <hr />
@@ -410,7 +570,7 @@ else
 
             _selectedGroupIdToAssign = student.GroupId?.ToString();
 
-            await LoadStudentExamsForAdminAsync();
+            await Task.WhenAll(LoadStudentExamsForAdminAsync(), LoadSchedulesAsync());
         }
         catch (Exception ex)
         {
@@ -702,6 +862,147 @@ else
 
         return $"Transcript_{raw}.pdf";
     }
+
+    // ===== Payment section =====
+
+    private List<PaymentScheduleModel> _paymentSchedules = [];
+    private bool _isLoadingSchedules;
+    private bool _showAddSchedule;
+    private string? _newScheduleDescription;
+    private List<NewInstallmentRow> _newInstallments = [];
+    private bool _isSavingSchedule;
+    private bool _isDeletingSchedule;
+    private bool _isFreezingOrThawing;
+
+    private sealed class NewInstallmentRow
+    {
+        public DateTime DueDate { get; set; } = DateTime.Today.AddMonths(1);
+        public decimal Amount { get; set; }
+        public string? Label { get; set; }
+    }
+
+    private async Task LoadSchedulesAsync()
+    {
+        _isLoadingSchedules = true;
+        try
+        {
+            _paymentSchedules = (await PaymentClient.GetSchedulesAsync(StudentId)).ToList();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isLoadingSchedules = false;
+        }
+    }
+
+    private void AddInstallmentRow()
+    {
+        _newInstallments.Add(new NewInstallmentRow());
+    }
+
+    private async Task SaveScheduleAsync()
+    {
+        if (_newInstallments.Count == 0)
+        {
+            Toast.ShowError("Ən azı bir taksit əlavə edin.");
+            return;
+        }
+
+        _isSavingSchedule = true;
+        try
+        {
+            var request = new CreatePaymentScheduleRequest
+            {
+                Description = _newScheduleDescription,
+                Installments = _newInstallments.Select(r => new CreateInstallmentRequest
+                {
+                    DueDate = DateOnly.FromDateTime(r.DueDate),
+                    Amount = r.Amount,
+                    Label = r.Label
+                }).ToArray()
+            };
+
+            await PaymentClient.CreateScheduleAsync(StudentId, request);
+            Toast.ShowSuccess("Cədvəl yaradıldı.");
+            _showAddSchedule = false;
+            _newScheduleDescription = null;
+            _newInstallments = [];
+            await LoadSchedulesAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isSavingSchedule = false;
+        }
+    }
+
+    private async Task DeleteScheduleAsync(Guid scheduleId)
+    {
+        var confirmed = await JS.InvokeAsync<bool>("confirm", "Bu cədvəli silmək istədiyinizə əminsiniz?");
+        if (!confirmed) return;
+
+        _isDeletingSchedule = true;
+        try
+        {
+            await PaymentClient.DeleteScheduleAsync(scheduleId);
+            Toast.ShowSuccess("Cədvəl silindi.");
+            await LoadSchedulesAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isDeletingSchedule = false;
+        }
+    }
+
+    private async Task FreezeAsync()
+    {
+        _isFreezingOrThawing = true;
+        try
+        {
+            await PaymentClient.FreezeStudentAsync(StudentId);
+            Toast.ShowSuccess("Hesab donduruldu.");
+            await LoadStudentAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isFreezingOrThawing = false;
+        }
+    }
+
+    private async Task UnfreezeAsync()
+    {
+        _isFreezingOrThawing = true;
+        try
+        {
+            await PaymentClient.UnfreezeStudentAsync(StudentId);
+            Toast.ShowSuccess("Hesab açıldı.");
+            await LoadStudentAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isFreezingOrThawing = false;
+        }
+    }
+
+    // ===== End payment section =====
 
     private void OpenResetPasswordModal()
     {

@@ -36,6 +36,22 @@ public class UserApiClient
             ?? throw new ApiRequestException("Failed to parse response data.");
     }
 
+    public async Task<UserModel> GetSelfUserAsync()
+    {
+        var uri = "/Api/V1.0/Self";
+
+        var response = await _http.GetAsync(uri);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions);
+            throw new ApiRequestException(error?.Message);
+        }
+
+        return await response.Content.ReadFromJsonAsync<UserModel>(_serializerOptions)
+            ?? throw new ApiRequestException("Failed to parse response data.");
+    }
+
     public async Task UpdateSelfProfileAsync(UpdateUserRequest request)
     {
         var uri = "/Api/V1.0/Self/Profile";

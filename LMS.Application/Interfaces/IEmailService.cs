@@ -8,4 +8,18 @@ public interface IEmailService
         string examTitle,
         int grade,
         string? teacherNote);
+
+    Task SendPaymentReminderAsync(
+        string toEmail,
+        string studentName,
+        DateOnly dueDate,
+        decimal amount,
+        int daysLeft);
+
+    Task SendPaymentOverdueAsync(
+        string toEmail,
+        string studentName,
+        DateOnly dueDate,
+        decimal amount,
+        int daysOverdue);
 }

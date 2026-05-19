@@ -20,6 +20,9 @@ public class Student : User
 
     public DateTime? GraduatedAt { get; set; }
 
+    public bool IsFrozen { get; set; }
+
     public ICollection<LessonAttendance> LessonAttendances { get; set; }
     public ICollection<ExamSubmission> ExamSubmissions { get; set; }
+    public ICollection<PaymentSchedule> PaymentSchedules { get; set; } = [];
 }

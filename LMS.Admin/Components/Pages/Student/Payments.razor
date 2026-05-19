@@ -1,0 +1,157 @@
+@page "/Student/Payments"
+@attribute [Authorize(Roles = "Student")]
+@inject PaymentApiClient PaymentClient
+@inject UserApiClient UserClient
+@inject ToastService Toast
+@inject NavigationManager Nav
+@using LMS.Domain.Models
+
+<div class="container-fluid py-4">
+    <h3 class="mb-4">
+        <span class="bi bi-credit-card me-2"></span>
+        Ödənişlər
+    </h3>
+
+    @if (_isFrozen)
+    {
+        <div class="alert alert-danger d-flex align-items-center mb-4" role="alert">
+            <span class="bi bi-lock-fill me-2 fs-5"></span>
+            <div>
+                <strong>Hesabınız dondurulmuşdur.</strong>
+                Ödəniş etdikdən sonra inzibatçı ilə əlaqə saxlayın.
+            </div>
+        </div>
+    }
+
+    @if (_isLoading)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Yüklənir...</span>
+            </div>
+        </div>
+    }
+    else if (_schedules is null || _schedules.Length == 0)
+    {
+        <div class="alert alert-info">
+            <span class="bi bi-info-circle me-2"></span>
+            Ödəniş cədvəli tapılmadı.
+        </div>
+    }
+    else
+    {
+        @foreach (var schedule in _schedules)
+        {
+            <div class="card shadow-sm mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span class="fw-semibold">
+                        <span class="bi bi-calendar3 me-2"></span>
+                        @(string.IsNullOrWhiteSpace(schedule.Description) ? "Ödəniş cədvəli" : schedule.Description)
+                    </span>
+                    <small class="text-muted">Yaradılıb: @schedule.CreatedAt.ToString("dd.MM.yyyy")</small>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Tarix</th>
+                                    <th>Məbləğ</th>
+                                    <th>Açıqlama</th>
+                                    <th>Status</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var inst in schedule.Installments)
+                                {
+                                    <tr>
+                                        <td>@inst.DueDate.ToString("dd.MM.yyyy")</td>
+                                        <td class="fw-semibold">@inst.Amount.ToString("0.00") AZN</td>
+                                        <td class="text-muted">@(inst.Label ?? "—")</td>
+                                        <td>
+                                            @if (inst.IsPaid)
+                                            {
+                                                <span class="badge bg-success">
+                                                    <span class="bi bi-check-circle me-1"></span>Ödənilib
+                                                </span>
+                                            }
+                                            else if (inst.DaysOverdue > 0)
+                                            {
+                                                <span class="badge bg-danger">@inst.DaysOverdue gün gecikib</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-warning text-dark">Gözlənilir</span>
+                                            }
+                                        </td>
+                                        <td>
+                                            @if (!inst.IsPaid)
+                                            {
+                                                <button class="btn btn-sm btn-primary"
+                                                        disabled="@_paying"
+                                                        @onclick="() => PayAsync(inst.Id)">
+                                                    @if (_paying && _payingId == inst.Id)
+                                                    {
+                                                        <span class="spinner-border spinner-border-sm me-1"></span>
+                                                    }
+                                                    <span class="bi bi-stripe me-1"></span>Stripe ilə Ödə
+                                                </button>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private PaymentScheduleModel[]? _schedules;
+    private bool _isLoading = true;
+    private bool _isFrozen;
+    private bool _paying;
+    private Guid _payingId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            var me = await UserClient.GetSelfUserAsync();
+            _isFrozen = me.IsFrozen;
+            _schedules = await PaymentClient.GetSchedulesAsync(me.Id);
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task PayAsync(Guid installmentId)
+    {
+        _paying = true;
+        _payingId = installmentId;
+        try
+        {
+            var url = await PaymentClient.CreateCheckoutSessionAsync(installmentId);
+            Nav.NavigateTo(url, forceLoad: true);
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _paying = false;
+        }
+    }
+}

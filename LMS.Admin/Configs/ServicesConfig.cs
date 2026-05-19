@@ -85,6 +85,10 @@ public static class ServicesConfig
             .AddHttpClient<FacultyApiClient>(client => client.BaseAddress = baseUri)
             .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
 
+        services
+            .AddHttpClient<PaymentApiClient>(client => client.BaseAddress = baseUri)
+            .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
+
         return services;
     }
 

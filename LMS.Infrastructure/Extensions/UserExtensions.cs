@@ -17,6 +17,7 @@ public static class UserExtensions
         PhoneNumber = user.PhoneNumber,
         Role = user.Role,
         Disabled = BakuTimeConverter.ToBaku(user.Disabled),
+        IsFrozen = user is Student s && s.IsFrozen,
     };
 
     public static UserProfileModel MapToProfileModel(this User user)

@@ -60,6 +60,12 @@ public class GlobalExceptionHandlingMiddleware(
             LogWarning(_logger, ex);
             await WriteErrorAsync(context, StatusCodes.Status409Conflict, ex.Message);
         }
+        catch (TooManyRequestsException ex)
+        {
+            LogWarning(_logger, ex);
+            context.Response.Headers.RetryAfter = "900";
+            await WriteErrorAsync(context, StatusCodes.Status429TooManyRequests, ex.Message);
+        }
         catch (TranscriptNotAvailableException ex)
         {
             LogWarning(_logger, ex);
