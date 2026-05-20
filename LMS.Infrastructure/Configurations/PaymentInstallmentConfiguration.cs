@@ -10,15 +10,15 @@ public class PaymentInstallmentConfiguration : IEntityTypeConfiguration<PaymentI
     {
         builder.ToTable("PaymentInstallments");
 
-        builder.HasKey(i => i.Id);
+        builder.HasKey(installment => installment.Id);
 
-        builder.Property(i => i.Amount).HasPrecision(18, 2);
+        builder.Property(installment => installment.Amount).HasPrecision(18, 2);
 
-        builder.Property(i => i.Label).HasMaxLength(200);
+        builder.Property(installment => installment.Label).HasMaxLength(200);
 
-        builder.Property(i => i.StripeSessionId).HasMaxLength(300);
+        builder.Property(installment => installment.StripeSessionId).HasMaxLength(300);
 
-        builder.Property(i => i.ReminderSentWeek).HasDefaultValue(false);
-        builder.Property(i => i.ReminderSentDay).HasDefaultValue(false);
+        builder.Property(installment => installment.ReminderSentWeek).HasDefaultValue(false);
+        builder.Property(installment => installment.ReminderSentDay).HasDefaultValue(false);
     }
 }

@@ -10,18 +10,18 @@ public class PaymentScheduleConfiguration : IEntityTypeConfiguration<PaymentSche
     {
         builder.ToTable("PaymentSchedules");
 
-        builder.HasKey(ps => ps.Id);
+        builder.HasKey(paymentSchedule => paymentSchedule.Id);
 
-        builder.Property(ps => ps.Description).HasMaxLength(500);
+        builder.Property(paymentSchedule => paymentSchedule.Description).HasMaxLength(500);
 
-        builder.HasOne(ps => ps.CreatedBy)
+        builder.HasOne(paymentSchedule => paymentSchedule.CreatedBy)
                .WithMany()
-               .HasForeignKey(ps => ps.CreatedById)
+               .HasForeignKey(paymentSchedule => paymentSchedule.CreatedById)
                .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasMany(ps => ps.Installments)
-               .WithOne(i => i.PaymentSchedule)
-               .HasForeignKey(i => i.PaymentScheduleId)
+        builder.HasMany(paymentSchedule => paymentSchedule.Installments)
+               .WithOne(installment => installment.PaymentSchedule)
+               .HasForeignKey(installment => installment.PaymentScheduleId)
                .OnDelete(DeleteBehavior.Cascade);
     }
 }

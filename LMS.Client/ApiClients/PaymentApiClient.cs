@@ -71,7 +71,7 @@ public class PaymentApiClient
         }
 
         var result = await response.Content.ReadFromJsonAsync<CheckoutUrlResponse>(_serializerOptions);
-        return result?.Url ?? throw new ApiRequestException("Checkout URL alınmadı.");
+        return result?.Url ?? throw new ApiRequestException("Checkout URL was not received.");
     }
 
     public async Task FreezeStudentAsync(Guid studentId)

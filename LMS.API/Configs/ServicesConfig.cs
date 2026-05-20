@@ -13,7 +13,7 @@ public static class ServicesConfig
         services.AddScoped<ITeacherService, TeacherService>();
         services.AddScoped<IManagerService, ManagerService>();
         services.AddScoped<IAdminService, AdminService>();
-        services.AddScoped<IPasswordService, PasswordService>();
+        services.AddScoped<IPasswordService, PasswordHasher>();
         services.AddScoped<IAuthenticationService, AuthenticationService>();
         services.AddScoped<IUserService, UserService>();
         services.AddScoped<IGroupService, GroupService>();
@@ -25,6 +25,7 @@ public static class ServicesConfig
         services.AddScoped<IRoomService, RoomService>();
         services.AddScoped<IGroupScheduleService, GroupScheduleService>();
         services.AddScoped<IExamService, ExamService>();
+        services.AddScoped<IPaymentService, PaymentService>();
         services.AddScoped<ITranscriptPdfService, TranscriptPdfService>();
         services.AddScoped<ISupportService, SupportService>();
         services.AddScoped<IAiCategorizationService, OpenAiCategorizationService>();

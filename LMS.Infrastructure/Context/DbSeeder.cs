@@ -31,6 +31,7 @@ public static class DbSeeder
 
         // Students
         var studentPassword = passwordService.HashPassword("student");
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
         for (var i = 1; i <= 9; i++)
         {
@@ -39,6 +40,24 @@ public static class DbSeeder
                 GroupId = defaultGroup.Id
             };
             context.Students.Add(student);
+
+            var schedule = new PaymentSchedule
+            {
+                Id = Guid.NewGuid(),
+                StudentId = student.Id,
+                Description = "Default payment plan",
+                CreatedById = admin.Id,
+                Created = DateTime.UtcNow,
+                Installments = Enumerable.Range(1, 6).Select(month => new PaymentInstallment
+                {
+                    Id = Guid.NewGuid(),
+                    DueDate = today.AddMonths(month),
+                    Amount = 100m,
+                    Label = $"Month {month}",
+                    Created = DateTime.UtcNow
+                }).ToList()
+            };
+            context.PaymentSchedules.Add(schedule);
         }
 
         // Rooms

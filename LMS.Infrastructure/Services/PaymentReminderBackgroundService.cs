@@ -33,7 +33,7 @@ public class PaymentReminderBackgroundService(
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Ödəniş xatırlatması zamanı xəta baş verdi.");
+                _logger.LogError(ex, "An error occurred during the payment reminder job.");
             }
         }
     }
@@ -84,7 +84,7 @@ public class PaymentReminderBackgroundService(
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Taksit {InstallmentId} üçün e-poçt göndərilmədi.", installment.Id);
+                _logger.LogError(ex, "Failed to send email for installment {InstallmentId}.", installment.Id);
             }
         }
 

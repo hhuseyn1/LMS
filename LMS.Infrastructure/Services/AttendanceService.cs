@@ -144,7 +144,7 @@ public class AttendanceService(ApplicationDbContext context) : IAttendanceServic
             throw new ForbiddenException();
 
         if (student.IsFrozen && request.Status != AttendanceStatus.QB)
-            throw new ParameterValidationException("Hesabı dondurulmuş tələbəyə yalnız QB statusu yazıla bilər.");
+            throw new ParameterValidationException("Only QB status can be recorded for a student with a frozen account.");
 
         var attendance = await _context.LessonAttendances
             .FirstOrDefaultAsync(attendance => attendance.LessonId == lessonId && attendance.StudentId == studentId);

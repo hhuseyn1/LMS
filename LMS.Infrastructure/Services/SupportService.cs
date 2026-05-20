@@ -13,13 +13,13 @@ public class SupportService(ApplicationDbContext context, IAiCategorizationServi
 {
     private static readonly Dictionary<SupportCategory, string> CategoryLabels = new()
     {
-        [SupportCategory.TechnicalError] = "Texniki xəta bildirişi",
-        [SupportCategory.AboutTeacher] = "Müəllim haqqında",
-        [SupportCategory.AboutLesson] = "Dərs haqqında",
-        [SupportCategory.AboutCourse] = "Kurs haqqında",
-        [SupportCategory.AboutAnotherStudent] = "Başqa tələbə haqqında",
-        [SupportCategory.Other] = "Digər",
-        [SupportCategory.TeacherTechnicalSupport] = "Müəllim texniki tələbi",
+        [SupportCategory.TechnicalError] = "Technical Error Report",
+        [SupportCategory.AboutTeacher] = "About Teacher",
+        [SupportCategory.AboutLesson] = "About Lesson",
+        [SupportCategory.AboutCourse] = "About Course",
+        [SupportCategory.AboutAnotherStudent] = "About Another Student",
+        [SupportCategory.Other] = "Other",
+        [SupportCategory.TeacherTechnicalSupport] = "Teacher Technical Support",
     };
 
     public async Task<Guid> CreateTicketAsync(Guid creatorId, Roles creatorRole, CreateSupportTicketRequest request)
@@ -132,7 +132,7 @@ public class SupportService(ApplicationDbContext context, IAiCategorizationServi
             ?? throw new SupportTicketNotFoundException(ticketId);
 
         if (ticket.Status == SupportTicketStatus.Closed)
-            throw new InvalidOperationException("Bağlanmış ticketə mesaj göndərmək olmaz.");
+            throw new InvalidOperationException("Cannot send a message to a closed ticket.");
 
         if (isFromStaff && ticket.Status == SupportTicketStatus.Open)
             ticket.Status = SupportTicketStatus.InProgress;

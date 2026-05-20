@@ -485,11 +485,11 @@ public class StudentService(
 
     private static string GetGradeCategory(double avgGrade) => avgGrade switch
     {
-        <= 0 => "Zəif",
-        <= 5 => "Zəif",
-        <= 8 => "Orta",
-        <= 10 => "Yaxşı",
-        _ => "Əla"
+        <= 0 => "Poor",
+        <= 5 => "Poor",
+        <= 8 => "Average",
+        <= 10 => "Good",
+        _ => "Excellent"
     };
 
     private async Task<Group> ResolveTargetGroupForNewStudentAsync(Guid? requestedGroupId)

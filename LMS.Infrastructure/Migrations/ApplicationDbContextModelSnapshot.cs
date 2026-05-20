@@ -1125,8 +1125,6 @@ namespace LMS.Infrastructure.Migrations
                     b.Navigation("ExamSubmissions");
 
                     b.Navigation("LessonAttendances");
-
-                    b.Navigation("PaymentSchedules");
                 });
 
             modelBuilder.Entity("LMS.Domain.Entities.Teacher", b =>
@@ -1150,7 +1148,6 @@ namespace LMS.Infrastructure.Migrations
 
                     b.Navigation("Student");
                     b.Navigation("CreatedBy");
-                    b.Navigation("Installments");
                 });
 
             modelBuilder.Entity("LMS.Domain.Entities.PaymentInstallment", b =>
@@ -1162,6 +1159,16 @@ namespace LMS.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("PaymentSchedule");
+                });
+
+            modelBuilder.Entity("LMS.Domain.Entities.PaymentSchedule", b =>
+                {
+                    b.Navigation("Installments");
+                });
+
+            modelBuilder.Entity("LMS.Domain.Entities.Student", b =>
+                {
+                    b.Navigation("PaymentSchedules");
                 });
 #pragma warning restore 612, 618
         }

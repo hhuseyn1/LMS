@@ -11,9 +11,9 @@ namespace LMS.Infrastructure.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            // Qeyd: aşağıdakı LessonAttendances.Created sütunu mövcud model-snapshot drift-ini
-            // bərpa etmək üçün avtomatik scaffold olunub. LessonAttendance entity-si BaseEntity-dən
-            // miras alır, lakin əvvəlki snapshot Created sütununu daxil etmirdi.
+            // Note: the LessonAttendances.Created column below was automatically scaffolded to fix
+            // an existing model-snapshot drift. LessonAttendance inherits from BaseEntity,
+            // but the previous snapshot did not include the Created column.
             migrationBuilder.AddColumn<DateTime>(
                 name: "Created",
                 table: "LessonAttendances",

@@ -39,5 +39,5 @@ public class SupportHub(ISupportService supportService) : Hub
     }
 
     private string GetUserName()
-        => Context.User?.Claims.FirstOrDefault(c => c.Type == "name")?.Value ?? "İstifadəçi";
+        => Context.User?.Claims.FirstOrDefault(c => c.Type == "name")?.Value ?? "User";
 }

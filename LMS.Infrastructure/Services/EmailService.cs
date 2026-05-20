@@ -22,30 +22,30 @@ public class EmailService(IOptions<EmailSettings> options) : IEmailService
 
         var body = $"""
             <html><body style="font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:24px;">
-              <h2 style="color:#4f46e5;">İmtahan nəticəniz açıqlandı</h2>
-              <p>Salam, <strong>{studentName}</strong>!</p>
-              <p><strong>{examTitle}</strong> imtahanı üzrə qiymətiniz aşağıdakı kimidir:</p>
+              <h2 style="color:#4f46e5;">Your Exam Result Has Been Announced</h2>
+              <p>Hello, <strong>{studentName}</strong>!</p>
+              <p>Your grade for the <strong>{examTitle}</strong> exam is as follows:</p>
               <table style="border-collapse:collapse;width:100%;margin:16px 0;">
                 <tr>
-                  <td style="padding:10px;border:1px solid #e5e7eb;font-weight:bold;">Qiymət</td>
+                  <td style="padding:10px;border:1px solid #e5e7eb;font-weight:bold;">Grade</td>
                   <td style="padding:10px;border:1px solid #e5e7eb;font-size:1.4rem;font-weight:bold;color:#4f46e5;">{grade}</td>
                 </tr>
                 <tr>
-                  <td style="padding:10px;border:1px solid #e5e7eb;font-weight:bold;">Səviyyə</td>
+                  <td style="padding:10px;border:1px solid #e5e7eb;font-weight:bold;">Level</td>
                   <td style="padding:10px;border:1px solid #e5e7eb;">{category}</td>
                 </tr>
                 {(string.IsNullOrWhiteSpace(teacherNote) ? "" : $"""
                 <tr>
-                  <td style="padding:10px;border:1px solid #e5e7eb;font-weight:bold;">Müəllim qeydi</td>
+                  <td style="padding:10px;border:1px solid #e5e7eb;font-weight:bold;">Teacher Note</td>
                   <td style="padding:10px;border:1px solid #e5e7eb;">{teacherNote}</td>
                 </tr>
                 """)}
               </table>
-              <p style="color:#6b7280;font-size:0.875rem;">Bu məktub avtomatik göndərilmişdir.</p>
+              <p style="color:#6b7280;font-size:0.875rem;">This email was sent automatically.</p>
             </body></html>
             """;
 
-        await SendAsync(toEmail, $"İmtahan nəticəsi: {examTitle}", body);
+        await SendAsync(toEmail, $"Exam Result: {examTitle}", body);
     }
 
     public async Task SendPaymentReminderAsync(
@@ -56,30 +56,30 @@ public class EmailService(IOptions<EmailSettings> options) : IEmailService
         int daysLeft)
     {
         var subject = daysLeft == 1
-            ? "Sabah ödəniş tarixi!"
-            : $"{daysLeft} gün sonra ödəniş tarixi";
+            ? "Payment Due Tomorrow!"
+            : $"Payment Due in {daysLeft} Days";
 
         var body = $"""
             <html><body style="font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:24px;">
-              <h2 style="color:#f59e0b;">Ödəniş xatırlatması</h2>
-              <p>Salam, <strong>{studentName}</strong>!</p>
-              <p>Aşağıdakı ödənişin tarixi yaxınlaşır:</p>
+              <h2 style="color:#f59e0b;">Payment Reminder</h2>
+              <p>Hello, <strong>{studentName}</strong>!</p>
+              <p>The following payment is coming up:</p>
               <table style="border-collapse:collapse;width:100%;margin:16px 0;">
                 <tr>
-                  <td style="padding:10px;border:1px solid #e5e7eb;font-weight:bold;">Ödəniş tarixi</td>
+                  <td style="padding:10px;border:1px solid #e5e7eb;font-weight:bold;">Due Date</td>
                   <td style="padding:10px;border:1px solid #e5e7eb;">{dueDate:dd.MM.yyyy}</td>
                 </tr>
                 <tr>
-                  <td style="padding:10px;border:1px solid #e5e7eb;font-weight:bold;">Məbləğ</td>
+                  <td style="padding:10px;border:1px solid #e5e7eb;font-weight:bold;">Amount</td>
                   <td style="padding:10px;border:1px solid #e5e7eb;font-size:1.2rem;font-weight:bold;color:#f59e0b;">{amount:0.00} AZN</td>
                 </tr>
                 <tr>
-                  <td style="padding:10px;border:1px solid #e5e7eb;font-weight:bold;">Qalan gün</td>
-                  <td style="padding:10px;border:1px solid #e5e7eb;">{daysLeft} gün</td>
+                  <td style="padding:10px;border:1px solid #e5e7eb;font-weight:bold;">Days Remaining</td>
+                  <td style="padding:10px;border:1px solid #e5e7eb;">{daysLeft} days</td>
                 </tr>
               </table>
-              <p>Zəhmət olmasa vaxtında ödəniş edin.</p>
-              <p style="color:#6b7280;font-size:0.875rem;">Bu məktub avtomatik göndərilmişdir.</p>
+              <p>Please make your payment on time.</p>
+              <p style="color:#6b7280;font-size:0.875rem;">This email was sent automatically.</p>
             </body></html>
             """;
 
@@ -95,29 +95,29 @@ public class EmailService(IOptions<EmailSettings> options) : IEmailService
     {
         var body = $"""
             <html><body style="font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:24px;">
-              <h2 style="color:#dc2626;">Gecikmiş ödəniş bildirişi</h2>
-              <p>Salam, <strong>{studentName}</strong>!</p>
-              <p>Aşağıdakı ödənişiniz gecikib:</p>
+              <h2 style="color:#dc2626;">Overdue Payment Notice</h2>
+              <p>Hello, <strong>{studentName}</strong>!</p>
+              <p>The following payment is overdue:</p>
               <table style="border-collapse:collapse;width:100%;margin:16px 0;">
                 <tr>
-                  <td style="padding:10px;border:1px solid #e5e7eb;font-weight:bold;">Ödəniş tarixi</td>
+                  <td style="padding:10px;border:1px solid #e5e7eb;font-weight:bold;">Due Date</td>
                   <td style="padding:10px;border:1px solid #e5e7eb;">{dueDate:dd.MM.yyyy}</td>
                 </tr>
                 <tr>
-                  <td style="padding:10px;border:1px solid #e5e7eb;font-weight:bold;">Məbləğ</td>
+                  <td style="padding:10px;border:1px solid #e5e7eb;font-weight:bold;">Amount</td>
                   <td style="padding:10px;border:1px solid #e5e7eb;font-size:1.2rem;font-weight:bold;color:#dc2626;">{amount:0.00} AZN</td>
                 </tr>
                 <tr>
-                  <td style="padding:10px;border:1px solid #e5e7eb;font-weight:bold;">Gecikmiş gün</td>
-                  <td style="padding:10px;border:1px solid #e5e7eb;color:#dc2626;font-weight:bold;">{daysOverdue} gün</td>
+                  <td style="padding:10px;border:1px solid #e5e7eb;font-weight:bold;">Days Overdue</td>
+                  <td style="padding:10px;border:1px solid #e5e7eb;color:#dc2626;font-weight:bold;">{daysOverdue} days</td>
                 </tr>
               </table>
-              <p>Hesabınızın bloklanmaması üçün ödənişi mümkün qədər tez həyata keçirin.</p>
-              <p style="color:#6b7280;font-size:0.875rem;">Bu məktub avtomatik göndərilmişdir.</p>
+              <p>Please complete the payment as soon as possible to avoid account suspension.</p>
+              <p style="color:#6b7280;font-size:0.875rem;">This email was sent automatically.</p>
             </body></html>
             """;
 
-        await SendAsync(toEmail, $"Gecikmiş ödəniş — {daysOverdue} gün", body);
+        await SendAsync(toEmail, $"Overdue Payment — {daysOverdue} Days", body);
     }
 
     private async Task SendAsync(string toEmail, string subject, string body)
@@ -137,9 +137,9 @@ public class EmailService(IOptions<EmailSettings> options) : IEmailService
 
     private static string GetGradeCategory(int grade) => grade switch
     {
-        <= 5  => "Zəif",
-        <= 8  => "Orta",
-        <= 10 => "Yaxşı",
-        _     => "Əla"
+        <= 5  => "Poor",
+        <= 8  => "Average",
+        <= 10 => "Good",
+        _     => "Excellent"
     };
 }

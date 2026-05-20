@@ -19,7 +19,7 @@ public class SupportApiClient(HttpClient http)
 
     public async Task<SupportTicketDetailModel> GetTicketDetailAsync(Guid ticketId)
         => await http.GetFromJsonAsync<SupportTicketDetailModel>($"{Base}/Tickets/{ticketId}")
-           ?? throw new InvalidOperationException("Ticket məlumatı alınmadı.");
+           ?? throw new InvalidOperationException("Ticket data was not received.");
 
     public async Task<Guid> CreateTicketAsync(CreateSupportTicketRequest request)
     {

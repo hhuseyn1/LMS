@@ -1,22 +1,21 @@
-﻿using Microsoft.AspNetCore.Cryptography.KeyDerivation;
+using LMS.Application.Interfaces;
+using Microsoft.AspNetCore.Cryptography.KeyDerivation;
 using System.Security.Cryptography;
-
 
 namespace LMS.Infrastructure.Services;
 
-internal static class PasswordHasher
+public class PasswordHasher : IPasswordService
 {
-    public static string HashPassword(string password)
+    public string HashPassword(string plainPassword)
     {
-        var rng = new Random();
         const KeyDerivationPrf pbkdf2Prf = KeyDerivationPrf.HMACSHA1;
         const int pbkdf2IterCount = 1000;
         const int pbkdf2SubkeyLength = 256 / 8;
         const int saltSize = 128 / 8;
 
         byte[] salt = new byte[saltSize];
-        rng.NextBytes(salt);
-        byte[] subkey = KeyDerivation.Pbkdf2(password, salt, pbkdf2Prf, pbkdf2IterCount, pbkdf2SubkeyLength);
+        RandomNumberGenerator.Fill(salt);
+        byte[] subkey = KeyDerivation.Pbkdf2(plainPassword, salt, pbkdf2Prf, pbkdf2IterCount, pbkdf2SubkeyLength);
 
         var outputBytes = new byte[1 + saltSize + pbkdf2SubkeyLength];
         outputBytes[0] = 0x00;
@@ -26,7 +25,7 @@ internal static class PasswordHasher
         return Convert.ToBase64String(outputBytes);
     }
 
-    public static bool VerifyHashedPassword(string hashedPassword, string password)
+    public bool VerifyPassword(string hashedPassword, string plainPassword)
     {
         var hashedPasswordBytes = Convert.FromBase64String(hashedPassword);
         const KeyDerivationPrf pbkdf2Prf = KeyDerivationPrf.HMACSHA1;
@@ -43,7 +42,7 @@ internal static class PasswordHasher
         byte[] expectedSubkey = new byte[pbkdf2SubkeyLength];
         Buffer.BlockCopy(hashedPasswordBytes, 1 + salt.Length, expectedSubkey, 0, expectedSubkey.Length);
 
-        byte[] actualSubkey = KeyDerivation.Pbkdf2(password, salt, pbkdf2Prf, pbkdf2IterCount, pbkdf2SubkeyLength);
+        byte[] actualSubkey = KeyDerivation.Pbkdf2(plainPassword, salt, pbkdf2Prf, pbkdf2IterCount, pbkdf2SubkeyLength);
         return CryptographicOperations.FixedTimeEquals(actualSubkey, expectedSubkey);
     }
 }
