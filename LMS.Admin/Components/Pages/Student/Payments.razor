@@ -9,7 +9,7 @@
 <div class="container-fluid py-4">
     <h3 class="mb-4">
         <span class="bi bi-credit-card me-2"></span>
-        Ödənişlər
+        Payments
     </h3>
 
     @if (_isFrozen)
@@ -17,8 +17,8 @@
         <div class="alert alert-danger d-flex align-items-center mb-4" role="alert">
             <span class="bi bi-lock-fill me-2 fs-5"></span>
             <div>
-                <strong>Hesabınız dondurulmuşdur.</strong>
-                Ödəniş etdikdən sonra inzibatçı ilə əlaqə saxlayın.
+                <strong>Your account has been frozen.</strong>
+                Please contact the administrator after making a payment.
             </div>
         </div>
     }
@@ -27,7 +27,7 @@
     {
         <div class="text-center py-5">
             <div class="spinner-border text-primary" role="status">
-                <span class="visually-hidden">Yüklənir...</span>
+                <span class="visually-hidden">Loading...</span>
             </div>
         </div>
     }
@@ -35,7 +35,7 @@
     {
         <div class="alert alert-info">
             <span class="bi bi-info-circle me-2"></span>
-            Ödəniş cədvəli tapılmadı.
+            No payment schedules found.
         </div>
     }
     else
@@ -46,18 +46,18 @@
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <span class="fw-semibold">
                         <span class="bi bi-calendar3 me-2"></span>
-                        @(string.IsNullOrWhiteSpace(schedule.Description) ? "Ödəniş cədvəli" : schedule.Description)
+                        @(string.IsNullOrWhiteSpace(schedule.Description) ? "Payment schedule" : schedule.Description)
                     </span>
-                    <small class="text-muted">Yaradılıb: @schedule.CreatedAt.ToString("dd.MM.yyyy")</small>
+                    <small class="text-muted">Created: @schedule.CreatedAt.ToString("dd.MM.yyyy")</small>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
                         <table class="table table-hover align-middle mb-0">
                             <thead class="table-light">
                                 <tr>
-                                    <th>Tarix</th>
-                                    <th>Məbləğ</th>
-                                    <th>Açıqlama</th>
+                                    <th>Date</th>
+                                    <th>Amount</th>
+                                    <th>Description</th>
                                     <th>Status</th>
                                     <th></th>
                                 </tr>
@@ -73,16 +73,16 @@
                                             @if (inst.IsPaid)
                                             {
                                                 <span class="badge bg-success">
-                                                    <span class="bi bi-check-circle me-1"></span>Ödənilib
+                                                    <span class="bi bi-check-circle me-1"></span>Paid
                                                 </span>
                                             }
                                             else if (inst.DaysOverdue > 0)
                                             {
-                                                <span class="badge bg-danger">@inst.DaysOverdue gün gecikib</span>
+                                                <span class="badge bg-danger">@inst.DaysOverdue days overdue</span>
                                             }
                                             else
                                             {
-                                                <span class="badge bg-warning text-dark">Gözlənilir</span>
+                                                <span class="badge bg-warning text-dark">Pending</span>
                                             }
                                         </td>
                                         <td>
@@ -95,7 +95,7 @@
                                                     {
                                                         <span class="spinner-border spinner-border-sm me-1"></span>
                                                     }
-                                                    <span class="bi bi-stripe me-1"></span>Stripe ilə Ödə
+                                                    <span class="bi bi-stripe me-1"></span>Pay with Stripe
                                                 </button>
                                             }
                                         </td>
