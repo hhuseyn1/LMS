@@ -9,8 +9,8 @@
 
 <div class="page-header">
     <div class="d-flex align-items-center gap-2">
-        <button class="btn btn-outline-secondary btn-sm" @onclick="GoBack">← Geri</button>
-        <h1 class="mb-0" style="font-size:var(--font-size-2xl);">Support Analitika</h1>
+        <button class="btn btn-outline-secondary btn-sm" @onclick="GoBack">← Back</button>
+        <h1 class="mb-0" style="font-size:var(--font-size-2xl);">Support Analytics</h1>
     </div>
 </div>
 
@@ -30,7 +30,7 @@ else if (_analytics is not null)
             <div class="dash-stat-card" style="--accent:var(--color-accent);">
                 <div class="dash-stat-icon"><span class="bi bi-ticket-perforated"></span></div>
                 <div class="dash-stat-value">@_analytics.TotalTickets</div>
-                <div class="dash-stat-label">Ümumi ticket</div>
+                <div class="dash-stat-label">Total tickets</div>
             </div>
         </div>
         @foreach (var st in _analytics.StatusBreakdown.OrderBy(x => x.Status))
@@ -51,7 +51,7 @@ else if (_analytics is not null)
             <!-- Status doughnut -->
             <div class="col-md-5">
                 <div class="card h-100">
-                    <div class="card-header fw-semibold">Status bölgüsü</div>
+                    <div class="card-header fw-semibold">Status breakdown</div>
                     <div class="card-body d-flex align-items-center justify-content-center">
                         <canvas id="statusDoughnut" height="240"></canvas>
                     </div>
@@ -61,11 +61,11 @@ else if (_analytics is not null)
             <!-- Category horizontal bar -->
             <div class="col-md-7">
                 <div class="card h-100">
-                    <div class="card-header fw-semibold">Kateqoriya üzrə ticketlər</div>
+                    <div class="card-header fw-semibold">Tickets by category</div>
                     <div class="card-body">
                         @if (_analytics.CategoryBreakdown.Count == 0)
                         {
-                            <p class="text-muted">Hələ heç bir ticket yoxdur.</p>
+                            <p class="text-muted">No tickets yet.</p>
                         }
                         else
                         {
@@ -78,7 +78,7 @@ else if (_analytics is not null)
     }
     else
     {
-        <div class="alert alert-info">Hələ heç bir ticket yoxdur.</div>
+        <div class="alert alert-info">No tickets yet.</div>
     }
 }
 
@@ -183,10 +183,10 @@ else if (_analytics is not null)
 
     private static string StatusLabel(SupportTicketStatus s) => s switch
     {
-        SupportTicketStatus.Open       => "Açıq",
-        SupportTicketStatus.InProgress => "Davam edir",
-        SupportTicketStatus.Resolved   => "Həll edildi",
-        SupportTicketStatus.Closed     => "Bağlandı",
+        SupportTicketStatus.Open       => "Open",
+        SupportTicketStatus.InProgress => "In progress",
+        SupportTicketStatus.Resolved   => "Resolved",
+        SupportTicketStatus.Closed     => "Closed",
         _ => s.ToString()
     };
 

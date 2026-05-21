@@ -16,7 +16,7 @@
     </a>
 
     <select class="form-select" style="max-width:180px;" @bind="_statusFilter" @bind:after="LoadAsync">
-        <option value="">Bütün statuslar</option>
+        <option value="">All statuses</option>
         @foreach (var s in Enum.GetValues<SupportTicketStatus>())
         {
             <option value="@s">@StatusLabel(s)</option>
@@ -36,19 +36,19 @@
 }
 else if (_tickets.Count == 0)
 {
-    <p class="text-muted">Heç bir ticket tapılmadı.</p>
+    <p class="text-muted">No tickets found.</p>
 }
 else
 {
     <table class="table table-hover">
         <thead>
             <tr>
-                <th>Yaradıcı</th>
-                <th>Başlıq</th>
-                <th>Kateqoriya</th>
+                <th>Creator</th>
+                <th>Title</th>
+                <th>Category</th>
                 <th>Status</th>
-                <th>Tarix</th>
-                <th>Mesajlar</th>
+                <th>Date</th>
+                <th>Messages</th>
                 <th></th>
             </tr>
         </thead>
@@ -59,7 +59,7 @@ else
                     <td>
                         @t.CreatorName
                         <span class="badge @(t.CreatorRole == LMS.Domain.Enums.Roles.Teacher ? "bg-info text-dark" : "bg-light text-dark") ms-1" style="font-size:.7em">
-                            @(t.CreatorRole == LMS.Domain.Enums.Roles.Teacher ? "Müəllim" : "Tələbə")
+                            @(t.CreatorRole == LMS.Domain.Enums.Roles.Teacher ? "Teacher" : "Student")
                         </span>
                     </td>
                     <td>@t.Title</td>
@@ -70,7 +70,7 @@ else
                     <td>
                         <button class="btn btn-sm btn-outline-primary"
                                 @onclick="() => Navigation.NavigateTo(GetDetailUrl(t.Id))">
-                            Aç
+                            Open
                         </button>
                     </td>
                 </tr>
@@ -129,20 +129,20 @@ else
 
     private static string CategoryLabel(SupportCategory c) => c switch
     {
-        SupportCategory.TechnicalError => "Texniki xəta",
-        SupportCategory.AboutTeacher => "Müəllim",
-        SupportCategory.AboutLesson => "Dərs",
-        SupportCategory.AboutCourse => "Kurs",
-        SupportCategory.AboutAnotherStudent => "Başqa tələbə",
-        _ => "Digər"
+        SupportCategory.TechnicalError => "Technical error",
+        SupportCategory.AboutTeacher => "Teacher",
+        SupportCategory.AboutLesson => "Lesson",
+        SupportCategory.AboutCourse => "Course",
+        SupportCategory.AboutAnotherStudent => "Another student",
+        _ => "Other"
     };
 
     private static string StatusLabel(SupportTicketStatus s) => s switch
     {
-        SupportTicketStatus.Open => "Açıq",
-        SupportTicketStatus.InProgress => "Davam edir",
-        SupportTicketStatus.Resolved => "Həll edildi",
-        SupportTicketStatus.Closed => "Bağlandı",
+        SupportTicketStatus.Open => "Open",
+        SupportTicketStatus.InProgress => "In progress",
+        SupportTicketStatus.Resolved => "Resolved",
+        SupportTicketStatus.Closed => "Closed",
         _ => s.ToString()
     };
 

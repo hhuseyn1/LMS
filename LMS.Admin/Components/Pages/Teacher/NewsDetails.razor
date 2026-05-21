@@ -7,7 +7,7 @@
 
 <div class="mb-3">
     <button class="btn btn-link ps-0" @onclick="GoBack">
-        <span class="bi bi-arrow-left"></span> Geri
+        <span class="bi bi-arrow-left"></span> Back
     </button>
 </div>
 
@@ -19,7 +19,7 @@
 }
 else if (_news is null)
 {
-    <div class="alert alert-warning">Xəbər tapılmadı.</div>
+    <div class="alert alert-warning">News not found.</div>
 }
 else
 {
@@ -38,7 +38,7 @@ else
                     @if (_news.Type == NewsTypes.Teacher)
                     {
                         <span class="badge bg-warning text-dark">
-                            <span class="bi bi-person-workspace me-1"></span>Müəllim
+                            <span class="bi bi-person-workspace me-1"></span>Teacher
                         </span>
                     }
                     <span class="badge bg-secondary">

@@ -21,5 +21,6 @@ public static class StudentExtensions
         Disabled = BakuTimeConverter.ToBaku(student.Disabled),
         GraduatedAt = BakuTimeConverter.ToBaku(student.GraduatedAt),
         IsFrozen = student.IsFrozen,
+        FacultyBasePrice = student.Group?.Faculty?.BasePrice,
     };
 }

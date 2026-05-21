@@ -38,6 +38,7 @@ else
         <thead>
             <tr>
                 <th>Name</th>
+                <th>Base price</th>
                 <th>Groups</th>
                 <th>Created</th>
                 <th></th>
@@ -56,6 +57,21 @@ else
                         else
                         {
                             @f.Name
+                        }
+                    </td>
+                    <td>
+                        @if (_editingId == f.Id)
+                        {
+                            <input type="number" class="form-control form-control-sm" style="max-width: 140px;"
+                                   @bind="_editBasePrice" min="0" step="0.01" placeholder="e.g. 4000" />
+                        }
+                        else if (f.BasePrice.HasValue)
+                        {
+                            <span>@f.BasePrice.Value.ToString("0.##") AZN</span>
+                        }
+                        else
+                        {
+                            <span class="text-muted">—</span>
                         }
                     </td>
                     <td>@f.GroupCount</td>
@@ -86,6 +102,7 @@ else
     private string? createName;
     private Guid? _editingId;
     private string _editName = "";
+    private decimal? _editBasePrice;
 
     protected override async Task OnInitializedAsync()
     {
@@ -136,12 +153,14 @@ else
     {
         _editingId = f.Id;
         _editName = f.Name;
+        _editBasePrice = f.BasePrice;
     }
 
     private void CancelEdit()
     {
         _editingId = null;
         _editName = "";
+        _editBasePrice = null;
     }
 
     private async Task SaveEditAsync(Guid facultyId)
@@ -151,7 +170,11 @@ else
 
         try
         {
-            await FacultyApiClient.UpdateFacultyAsync(facultyId, new UpdateFacultyRequest { Name = _editName });
+            await FacultyApiClient.UpdateFacultyAsync(facultyId, new UpdateFacultyRequest
+            {
+                Name = _editName,
+                BasePrice = _editBasePrice
+            });
             Toast.ShowSuccess("Faculty updated.");
             _editingId = null;
             await LoadAsync();

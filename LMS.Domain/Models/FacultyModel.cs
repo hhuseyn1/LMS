@@ -10,6 +10,9 @@ public class FacultyModel
     [JsonPropertyName("Name")]
     public string Name { get; set; } = null!;
 
+    [JsonPropertyName("BasePrice")]
+    public decimal? BasePrice { get; set; }
+
     [JsonPropertyName("GroupCount")]
     public int GroupCount { get; set; }
 

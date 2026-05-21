@@ -42,4 +42,7 @@ public class StudentModel
 
     [JsonPropertyName("IsFrozen")]
     public bool IsFrozen { get; set; }
+
+    [JsonPropertyName("FacultyBasePrice")]
+    public decimal? FacultyBasePrice { get; set; }
 }

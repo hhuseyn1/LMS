@@ -23,5 +23,14 @@ public class PaymentScheduleConfiguration : IEntityTypeConfiguration<PaymentSche
                .WithOne(installment => installment.PaymentSchedule)
                .HasForeignKey(installment => installment.PaymentScheduleId)
                .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne(paymentSchedule => paymentSchedule.PaymentPlanType)
+               .WithMany()
+               .HasForeignKey(paymentSchedule => paymentSchedule.PaymentPlanTypeId)
+               .OnDelete(DeleteBehavior.SetNull);
+
+        builder.Property(p => p.BaseCoursePrice).HasPrecision(18, 2);
+        builder.Property(p => p.CouponDiscountPct).HasPrecision(5, 2);
+        builder.Property(p => p.CouponCode).HasMaxLength(100);
     }
 }

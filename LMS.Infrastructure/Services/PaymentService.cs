@@ -60,6 +60,8 @@ public class PaymentService(
         _ = await _context.Students.FirstOrDefaultAsync(student => student.Id == studentId)
             ?? throw new StudentNotFoundException(studentId);
 
+        await GuardActiveScheduleAsync(studentId);
+
         var schedule = new PaymentSchedule
         {
             Id = Guid.NewGuid(),
@@ -94,6 +96,131 @@ public class PaymentService(
                 IsPaid = false
             }).ToArray()
         };
+    }
+
+    public async Task<PaymentScheduleModel> CreateScheduleFromPlanAsync(Guid studentId, CreateScheduleFromPlanRequest request, Guid createdByUserId)
+    {
+        var student = await _context.Students
+            .Include(s => s.Group).ThenInclude(g => g!.Faculty)
+            .FirstOrDefaultAsync(s => s.Id == studentId)
+            ?? throw new StudentNotFoundException(studentId);
+
+        await GuardActiveScheduleAsync(studentId);
+
+        var plan = await _context.PaymentPlanTypes.FirstOrDefaultAsync(p => p.Id == request.PaymentPlanTypeId && p.IsActive)
+            ?? throw new PaymentPlanTypeNotFoundException(request.PaymentPlanTypeId);
+
+        var basePrice = request.BaseCoursePrice
+            ?? student.Group?.Faculty?.BasePrice
+            ?? throw new ParameterValidationException("BaseCoursePrice",
+                "No base price found. Set a faculty base price or provide it manually.");
+
+        decimal couponDiscount = 0;
+        string? couponCode = null;
+
+        if (!string.IsNullOrWhiteSpace(request.CouponCode))
+        {
+            var now = DateTime.UtcNow;
+            var coupon = await _context.Coupons.FirstOrDefaultAsync(c =>
+                c.Code == request.CouponCode.ToUpperInvariant()
+                && c.IsActive
+                && (c.ValidFrom == null || c.ValidFrom <= now)
+                && (c.ValidTo == null || c.ValidTo >= now)
+                && (c.MaxUsages == null || c.CurrentUsages < c.MaxUsages))
+                ?? throw new CouponNotFoundException(request.CouponCode);
+
+            couponDiscount = coupon.DiscountPercentage;
+            couponCode = coupon.Code;
+            coupon.CurrentUsages++;
+        }
+
+        var planDiscountMultiplier = 1m - plan.DiscountPercentage / 100m;
+        var couponDiscountMultiplier = 1m - couponDiscount / 100m;
+        var discountedTotal = basePrice * planDiscountMultiplier * couponDiscountMultiplier;
+
+        var effectiveDuration = request.OverrideDurationMonths ?? plan.TotalDurationMonths;
+
+        if (effectiveDuration <= 0)
+            throw new ParameterValidationException("OverrideDurationMonths", "Duration must be greater than 0.");
+
+        var installments = GenerateInstallments(plan, request.StartDate, effectiveDuration, discountedTotal);
+
+        var schedule = new PaymentSchedule
+        {
+            Id = Guid.NewGuid(),
+            StudentId = studentId,
+            Description = request.Description ?? plan.Name,
+            CreatedById = createdByUserId,
+            Created = DateTime.UtcNow,
+            PaymentPlanTypeId = plan.Id,
+            BaseCoursePrice = basePrice,
+            CouponDiscountPct = couponDiscount > 0 ? couponDiscount : null,
+            CouponCode = couponCode,
+            Installments = installments
+        };
+
+        _context.PaymentSchedules.Add(schedule);
+        await _context.SaveChangesAsync();
+
+        return new PaymentScheduleModel
+        {
+            Id = schedule.Id,
+            Description = schedule.Description,
+            CreatedAt = schedule.Created,
+            Installments = schedule.Installments.Select(i => new PaymentInstallmentModel
+            {
+                Id = i.Id,
+                DueDate = i.DueDate,
+                Amount = i.Amount,
+                Label = i.Label,
+                IsPaid = false
+            }).ToArray()
+        };
+    }
+
+    private async Task GuardActiveScheduleAsync(Guid studentId)
+    {
+        var hasActive = await _context.PaymentSchedules
+            .AnyAsync(s => s.StudentId == studentId
+                        && s.Installments.Any(i => !i.PaidAt.HasValue));
+        if (hasActive)
+            throw new StudentAlreadyHasActiveScheduleException(studentId);
+    }
+
+    private static List<PaymentInstallment> GenerateInstallments(
+        PaymentPlanType plan, DateOnly startDate, int effectiveDuration, decimal discountedTotal)
+    {
+        var count = (int)Math.Ceiling((double)effectiveDuration / plan.IntervalMonths);
+        var amount = Math.Round(discountedTotal / count, 2);
+        var installments = new List<PaymentInstallment>();
+
+        for (int i = 0; i < count; i++)
+        {
+            installments.Add(new PaymentInstallment
+            {
+                Id = Guid.NewGuid(),
+                DueDate = startDate.AddMonths(i * plan.IntervalMonths),
+                Amount = amount,
+                Label = GetInstallmentLabel(i + 1, count, plan.IntervalMonths),
+                Created = DateTime.UtcNow
+            });
+        }
+
+        return installments;
+    }
+
+    private static string GetInstallmentLabel(int num, int total, int intervalMonths)
+    {
+        if (total == 1) return "Full payment";
+        var unit = intervalMonths switch
+        {
+            1 => "Month",
+            3 => "Quarter",
+            6 => "Half-year",
+            12 => "Year",
+            _ => $"{intervalMonths}-month period"
+        };
+        return $"{unit} {num} of {total}";
     }
 
     public async Task DeleteScheduleAsync(Guid scheduleId)

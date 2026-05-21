@@ -52,6 +52,7 @@ public class StudentService(
     {
         var student = await _context.Students
             .Include(student => student.Group)
+                .ThenInclude(g => g!.Faculty)
             .AsNoTracking()
             .Where(student => student.Id == studentId)
             .Select(student => student.MapToModel())

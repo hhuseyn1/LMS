@@ -25,6 +25,55 @@ namespace LMS.Infrastructure.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresEnum(modelBuilder, "roles", new[] { "admin", "manager", "student", "teacher" });
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("LMS.Domain.Entities.Coupon", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("Created")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("CurrentUsages")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<decimal>("DiscountPercentage")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<int?>("MaxUsages")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ValidFrom")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("ValidTo")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("Coupons", (string)null);
+                });
+
             modelBuilder.Entity("LMS.Domain.Entities.Exam", b =>
                 {
                     b.Property<Guid>("Id")
@@ -127,6 +176,10 @@ namespace LMS.Infrastructure.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<decimal?>("BasePrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
 
                     b.Property<DateTime>("Created")
                         .HasColumnType("timestamp with time zone");
@@ -475,6 +528,139 @@ namespace LMS.Infrastructure.Migrations
                     b.ToTable("News", (string)null);
                 });
 
+            modelBuilder.Entity("LMS.Domain.Entities.PaymentInstallment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTime>("Created")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("DueDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Label")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime?>("OverdueReminderSentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("PaidAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("PaymentScheduleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("ReminderSentDay")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<bool>("ReminderSentWeek")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("StripeSessionId")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PaymentScheduleId");
+
+                    b.ToTable("PaymentInstallments", (string)null);
+                });
+
+            modelBuilder.Entity("LMS.Domain.Entities.PaymentPlanType", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("Created")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<decimal>("DiscountPercentage")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<int>("IntervalMonths")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("TotalDurationMonths")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("PaymentPlanTypes", (string)null);
+                });
+
+            modelBuilder.Entity("LMS.Domain.Entities.PaymentSchedule", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("BaseCoursePrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("CouponCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<decimal?>("CouponDiscountPct")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
+                    b.Property<DateTime>("Created")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid?>("PaymentPlanTypeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("PaymentPlanTypeId");
+
+                    b.HasIndex("StudentId");
+
+                    b.ToTable("PaymentSchedules", (string)null);
+                });
+
             modelBuilder.Entity("LMS.Domain.Entities.Room", b =>
                 {
                     b.Property<int>("Id")
@@ -738,8 +924,9 @@ namespace LMS.Infrastructure.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<bool>("IsFrozen")
-                        .HasDefaultValue(false)
-                        .HasColumnType("boolean");
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
 
                     b.HasIndex("Email")
                         .IsUnique();
@@ -747,82 +934,6 @@ namespace LMS.Infrastructure.Migrations
                     b.HasIndex("GroupId");
 
                     b.ToTable("Students", (string)null);
-                });
-
-            modelBuilder.Entity("LMS.Domain.Entities.PaymentSchedule", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("StudentId")
-                        .HasColumnType("uuid");
-
-                    b.Property<string?>("Description")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
-
-                    b.Property<Guid>("CreatedById")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTime>("Created")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("StudentId");
-
-                    b.HasIndex("CreatedById");
-
-                    b.ToTable("PaymentSchedules");
-                });
-
-            modelBuilder.Entity("LMS.Domain.Entities.PaymentInstallment", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("PaymentScheduleId")
-                        .HasColumnType("uuid");
-
-                    b.Property<DateOnly>("DueDate")
-                        .HasColumnType("date");
-
-                    b.Property<decimal>("Amount")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("numeric(18,2)");
-
-                    b.Property<string?>("Label")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
-
-                    b.Property<DateTime?>("PaidAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string?>("StripeSessionId")
-                        .HasMaxLength(300)
-                        .HasColumnType("character varying(300)");
-
-                    b.Property<bool>("ReminderSentWeek")
-                        .HasDefaultValue(false)
-                        .HasColumnType("boolean");
-
-                    b.Property<bool>("ReminderSentDay")
-                        .HasDefaultValue(false)
-                        .HasColumnType("boolean");
-
-                    b.Property<DateTime?>("OverdueReminderSentAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTime>("Created")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("PaymentScheduleId");
-
-                    b.ToTable("PaymentInstallments");
                 });
 
             modelBuilder.Entity("LMS.Domain.Entities.Teacher", b =>
@@ -1020,6 +1131,43 @@ namespace LMS.Infrastructure.Migrations
                     b.Navigation("Student");
                 });
 
+            modelBuilder.Entity("LMS.Domain.Entities.PaymentInstallment", b =>
+                {
+                    b.HasOne("LMS.Domain.Entities.PaymentSchedule", "PaymentSchedule")
+                        .WithMany("Installments")
+                        .HasForeignKey("PaymentScheduleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("PaymentSchedule");
+                });
+
+            modelBuilder.Entity("LMS.Domain.Entities.PaymentSchedule", b =>
+                {
+                    b.HasOne("LMS.Domain.Entities.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LMS.Domain.Entities.PaymentPlanType", "PaymentPlanType")
+                        .WithMany()
+                        .HasForeignKey("PaymentPlanTypeId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("LMS.Domain.Entities.Student", "Student")
+                        .WithMany("PaymentSchedules")
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("PaymentPlanType");
+
+                    b.Navigation("Student");
+                });
+
             modelBuilder.Entity("LMS.Domain.Entities.Session", b =>
                 {
                     b.HasOne("LMS.Domain.Entities.User", "User")
@@ -1105,6 +1253,11 @@ namespace LMS.Infrastructure.Migrations
                     b.Navigation("Attendances");
                 });
 
+            modelBuilder.Entity("LMS.Domain.Entities.PaymentSchedule", b =>
+                {
+                    b.Navigation("Installments");
+                });
+
             modelBuilder.Entity("LMS.Domain.Entities.Room", b =>
                 {
                     b.Navigation("Lessons");
@@ -1125,50 +1278,13 @@ namespace LMS.Infrastructure.Migrations
                     b.Navigation("ExamSubmissions");
 
                     b.Navigation("LessonAttendances");
+
+                    b.Navigation("PaymentSchedules");
                 });
 
             modelBuilder.Entity("LMS.Domain.Entities.Teacher", b =>
                 {
                     b.Navigation("GradedExamSubmissions");
-                });
-
-            modelBuilder.Entity("LMS.Domain.Entities.PaymentSchedule", b =>
-                {
-                    b.HasOne("LMS.Domain.Entities.Student", "Student")
-                        .WithMany("PaymentSchedules")
-                        .HasForeignKey("StudentId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("LMS.Domain.Entities.User", "CreatedBy")
-                        .WithMany()
-                        .HasForeignKey("CreatedById")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Student");
-                    b.Navigation("CreatedBy");
-                });
-
-            modelBuilder.Entity("LMS.Domain.Entities.PaymentInstallment", b =>
-                {
-                    b.HasOne("LMS.Domain.Entities.PaymentSchedule", "PaymentSchedule")
-                        .WithMany("Installments")
-                        .HasForeignKey("PaymentScheduleId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("PaymentSchedule");
-                });
-
-            modelBuilder.Entity("LMS.Domain.Entities.PaymentSchedule", b =>
-                {
-                    b.Navigation("Installments");
-                });
-
-            modelBuilder.Entity("LMS.Domain.Entities.Student", b =>
-                {
-                    b.Navigation("PaymentSchedules");
                 });
 #pragma warning restore 612, 618
         }

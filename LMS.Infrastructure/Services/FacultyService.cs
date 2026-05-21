@@ -21,6 +21,7 @@ public class FacultyService(ApplicationDbContext context) : IFacultyService
             {
                 Id = f.Id,
                 Name = f.Name,
+                BasePrice = f.BasePrice,
                 GroupCount = f.Groups.Count,
                 Created = f.Created
             })
@@ -36,6 +37,7 @@ public class FacultyService(ApplicationDbContext context) : IFacultyService
             {
                 Id = f.Id,
                 Name = f.Name,
+                BasePrice = f.BasePrice,
                 GroupCount = f.Groups.Count,
                 Created = f.Created
             })
@@ -59,6 +61,8 @@ public class FacultyService(ApplicationDbContext context) : IFacultyService
 
         if (!string.IsNullOrWhiteSpace(request.Name))
             faculty.Name = request.Name;
+
+        faculty.BasePrice = request.BasePrice;
 
         await _context.SaveChangesAsync();
     }

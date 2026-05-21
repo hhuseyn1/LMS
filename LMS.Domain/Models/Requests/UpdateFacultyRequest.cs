@@ -6,4 +6,7 @@ public class UpdateFacultyRequest
 {
     [JsonPropertyName("Name")]
     public string? Name { get; set; }
+
+    [JsonPropertyName("BasePrice")]
+    public decimal? BasePrice { get; set; }
 }

@@ -23,6 +23,11 @@ public class PaymentsController(IPaymentService paymentService) : BaseApiControl
     public async Task<PaymentScheduleModel> CreateScheduleAsync(Guid studentId, [FromBody] CreatePaymentScheduleRequest request)
         => await _paymentService.CreateScheduleAsync(studentId, request, GetUserId());
 
+    [HttpPost("Students/{studentId:guid}/Schedules/FromPlan")]
+    [Authorize(Roles = "Admin,Manager")]
+    public async Task<PaymentScheduleModel> CreateScheduleFromPlanAsync(Guid studentId, [FromBody] CreateScheduleFromPlanRequest request)
+        => await _paymentService.CreateScheduleFromPlanAsync(studentId, request, GetUserId());
+
     [HttpDelete("Schedules/{scheduleId:guid}")]
     [Authorize(Roles = "Admin,Manager")]
     public async Task DeleteScheduleAsync(Guid scheduleId)

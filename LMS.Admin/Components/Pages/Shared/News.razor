@@ -40,7 +40,7 @@
                     <input type="radio" class="btn-check" id="bannerModeFile" name="bannerMode"
                            checked="@(_bannerMode == "file")"
                            @onchange="@(() => _bannerMode = "file")" />
-                    <label class="btn btn-outline-secondary btn-sm" for="bannerModeFile">Fayl</label>
+                    <label class="btn btn-outline-secondary btn-sm" for="bannerModeFile">File</label>
                 </div>
 
                 @if (_bannerMode == "url")
@@ -53,7 +53,7 @@
                                OnChange="OnBannerFileSelected" />
                     @if (_bannerFile is not null)
                     {
-                        <small class="text-muted">@_bannerFile.Name seçildi</small>
+                        <small class="text-muted">@_bannerFile.Name selected</small>
                     }
                 }
             </div>
@@ -89,9 +89,9 @@
        DataSource="_dataSource"
        OnClick="OpenNews">
     <Columns>
-        <Column TItem="NewsTableItem" Key="Title" Title="Başlıq" IsSortable="true" IsFilterable="true" />
-        <Column TItem="NewsTableItem" Key="Type" Title="Növ" />
-        <Column TItem="NewsTableItem" Key="Created" Title="Tarix" IsSortable="true" />
+        <Column TItem="NewsTableItem" Key="Title" Title="Title" IsSortable="true" IsFilterable="true" />
+        <Column TItem="NewsTableItem" Key="Type" Title="Type" />
+        <Column TItem="NewsTableItem" Key="Created" Title="Date" IsSortable="true" />
     </Columns>
 </Table>
 

@@ -16,6 +16,7 @@ public class Faculty : BaseEntity
 
     public Guid Id { get; set; }
     public string Name { get; set; }
+    public decimal? BasePrice { get; set; }
 
     public ICollection<Group> Groups { get; set; }
 }
