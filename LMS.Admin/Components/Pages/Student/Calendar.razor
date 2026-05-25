@@ -91,7 +91,7 @@
                                             <div class="small">
                                                 @foreach (var lesson in dayLessons.Take(2))
                                                 {
-                                                    <div class="mb-1 p-1 rounded lesson-mini @(lesson.IsCancelled ? "bg-danger text-white" : "bg-success text-white")"
+                                                    <div class="mb-1 p-1 rounded lesson-mini @(lesson.IsCancelled ? "bg-danger text-white" : "bg-success text-white")">
                                                         <div class="fw-bold">@($"{lesson.StartTime.Hours:D2}:{lesson.StartTime.Minutes:D2}")</div>
                                                         <div class="text-truncate">@lesson.MainTeacherFullName</div>
                                                     </div>

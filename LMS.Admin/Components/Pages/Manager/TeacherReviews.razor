@@ -55,7 +55,7 @@
                                             <div class="d-inline-block ms-2">
                                                 @for (int i = 1; i <= 5; i++)
                                                 {
-                                                    <span style="color:@(i <= Math.Round(r.AverageStars) ? "#ffc107" : "#dee2e6"); font-size:1rem;">★</span>
+                                                    <span class="star @(i <= Math.Round(r.AverageStars) ? "star-filled" : "star-empty")">★</span>
                                                 }
                                             </div>
                                         </td>
@@ -93,7 +93,7 @@
                         @foreach (var review in _reviews)
                         {
                             var borderColor = review.Stars >= 4 ? "#198754" : review.Stars >= 3 ? "#ffc107" : "#dc3545";
-                            <div class="card border-0" style="border-left: 4px solid @borderColor !important; background:#f8f9fa;">
+                            <div class="card border-0 review-card" style="--review-border:@borderColor">
                                 <div class="card-body py-2 px-3">
                                     <div class="d-flex justify-content-between align-items-start">
                                         <div>
@@ -101,7 +101,7 @@
                                             <span class="ms-2">
                                                 @for (int i = 1; i <= 5; i++)
                                                 {
-                                                    <span style="color:@(i <= review.Stars ? "#ffc107" : "#dee2e6");">★</span>
+                                                    <span class="@(i <= review.Stars ? "star-filled" : "star-empty")">★</span>
                                                 }
                                             </span>
                                             <span class="badge @(review.Stars >= 4 ? "bg-success" : review.Stars >= 3 ? "bg-warning text-dark" : "bg-danger") ms-2">

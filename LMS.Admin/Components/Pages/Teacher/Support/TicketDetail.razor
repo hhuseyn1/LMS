@@ -5,9 +5,6 @@
 @inject ITokenProvider TokenProvider
 @inject Microsoft.Extensions.Options.IOptions<LMS.Admin.Settings.ApplicationSettings> AppSettings
 
-@using LMS.Domain.Enums
-@using LMS.Domain.Interfaces
-@using Microsoft.AspNetCore.SignalR.Client
 @implements IAsyncDisposable
 
 <div class="d-flex align-items-center gap-2 mb-3">
@@ -53,7 +50,7 @@ else if (_ticket is not null)
                     @foreach (var m in _ticket.Messages)
                     {
                         <div class="mb-2 d-flex @(m.IsFromStaff ? "justify-content-end" : "justify-content-start")">
-                            <div class="p-2 rounded chat-bubble @(m.IsFromStaff ? "bg-primary text-white" : "bg-light border")"
+                            <div class="p-2 rounded chat-bubble @(m.IsFromStaff ? "bg-primary text-white" : "bg-light border")">
                                 <div class="small fw-bold">@m.SenderName</div>
                                 <div>@m.Content</div>
                                 <div class="small opacity-75 text-end">@m.SentAt.ToLocalTime().ToString("HH:mm")</div>

@@ -1,13 +1,13 @@
-@inject ToastService ToastService
+@inject ToastService _toastService
 @implements IDisposable
 
 <div class="toast-container @GetPositionClass()">
     @foreach (var toast in _toasts)
     {
-        <div class="toast @GetTypeClass(toast.Type)" @key="toast.Id">
-            <div>@toast.Message</div>
+        <div class="toast-item @GetTypeClass(toast.Type)" @key="toast.Id">
+            <div class="toast-message">@toast.Message</div>
             <button class="toast-close" @onclick="() => Remove(toast)">×</button>
-            <div class="toast-progress" style="animation-duration:@(toast.Duration)ms"></div>
+            <div class="toast-progress" style="--toast-dur:@(toast.Duration)ms"></div>
         </div>
     }
 </div>
@@ -19,19 +19,20 @@
     private List<ToastModel> _toasts = new();
     private const int MaxToasts = 5;
 
-    protected override void OnInitialized()
+    protected override void OnAfterRender(bool firstRender)
     {
-        ToastService.OnShow += ShowToast;
+        if (firstRender)
+            _toastService.OnShow += ShowToast;
     }
 
-    private void ShowToast(string message, ToastTypes type, int duration)
+    private async void ShowToast(string message, ToastTypes type, int duration)
     {
         if (_toasts.Count >= MaxToasts)
             _toasts.RemoveAt(0);
 
         var toast = new ToastModel { Message = message, Type = type, Duration = duration };
         _toasts.Add(toast);
-        StateHasChanged();
+        await InvokeAsync(StateHasChanged);
         _ = RemoveAfterDelayAsync(toast, duration);
     }
 
@@ -69,7 +70,7 @@
 
     public void Dispose()
     {
-        ToastService.OnShow -= ShowToast;
+        _toastService.OnShow -= ShowToast;
     }
 
     public void ShowSuccess(string message, int duration = 5000) =>
