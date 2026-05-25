@@ -5,7 +5,9 @@
 @inject StudentApiClient StudentApiClient
 @inject GroupApiClient GroupApiClient
 @inject FacultyApiClient FacultyApiClient
+@inject PaymentPlanTypeApiClient PlanTypeClient
 @inject ToastService Toast
+@using LMS.Domain.Models.Requests
 
 <h3>Students</h3>
 
@@ -17,7 +19,7 @@
 
         @if (_faculties.Count > 0)
         {
-            <select class="form-select" style="max-width:200px;" @bind="selectedFacultyId" @bind:after="ApplyFacultyFilter">
+            <select class="form-select faculty-filter" @bind="selectedFacultyId" @bind:after="ApplyFacultyFilter">
                 <option value="">All faculties</option>
                 @foreach (var f in _faculties)
                 {
@@ -27,7 +29,7 @@
         }
     </div>
 
-    <div class="input-group" style="max-width: 300px;">
+    <div class="input-group search-group">
         <span class="input-group-text">Search</span>
         <input class="form-control"
                @bind="studentSearch"
@@ -72,12 +74,38 @@
             </div>
 
             <div class="mb-3">
-                <label class="form-label">Group</label>
-                <select class="form-select" @bind="createGroupId">
-                    <option value="">-- select group --</option>
-                    @foreach (var g in _groups)
+                <label class="form-label">Faculty <span class="text-danger">*</span></label>
+                <select class="form-select" @bind="createFacultyId" @bind:after="OnCreateFacultyChangedAsync">
+                    <option value="">-- select faculty --</option>
+                    @foreach (var f in _faculties)
                     {
-                        <option value="@g.Id">@g.Name</option>
+                        <option value="@f.Id">@f.Name (@(f.BasePrice.HasValue ? f.BasePrice.Value.ToString("0.00") + " / year" : "no base price"))</option>
+                    }
+                </select>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Group <span class="text-danger">*</span></label>
+                <select class="form-select" @bind="createGroupId" disabled="@string.IsNullOrEmpty(createFacultyId)">
+                    <option value="">-- select group --</option>
+                    @foreach (var g in _createGroups)
+                    {
+                        <option value="@g.Id">@g.Name (@g.Students.Count/@g.MaxStudent)</option>
+                    }
+                </select>
+                @if (string.IsNullOrEmpty(createFacultyId))
+                {
+                    <div class="form-text text-muted">Select a faculty first.</div>
+                }
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Payment plan <span class="text-danger">*</span></label>
+                <select class="form-select" @bind="createPaymentPlanTypeId">
+                    <option value="">-- select payment plan --</option>
+                    @foreach (var p in _paymentPlanTypes)
+                    {
+                        <option value="@p.Id">@p.Name (@p.TotalDurationMonths mo / every @p.IntervalMonths mo@(p.DiscountPercentage > 0 ? $", {p.DiscountPercentage:0.##}% off" : ""))</option>
                     }
                 </select>
             </div>
@@ -124,10 +152,14 @@
     private string? createSurname;
     private string? createEmail;
     private string? createPassword;
+    private string? createFacultyId;
     private string? createGroupId;
+    private string? createPaymentPlanTypeId;
 
     private List<GroupModel> _groups = new();
+    private List<GroupModel> _createGroups = new();
     private List<FacultyModel> _faculties = [];
+    private List<PaymentPlanTypeModel> _paymentPlanTypes = [];
     private string? studentSearch;
     private string? selectedFacultyId;
 
@@ -136,38 +168,55 @@
         !string.IsNullOrWhiteSpace(createSurname) &&
         !string.IsNullOrWhiteSpace(createEmail) &&
         !string.IsNullOrWhiteSpace(createPassword) &&
-        !string.IsNullOrWhiteSpace(createGroupId);
+        !string.IsNullOrWhiteSpace(createFacultyId) &&
+        !string.IsNullOrWhiteSpace(createGroupId) &&
+        !string.IsNullOrWhiteSpace(createPaymentPlanTypeId);
 
     protected override async Task OnInitializedAsync()
     {
         _dataSource = new StudentTableDataSource(StudentApiClient, studentSearch);
 
-        try
-        {
-            var groupsPage = await GroupApiClient.GetGroupsAsync(0, 30);
-            _groups = groupsPage.Items.ToList();
-        }
-        catch (Exception ex)
-        {
-            Toast.ShowError(ex.Message);
-        }
-
         try { _faculties = (await FacultyApiClient.GetFacultiesAsync()).ToList(); } catch { }
+        try { _paymentPlanTypes = (await PlanTypeClient.GetAllAsync()).Where(p => p.IsActive).ToList(); } catch { }
     }
 
     private void ToggleCreateForm()
     {
         showCreateForm = !showCreateForm;
         if (showCreateForm)
-        {
-            createName = createSurname = createEmail = createPassword = createGroupId = null;
-        }
+            ResetCreateForm();
     }
 
     private void CancelCreate()
     {
         showCreateForm = false;
-        createName = createSurname = createEmail = createPassword = createGroupId = null;
+        ResetCreateForm();
+    }
+
+    private void ResetCreateForm()
+    {
+        createName = createSurname = createEmail = createPassword = null;
+        createFacultyId = createGroupId = createPaymentPlanTypeId = null;
+        _createGroups = [];
+    }
+
+    private async Task OnCreateFacultyChangedAsync()
+    {
+        createGroupId = null;
+        _createGroups = [];
+
+        if (!Guid.TryParse(createFacultyId, out var fid))
+            return;
+
+        try
+        {
+            var page = await GroupApiClient.GetGroupsAsync(0, 100, facultyId: fid);
+            _createGroups = page.Items.ToList();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
     }
 
     private async Task CreateStudentAsync()
@@ -181,6 +230,12 @@
             return;
         }
 
+        if (!Guid.TryParse(createPaymentPlanTypeId, out var planTypeId))
+        {
+            Toast.ShowWarning("Invalid payment plan.");
+            return;
+        }
+
         _isCreating = true;
 
         try
@@ -191,7 +246,8 @@
                 Surname = createSurname!,
                 Email = createEmail!,
                 Password = createPassword!,
-                GroupId = groupId
+                GroupId = groupId,
+                PaymentPlanTypeId = planTypeId
             };
 
             await StudentApiClient.CreateStudentAsync(request);
@@ -199,7 +255,7 @@
             Toast.ShowSuccess($"Student created: {createName} {createSurname}");
 
             showCreateForm = false;
-            createName = createSurname = createEmail = createPassword = createGroupId = null;
+            ResetCreateForm();
             _dataSource = new StudentTableDataSource(StudentApiClient, studentSearch);
         }
         catch (Exception ex)

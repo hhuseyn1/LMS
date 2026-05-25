@@ -21,7 +21,7 @@ public class GroupApiClient
         _serializerOptions.Converters.Add(new LocalDateTimeConverter());
     }
 
-    public async Task<Page<GroupModel>> GetGroupsAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool? isDescending = null)
+    public async Task<Page<GroupModel>> GetGroupsAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool? isDescending = null, Guid? facultyId = null)
     {
         var sb = new StringBuilder("/Api/V1.0/Groups");
         sb.Append($"?skip={skip}&take={take}");
@@ -37,6 +37,9 @@ public class GroupApiClient
 
         if (isDescending.HasValue)
             sb.Append($"&isDescending={isDescending}");
+
+        if (facultyId.HasValue)
+            sb.Append($"&facultyId={facultyId.Value}");
 
         var uri = sb.ToString();
         var response = await _http.GetAsync(uri);

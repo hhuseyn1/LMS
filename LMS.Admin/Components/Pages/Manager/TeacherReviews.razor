@@ -1,0 +1,151 @@
+@page "/Manager/TeacherReviews"
+@page "/Admin/TeacherReviews"
+@attribute [Authorize(Roles = "Manager,Admin")]
+@inject TeacherReviewApiClient ReviewClient
+@inject ToastService Toast
+
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3 class="mb-0">
+            <span class="bi bi-star me-2 text-warning"></span>Teacher Reviews
+        </h3>
+    </div>
+
+    @if (_isLoading)
+    {
+        <div class="d-flex justify-content-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+    }
+    else
+    {
+        <!-- Per-teacher ratings -->
+        @if (_ratings.Length > 0)
+        {
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-white">
+                    <h5 class="mb-0">
+                        <span class="bi bi-bar-chart me-2"></span>Teacher Ratings
+                    </h5>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>#</th>
+                                    <th>Teacher</th>
+                                    <th>Average Rating</th>
+                                    <th>Reviews</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @{var idx = 1;}
+                                @foreach (var r in _ratings)
+                                {
+                                    var starClass = r.AverageStars >= 4 ? "text-success" : r.AverageStars >= 3 ? "text-warning" : "text-danger";
+                                    <tr>
+                                        <td class="text-muted">@(idx++)</td>
+                                        <td class="fw-semibold">@r.TeacherName</td>
+                                        <td>
+                                            <span class="@starClass fw-bold">@r.AverageStars.ToString("F1")</span>
+                                            <span class="text-muted"> / 5</span>
+                                            <div class="d-inline-block ms-2">
+                                                @for (int i = 1; i <= 5; i++)
+                                                {
+                                                    <span style="color:@(i <= Math.Round(r.AverageStars) ? "#ffc107" : "#dee2e6"); font-size:1rem;">★</span>
+                                                }
+                                            </div>
+                                        </td>
+                                        <td><span class="badge bg-secondary">@r.ReviewCount</span></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <!-- All reviews -->
+        <div class="card shadow-sm">
+            <div class="card-header bg-white">
+                <h5 class="mb-0">
+                    <span class="bi bi-list-ul me-2"></span>All Reviews
+                    @if (_reviews.Length > 0)
+                    {
+                        <span class="badge bg-secondary ms-2">@_reviews.Length</span>
+                    }
+                </h5>
+            </div>
+            <div class="card-body">
+                @if (_reviews.Length == 0)
+                {
+                    <div class="alert alert-info mb-0">
+                        <span class="bi bi-info-circle me-2"></span>No reviews yet.
+                    </div>
+                }
+                else
+                {
+                    <div class="d-flex flex-column gap-3">
+                        @foreach (var review in _reviews)
+                        {
+                            var borderColor = review.Stars >= 4 ? "#198754" : review.Stars >= 3 ? "#ffc107" : "#dc3545";
+                            <div class="card border-0" style="border-left: 4px solid @borderColor !important; background:#f8f9fa;">
+                                <div class="card-body py-2 px-3">
+                                    <div class="d-flex justify-content-between align-items-start">
+                                        <div>
+                                            <span class="fw-semibold">@review.TeacherName</span>
+                                            <span class="ms-2">
+                                                @for (int i = 1; i <= 5; i++)
+                                                {
+                                                    <span style="color:@(i <= review.Stars ? "#ffc107" : "#dee2e6");">★</span>
+                                                }
+                                            </span>
+                                            <span class="badge @(review.Stars >= 4 ? "bg-success" : review.Stars >= 3 ? "bg-warning text-dark" : "bg-danger") ms-2">
+                                                @review.Stars/5
+                                            </span>
+                                        </div>
+                                        <small class="text-muted">@review.CreatedAt.ToString("dd MMM yyyy, HH:mm")</small>
+                                    </div>
+                                    @if (!string.IsNullOrWhiteSpace(review.Comment))
+                                    {
+                                        <p class="mb-0 mt-1 small text-muted fst-italic">"@review.Comment"</p>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private TeacherReviewModel[] _reviews = [];
+    private TeacherRatingModel[] _ratings = [];
+    private bool _isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var reviewsTask = ReviewClient.GetAllAsync();
+            var ratingsTask = ReviewClient.GetRatingsAsync();
+            await Task.WhenAll(reviewsTask, ratingsTask);
+            _reviews = await reviewsTask;
+            _ratings = await ratingsTask;
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+}

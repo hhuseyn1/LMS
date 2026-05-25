@@ -66,7 +66,7 @@
                             <div class="col">
                                 @if (day == DateTime.MinValue)
                                 {
-                                    <div class="border rounded p-2" style="min-height: 100px; background-color: #f8f9fa;"></div>
+                                    <div class="border rounded p-2 calendar-empty-cell"></div>
                                 }
                                 else
                                 {
@@ -74,8 +74,7 @@
                                     var isToday = day.Date == DateTime.Today;
                                     var isCurrentMonth = day.Month == _currentMonth.Month;
                                     
-                                    <div class="border rounded p-2 @(isToday ? "border-primary border-2" : "") @(!isCurrentMonth ? "bg-light" : "")" 
-                                         style="min-height: 100px; cursor: pointer;"
+                                    <div class="border rounded p-2 calendar-day-cell @(isToday ? "border-primary border-2" : "") @(!isCurrentMonth ? "bg-light" : "")"
                                          @onclick="() => ShowDayDetails(day, dayLessons)">
                                         <div class="d-flex justify-content-between align-items-start mb-1">
                                             <span class="badge @(isToday ? "bg-primary" : "bg-secondary")">
@@ -92,15 +91,14 @@
                                             <div class="small">
                                                 @foreach (var lesson in dayLessons.Take(2))
                                                 {
-                                                    <div class="mb-1 p-1 rounded @(lesson.IsCancelled ? "bg-danger text-white" : "bg-success text-white")" 
-                                                         style="font-size: 0.7rem;">
+                                                    <div class="mb-1 p-1 rounded lesson-mini @(lesson.IsCancelled ? "bg-danger text-white" : "bg-success text-white")"
                                                         <div class="fw-bold">@($"{lesson.StartTime.Hours:D2}:{lesson.StartTime.Minutes:D2}")</div>
                                                         <div class="text-truncate">@lesson.MainTeacherFullName</div>
                                                     </div>
                                                 }
                                                 @if (dayLessons.Count() > 2)
                                                 {
-                                                    <div class="text-muted" style="font-size: 0.65rem;">
+                                                    <div class="text-muted lesson-more">
                                                         +@(dayLessons.Count() - 2) more
                                                     </div>
                                                 }
@@ -183,7 +181,7 @@
 @* Day Details Modal *@
 @if (_selectedDay.HasValue && _selectedDayLessons.Any())
 {
-    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+    <div class="modal fade show d-block modal-backdrop-calendar" tabindex="-1">
         <div class="modal-dialog modal-dialog-centered modal-lg">
             <div class="modal-content">
                 <div class="modal-header bg-primary text-white">

@@ -22,5 +22,11 @@ public class StudentAttendanceHistoryItemModel
 
     [JsonPropertyName("Mark")]
     public int? Mark { get; set; }
+
+    [JsonPropertyName("StartTime")]
+    public TimeSpan StartTime { get; set; }
+
+    [JsonPropertyName("Duration")]
+    public TimeSpan Duration { get; set; }
 }
 

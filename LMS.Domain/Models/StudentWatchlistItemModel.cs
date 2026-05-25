@@ -33,4 +33,10 @@ public class StudentWatchlistItemModel
 
     [JsonPropertyName("MissingHomeworkCount")]
     public int MissingHomeworkCount { get; set; }
+
+    [JsonPropertyName("ConsecutiveAbsences")]
+    public int ConsecutiveAbsences { get; set; }
+
+    [JsonPropertyName("AverageGrade")]
+    public double AverageGrade { get; set; }
 }

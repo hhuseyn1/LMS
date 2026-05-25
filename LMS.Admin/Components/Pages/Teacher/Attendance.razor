@@ -11,7 +11,7 @@
             <span class="bi bi-clipboard-check me-2"></span>
             Attendance &amp; Grading
         </h3>
-        <input type="date" class="form-control" style="width: auto;"
+        <input type="date" class="form-control date-input-auto"
                value="@_selectedDate.ToString("yyyy-MM-dd")"
                @onchange="OnDateChangedAsync" />
     </div>
@@ -37,8 +37,7 @@
             @foreach (var lessonCard in _lessons)
             {
                 var isSelected = _selectedLessonId == lessonCard.LessonId;
-                <button class="card shadow-sm border-2 text-start flex-shrink-0 @(isSelected ? "border-primary" : "border-light")"
-                        style="width: 180px; min-height: 180px;"
+                <button class="card shadow-sm border-2 text-start flex-shrink-0 lesson-card @(isSelected ? "border-primary" : "border-light")"
                         @onclick="() => SelectLessonAsync(lessonCard.LessonId)">
                     <div class="card-body">
                         <div class="d-flex justify-content-between align-items-start">
@@ -95,7 +94,7 @@
                         </div>
 
                         <div class="d-flex align-items-center gap-2 flex-wrap">
-                            <input class="form-control" style="min-width: 280px;"
+                            <input class="form-control topic-input"
                                    placeholder="Topic..."
                                    @bind="_topicDraft"
                                    disabled="@_isSavingTopic" />
@@ -144,10 +143,10 @@
                             <table class="table align-middle">
                                 <thead>
                                     <tr>
-                                        <th style="width: 35%;">Student</th>
-                                        <th style="width: 40%;">Status</th>
-                                        <th style="width: 15%;">Mark</th>
-                                        <th style="width: 10%;"></th>
+                                        <th class="col-student">Student</th>
+                                        <th class="col-status">Status</th>
+                                        <th class="col-mark">Mark</th>
+                                        <th class="col-save"></th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -163,11 +162,11 @@
                                                     {
                                                         <img src="@PhotoHelper.GetFullUrl(student.PhotoUrl)"
                                                              alt="@student.StudentFullName"
-                                                             style="width:32px;height:32px;border-radius:50%;object-fit:cover;flex-shrink:0;" />
+                                                             class="student-avatar" />
                                                     }
                                                     else
                                                     {
-                                                        <div style="width:32px;height:32px;border-radius:50%;background:#6c757d;display:flex;align-items:center;justify-content:center;flex-shrink:0;color:white;font-size:0.7rem;font-weight:700;">
+                                                        <div class="student-initials">
                                                             @GetInitials(student.StudentFullName)
                                                         </div>
                                                     }
@@ -194,11 +193,10 @@
                                                 </div>
                                             </td>
                                             <td>
-                                                <select class="form-select form-select-sm"
+                                                <select class="form-select form-select-sm @(currentStatus == AttendanceStatus.Absent ? "select-disabled" : "")"
                                                         value="@(student.Mark?.ToString() ?? "")"
                                                         @onchange="async e => await UpdateMarkAsync(student.StudentId, e)"
-                                                        disabled="@(currentStatus == AttendanceStatus.Absent)"
-                                                        style="@(currentStatus == AttendanceStatus.Absent ? "cursor:not-allowed;pointer-events:none;opacity:0.6;" : "")">
+                                                        disabled="@(currentStatus == AttendanceStatus.Absent)">
                                                     <option value="">No Mark</option>
                                                     @for (var i = 1; i <= 12; i++)
                                                     {

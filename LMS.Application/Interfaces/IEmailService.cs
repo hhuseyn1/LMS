@@ -22,4 +22,6 @@ public interface IEmailService
         DateOnly dueDate,
         decimal amount,
         int daysOverdue);
+
+    Task SendLowRatingNotificationAsync(string toEmail, string teacherName, int stars);
 }

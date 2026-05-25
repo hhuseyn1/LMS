@@ -18,4 +18,7 @@ public class CreateStudentRequest
 
     [JsonPropertyName("GroupId")]
     public Guid? GroupId { get; set; }
+
+    [JsonPropertyName("PaymentPlanTypeId")]
+    public Guid PaymentPlanTypeId { get; set; }
 }

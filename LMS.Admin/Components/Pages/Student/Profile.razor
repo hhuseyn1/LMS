@@ -42,7 +42,7 @@
                                          alt="@_user.Name @_user.Surname Photo"
                                          class="profile-image"
                                          onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
-                                    <div class="profile-avatar-placeholder" style="display: none;">
+                                    <div class="profile-avatar-placeholder profile-avatar-placeholder-hidden">
                                         <span class="profile-initials">
                                             @GetInitials(_user.Name, _user.Surname)
                                         </span>
@@ -101,10 +101,9 @@
                                         <span>Change photo</span>
                                     }
                                     <InputFile OnChange="HandlePhotoUploadAsync"
-                                               class="position-absolute opacity-0"
+                                               class="position-absolute opacity-0 file-input-hidden"
                                                accept=".jpg,.jpeg,.png,.webp"
-                                               disabled="@_isUploading"
-                                               style="width: 0.1px; height: 0.1px;" />
+                                               disabled="@_isUploading" />
                                 </label>
 
                                 @if (!string.IsNullOrEmpty(_user.PhotoUrl))
@@ -321,7 +320,7 @@
                                                     }
                                                 </td>
                                                 <td>
-                                                    <div class="d-flex flex-column gap-1" style="min-width: 12rem;">
+                                                    <div class="d-flex flex-column gap-1 exam-file-cell">
                                                         <InputFile OnChange="e => OnExamFileSelected(row.Exam.Id, e)"
                                                                    class="form-control form-control-sm"
                                                                    disabled="@(pastDeadline || _submittingExamId == row.Exam.Id)" />

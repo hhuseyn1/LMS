@@ -202,7 +202,7 @@ else
                                             <tr>
                                                 <td>@submission.StudentFullName</td>
                                                 <td>@submission.SubmittedAt.ToString("g")</td>
-                                                <td style="max-width: 8rem;">
+                                                <td class="col-grade">
                                                     <AuthorizeView Roles="Teacher">
                                                         <Authorized Context="__">
                                                             <input type="number"
@@ -217,7 +217,7 @@ else
                                                         </NotAuthorized>
                                                     </AuthorizeView>
                                                 </td>
-                                                <td style="max-width: 12rem;">
+                                                <td class="col-note">
                                                     <AuthorizeView Roles="Teacher">
                                                         <Authorized Context="__">
                                                             <input class="form-control form-control-sm"

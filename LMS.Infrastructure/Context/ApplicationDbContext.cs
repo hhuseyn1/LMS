@@ -31,6 +31,9 @@ public class ApplicationDbContext : DbContext
     public DbSet<PaymentInstallment> PaymentInstallments { get; set; } = null!;
     public DbSet<PaymentPlanType> PaymentPlanTypes { get; set; } = null!;
     public DbSet<Coupon> Coupons { get; set; } = null!;
+    public DbSet<AcademicLeave> AcademicLeaves { get; set; } = null!;
+    public DbSet<StudentComment> StudentComments { get; set; } = null!;
+    public DbSet<TeacherReview> TeacherReviews { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

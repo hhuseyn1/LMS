@@ -8,6 +8,8 @@ public class ToastService
 
     public void ShowToast(string message, ToastTypes type = ToastTypes.Info, int duration = 5000)
     {
+        if (string.IsNullOrWhiteSpace(message))
+            message = "An error occurred.";
         OnShow?.Invoke(message, type, duration);
     }
 

@@ -76,7 +76,7 @@ else
                 <table class="table table-hover align-middle mb-0">
                     <thead class="table-light">
                         <tr>
-                            <th style="width:40px">#</th>
+                            <th class="col-rank">#</th>
                             <th>Full name</th>
                             <th>Group</th>
                             <th>Attendance</th>
@@ -91,15 +91,32 @@ else
                             var attendancePct = item.TotalLessons > 0
                                 ? (int)(100.0 * (item.TotalLessons - item.AbsenceCount) / item.TotalLessons)
                                 : 100;
-                            var isAtRisk = attendancePct < 70 || item.GradeCategory == "Poor" || item.MissingHomeworkCount > 0;
+                            var isAtRisk = item.ConsecutiveAbsences >= 3 || item.MissingHomeworkCount > 3 || item.AverageGrade < 7.0;
 
-                            <tr class="@(isAtRisk ? "table-danger bg-opacity-25" : "")" style="cursor:pointer" @onclick="() => NavigateToStudent(item.StudentId)">
+                            <tr class="row-clickable @(isAtRisk ? "table-danger bg-opacity-25" : "")" @onclick="() => NavigateToStudent(item.StudentId)">
                                 <td class="text-muted">@(idx++)</td>
                                 <td>
                                     <div class="fw-semibold">@item.FullName</div>
                                     @if (!string.IsNullOrEmpty(item.Patronymic))
                                     {
                                         <small class="text-muted">@item.Patronymic</small>
+                                    }
+                                    @if (isAtRisk)
+                                    {
+                                        <div class="d-flex flex-wrap gap-1 mt-1">
+                                            @if (item.ConsecutiveAbsences >= 3)
+                                            {
+                                                <span class="badge bg-danger badge-risk">@item.ConsecutiveAbsences consecutive absences</span>
+                                            }
+                                            @if (item.MissingHomeworkCount > 3)
+                                            {
+                                                <span class="badge bg-warning text-dark badge-risk">@item.MissingHomeworkCount missing HW</span>
+                                            }
+                                            @if (item.AverageGrade < 7.0)
+                                            {
+                                                <span class="badge bg-danger badge-risk">Avg @item.AverageGrade.ToString("F1")/10</span>
+                                            }
+                                        </div>
                                     }
                                 </td>
                                 <td>
@@ -120,6 +137,10 @@ else
                                         @(item.TotalLessons - item.AbsenceCount) / @item.TotalLessons
                                         (@attendancePct%)
                                     </span>
+                                    @if (item.ConsecutiveAbsences > 0)
+                                    {
+                                        <div><small class="text-muted">@item.ConsecutiveAbsences in a row</small></div>
+                                    }
                                 </td>
                                 <td>
                                     @if (item.MissingHomeworkCount == 0)
@@ -128,7 +149,7 @@ else
                                     }
                                     else
                                     {
-                                        <span class="badge bg-warning text-dark">@item.MissingHomeworkCount missing</span>
+                                        <span class="badge @(item.MissingHomeworkCount > 3 ? "bg-danger" : "bg-warning text-dark")">@item.MissingHomeworkCount missing</span>
                                     }
                                 </td>
                                 <td>
@@ -143,6 +164,7 @@ else
                                     }
                                     <div>
                                         <strong>@item.TotalPoints pts</strong>
+                                        <small class="text-muted ms-1">avg @item.AverageGrade.ToString("F1")</small>
                                     </div>
                                     <span class="badge @gradeClass">@item.GradeCategory</span>
                                 </td>
@@ -228,15 +250,7 @@ else
         }
 
         if (_showRiskOnly)
-        {
-            q = q.Where(i =>
-            {
-                var pct = i.TotalLessons > 0
-                    ? (int)(100.0 * (i.TotalLessons - i.AbsenceCount) / i.TotalLessons)
-                    : 100;
-                return pct < 70 || i.GradeCategory == "Poor" || i.MissingHomeworkCount > 0;
-            });
-        }
+            q = q.Where(i => i.ConsecutiveAbsences >= 3 || i.MissingHomeworkCount > 3 || i.AverageGrade < 7.0);
 
         _filteredItems = q.ToArray();
     }

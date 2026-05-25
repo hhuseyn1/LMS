@@ -61,7 +61,7 @@
                             <th>Submissions</th>
                             <th>Graded</th>
                             <th>Pending</th>
-                            <th style="width: 150px;">Actions</th>
+                            <th class="col-actions">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -135,7 +135,7 @@
 
 @if (_showFormModal)
 {
-    <div class="modal fade show d-block" style="background-color: rgba(0,0,0,0.5);">
+    <div class="modal fade show d-block modal-overlay">
         <div class="modal-dialog modal-lg">
             <div class="modal-content">
                 <div class="modal-header">
@@ -207,7 +207,7 @@
 
 @if (_homeworkToDelete is not null)
 {
-    <div class="modal fade show d-block" style="background-color: rgba(0,0,0,0.5);">
+    <div class="modal fade show d-block modal-overlay">
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header bg-danger text-white">

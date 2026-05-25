@@ -17,7 +17,10 @@ public class PaymentApiClient
     public PaymentApiClient(HttpClient http)
     {
         _http = http;
-        _serializerOptions = new JsonSerializerOptions();
+        _serializerOptions = new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true
+        };
         _serializerOptions.Converters.Add(new LocalDateTimeConverter());
     }
 

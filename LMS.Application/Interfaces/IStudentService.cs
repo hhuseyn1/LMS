@@ -11,7 +11,7 @@ public interface IStudentService
 
     Task<StudentModel[]> GetMyStudentsAsync(Guid teacherUserId);
 
-    Task CreateStudentAsync(CreateStudentRequest request);
+    Task CreateStudentAsync(CreateStudentRequest request, Guid createdById);
 
     Task UpdateStudentAsync(Guid studentId, UpdateStudentRequest request);
 

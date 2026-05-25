@@ -45,7 +45,7 @@ else if (_ticket is not null)
                     <span>Messages</span>
                     <small class="text-muted">@(_hubConnected ? "🟢 Live" : "🔴 Disconnected")</small>
                 </div>
-                <div class="card-body" style="max-height:500px;overflow-y:auto;">
+                <div class="card-body chat-messages">
                     @if (_ticket.Messages.Count == 0)
                     {
                         <p class="text-muted small">No replies yet.</p>
@@ -53,8 +53,7 @@ else if (_ticket is not null)
                     @foreach (var m in _ticket.Messages)
                     {
                         <div class="mb-2 d-flex @(m.IsFromStaff ? "justify-content-end" : "justify-content-start")">
-                            <div class="p-2 rounded @(m.IsFromStaff ? "bg-primary text-white" : "bg-light border")"
-                                 style="max-width:70%;">
+                            <div class="p-2 rounded chat-bubble @(m.IsFromStaff ? "bg-primary text-white" : "bg-light border")"
                                 <div class="small fw-bold">@m.SenderName</div>
                                 <div>@m.Content</div>
                                 <div class="small opacity-75 text-end">@m.SentAt.ToLocalTime().ToString("HH:mm")</div>

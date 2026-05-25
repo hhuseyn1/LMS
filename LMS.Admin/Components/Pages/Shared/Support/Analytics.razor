@@ -10,14 +10,14 @@
 <div class="page-header">
     <div class="d-flex align-items-center gap-2">
         <button class="btn btn-outline-secondary btn-sm" @onclick="GoBack">← Back</button>
-        <h1 class="mb-0" style="font-size:var(--font-size-2xl);">Support Analytics</h1>
+        <h1 class="mb-0 analytics-title">Support Analytics</h1>
     </div>
 </div>
 
 @if (_loading)
 {
     <div class="d-flex justify-content-center py-5">
-        <div class="spinner-border" style="color:var(--color-accent);" role="status">
+        <div class="spinner-border spinner-accent" role="status">
             <span class="visually-hidden">Loading...</span>
         </div>
     </div>
@@ -27,7 +27,7 @@ else if (_analytics is not null)
     <!-- Stat cards -->
     <div class="row g-3 mb-5">
         <div class="col-6 col-md-3">
-            <div class="dash-stat-card" style="--accent:var(--color-accent);">
+            <div class="dash-stat-card">
                 <div class="dash-stat-icon"><span class="bi bi-ticket-perforated"></span></div>
                 <div class="dash-stat-value">@_analytics.TotalTickets</div>
                 <div class="dash-stat-label">Total tickets</div>
@@ -81,40 +81,6 @@ else if (_analytics is not null)
         <div class="alert alert-info">No tickets yet.</div>
     }
 }
-
-<style>
-    .dash-stat-card {
-        background: var(--color-bg);
-        border: 1px solid var(--color-border);
-        border-left: 3px solid var(--accent, var(--color-accent));
-        border-radius: var(--radius-lg);
-        padding: var(--space-5);
-        transition: var(--transition-base);
-    }
-    .dash-stat-card:hover {
-        border-color: var(--color-border-strong);
-        box-shadow: var(--shadow-sm);
-    }
-    .dash-stat-icon {
-        font-size: 1.4rem;
-        color: var(--accent, var(--color-accent));
-        margin-bottom: var(--space-2);
-        opacity: 0.85;
-    }
-    .dash-stat-value {
-        font-size: var(--font-size-3xl);
-        font-weight: var(--font-weight-bold);
-        color: var(--color-ink);
-        letter-spacing: -0.03em;
-        line-height: 1;
-        margin-bottom: var(--space-1);
-    }
-    .dash-stat-label {
-        font-size: var(--font-size-sm);
-        color: var(--color-ink-muted);
-        font-weight: var(--font-weight-medium);
-    }
-</style>
 
 @code {
     private SupportAnalyticsModel? _analytics;

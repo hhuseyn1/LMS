@@ -23,6 +23,17 @@
         </div>
     }
 
+    @if (_isOnAcademicLeave)
+    {
+        <div class="alert alert-warning d-flex align-items-center mb-4" role="alert">
+            <span class="bi bi-calendar2-x me-2 fs-5"></span>
+            <div>
+                <strong>You are currently on academic leave.</strong>
+                Please contact the administrator for more information.
+            </div>
+        </div>
+    }
+
     @if (_isLoading)
     {
         <div class="text-center py-5">
@@ -114,6 +125,7 @@
     private PaymentScheduleModel[]? _schedules;
     private bool _isLoading = true;
     private bool _isFrozen;
+    private bool _isOnAcademicLeave;
     private bool _paying;
     private Guid _payingId;
 
@@ -124,6 +136,7 @@
         {
             var me = await UserClient.GetSelfUserAsync();
             _isFrozen = me.IsFrozen;
+            _isOnAcademicLeave = me.IsOnAcademicLeave;
             _schedules = await PaymentClient.GetSchedulesAsync(me.Id);
         }
         catch (Exception ex)

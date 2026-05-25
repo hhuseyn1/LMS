@@ -135,7 +135,7 @@ else
                                         <th>Date</th>
                                         <th>Status</th>
                                         <th>Grade</th>
-                                        <th style="width: 180px;">Actions</th>
+                                        <th class="col-actions">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -225,7 +225,7 @@ else
 
 @if (_submissionToGrade is not null)
 {
-    <div class="modal fade show d-block" style="background-color: rgba(0,0,0,0.5);">
+    <div class="modal fade show d-block modal-overlay">
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header bg-success text-white">
@@ -260,7 +260,7 @@ else
 
 @if (_submissionToReject is not null)
 {
-    <div class="modal fade show d-block" style="background-color: rgba(0,0,0,0.5);">
+    <div class="modal fade show d-block modal-overlay">
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header bg-warning">
@@ -292,7 +292,7 @@ else
 
 @if (_submissionToDelete is not null)
 {
-    <div class="modal fade show d-block" style="background-color: rgba(0,0,0,0.5);">
+    <div class="modal fade show d-block modal-overlay">
         <div class="modal-dialog">
             <div class="modal-content">
                 <div class="modal-header bg-danger text-white">

@@ -1,0 +1,26 @@
+.modal-backdrop-review {
+    background: rgba(0, 0, 0, 0.5);
+}
+
+.star-btn {
+    background: none;
+    border: none;
+    font-size: 2rem;
+    cursor: pointer;
+    color: #dee2e6;
+    transition: color 0.1s;
+    padding: 0 4px;
+    line-height: 1;
+}
+
+.star-btn.active, .star-btn:hover ~ .star-btn.active {
+    color: #ffc107;
+}
+
+.stars-container:hover .star-btn { color: #dee2e6; }
+
+.stars-container .star-btn:hover,
+.stars-container .star-btn:hover ~ .star-btn { color: #dee2e6; }
+
+.stars-container .star-btn:hover,
+.stars-container .star-btn.hovered { color: #ffc107; }

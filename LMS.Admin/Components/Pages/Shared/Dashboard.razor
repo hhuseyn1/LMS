@@ -8,9 +8,8 @@
 <div class="page-header">
     <h1>Dashboard</h1>
     <div class="d-flex align-items-center gap-2">
-        <label class="text-muted" style="font-size:var(--font-size-sm); white-space:nowrap;">Period:</label>
-        <select class="form-select form-select-sm"
-                style="width:auto;"
+        <label class="text-muted period-label">Period:</label>
+        <select class="form-select form-select-sm period-select"
                 value="@selectedMonths"
                 @onchange="OnMonthsChanged">
             <option value="3">Last 3 months</option>
@@ -23,7 +22,7 @@
 @if (isLoading)
 {
     <div class="d-flex justify-content-center py-5">
-        <div class="spinner-border" style="color:var(--color-accent);" role="status">
+        <div class="spinner-border spinner-accent" role="status">
             <span class="visually-hidden">Loading...</span>
         </div>
     </div>
@@ -37,28 +36,28 @@ else
     <!-- Stat cards -->
     <div class="row g-3 mb-5">
         <div class="col-6 col-md-3">
-            <div class="dash-stat-card" style="--accent:#7c3aed;">
+            <div class="dash-stat-card dash-stat-purple">
                 <div class="dash-stat-icon"><span class="bi bi-mortarboard"></span></div>
                 <div class="dash-stat-value">@stats.TotalStudents</div>
                 <div class="dash-stat-label">Students</div>
             </div>
         </div>
         <div class="col-6 col-md-3">
-            <div class="dash-stat-card" style="--accent:#16a34a;">
+            <div class="dash-stat-card dash-stat-green">
                 <div class="dash-stat-icon"><span class="bi bi-person-workspace"></span></div>
                 <div class="dash-stat-value">@stats.TotalTeachers</div>
                 <div class="dash-stat-label">Teachers</div>
             </div>
         </div>
         <div class="col-6 col-md-3">
-            <div class="dash-stat-card" style="--accent:#d97706;">
+            <div class="dash-stat-card dash-stat-amber">
                 <div class="dash-stat-icon"><span class="bi bi-people"></span></div>
                 <div class="dash-stat-value">@stats.TotalManagers</div>
                 <div class="dash-stat-label">Managers</div>
             </div>
         </div>
         <div class="col-6 col-md-3">
-            <div class="dash-stat-card" style="--accent:#2563eb;">
+            <div class="dash-stat-card dash-stat-blue">
                 <div class="dash-stat-icon"><span class="bi bi-collection"></span></div>
                 <div class="dash-stat-value">@stats.TotalGroups</div>
                 <div class="dash-stat-label">Groups</div>
@@ -72,7 +71,7 @@ else
         <div class="card mb-4">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <span class="fw-semibold">Monthly Trends</span>
-                <span class="text-muted" style="font-size:var(--font-size-xs);">New entries per month</span>
+                <span class="text-muted chart-subtitle">New entries per month</span>
             </div>
             <div class="card-body">
                 <canvas id="combinedLine" height="90"></canvas>
@@ -111,40 +110,6 @@ else
         <div class="alert alert-info">No monthly data for the selected period.</div>
     }
 }
-
-<style>
-    .dash-stat-card {
-        background: var(--color-bg);
-        border: 1px solid var(--color-border);
-        border-left: 3px solid var(--accent, var(--color-accent));
-        border-radius: var(--radius-lg);
-        padding: var(--space-5);
-        transition: var(--transition-base);
-    }
-    .dash-stat-card:hover {
-        border-color: var(--color-border-strong);
-        box-shadow: var(--shadow-sm);
-    }
-    .dash-stat-icon {
-        font-size: 1.4rem;
-        color: var(--accent, var(--color-accent));
-        margin-bottom: var(--space-2);
-        opacity: 0.85;
-    }
-    .dash-stat-value {
-        font-size: var(--font-size-3xl);
-        font-weight: var(--font-weight-bold);
-        color: var(--color-ink);
-        letter-spacing: -0.03em;
-        line-height: 1;
-        margin-bottom: var(--space-1);
-    }
-    .dash-stat-label {
-        font-size: var(--font-size-sm);
-        color: var(--color-ink-muted);
-        font-weight: var(--font-weight-medium);
-    }
-</style>
 
 @code {
     private bool isLoading;

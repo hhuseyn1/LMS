@@ -23,78 +23,113 @@ public static class ServicesConfig
 
         services.AddHttpClient("AuthRefresh", client => client.BaseAddress = baseUri);
 
-        services.AddHttpClient<AuthenticationApiClient>(client => client.BaseAddress = baseUri);
+        services
+            .AddHttpClient<AuthenticationApiClient>(client => client.BaseAddress = baseUri)
+            .AddHttpMessageHandler<ApiErrorHandlingHandler>();
 
         services
             .AddHttpClient<UserApiClient>(client => client.BaseAddress = baseUri)
+            .AddHttpMessageHandler<ApiErrorHandlingHandler>()
             .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
 
         services
             .AddHttpClient<NewsApiClient>(client => client.BaseAddress = baseUri)
+            .AddHttpMessageHandler<ApiErrorHandlingHandler>()
             .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
 
         services
             .AddHttpClient<StudentApiClient>(client => client.BaseAddress = baseUri)
+            .AddHttpMessageHandler<ApiErrorHandlingHandler>()
             .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
 
         services
             .AddHttpClient<TeacherApiClient>(client => client.BaseAddress = baseUri)
+            .AddHttpMessageHandler<ApiErrorHandlingHandler>()
             .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
 
         services
             .AddHttpClient<ManagerApiClient>(client => client.BaseAddress = baseUri)
+            .AddHttpMessageHandler<ApiErrorHandlingHandler>()
             .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
 
         services
             .AddHttpClient<GroupApiClient>(client => client.BaseAddress = baseUri)
+            .AddHttpMessageHandler<ApiErrorHandlingHandler>()
             .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
 
         services
             .AddHttpClient<ExamApiClient>(client => client.BaseAddress = baseUri)
+            .AddHttpMessageHandler<ApiErrorHandlingHandler>()
             .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
 
         services
             .AddHttpClient<HomeworkApiClient>(client => client.BaseAddress = baseUri)
+            .AddHttpMessageHandler<ApiErrorHandlingHandler>()
             .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
 
         services
             .AddHttpClient<AdminApiClient>(client => client.BaseAddress = baseUri)
+            .AddHttpMessageHandler<ApiErrorHandlingHandler>()
             .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
 
         services
             .AddHttpClient<LessonApiClient>(client => client.BaseAddress = baseUri)
+            .AddHttpMessageHandler<ApiErrorHandlingHandler>()
             .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
 
         services
             .AddHttpClient<AttendanceApiClient>(client => client.BaseAddress = baseUri)
+            .AddHttpMessageHandler<ApiErrorHandlingHandler>()
             .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
 
         services
             .AddHttpClient<GroupScheduleRulesApiClient>(client => client.BaseAddress = baseUri)
+            .AddHttpMessageHandler<ApiErrorHandlingHandler>()
             .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
 
         services
             .AddHttpClient<RoomApiClient>(client => client.BaseAddress = baseUri)
+            .AddHttpMessageHandler<ApiErrorHandlingHandler>()
             .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
 
         services
             .AddHttpClient<SupportApiClient>(client => client.BaseAddress = baseUri)
+            .AddHttpMessageHandler<ApiErrorHandlingHandler>()
             .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
 
         services
             .AddHttpClient<FacultyApiClient>(client => client.BaseAddress = baseUri)
+            .AddHttpMessageHandler<ApiErrorHandlingHandler>()
             .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
 
         services
             .AddHttpClient<PaymentApiClient>(client => client.BaseAddress = baseUri)
+            .AddHttpMessageHandler<ApiErrorHandlingHandler>()
             .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
 
         services
             .AddHttpClient<PaymentPlanTypeApiClient>(client => client.BaseAddress = baseUri)
+            .AddHttpMessageHandler<ApiErrorHandlingHandler>()
             .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
 
         services
             .AddHttpClient<CouponApiClient>(client => client.BaseAddress = baseUri)
+            .AddHttpMessageHandler<ApiErrorHandlingHandler>()
+            .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
+
+        services
+            .AddHttpClient<AcademicLeaveApiClient>(client => client.BaseAddress = baseUri)
+            .AddHttpMessageHandler<ApiErrorHandlingHandler>()
+            .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
+
+        services
+            .AddHttpClient<StudentCommentApiClient>(client => client.BaseAddress = baseUri)
+            .AddHttpMessageHandler<ApiErrorHandlingHandler>()
+            .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
+
+        services
+            .AddHttpClient<TeacherReviewApiClient>(client => client.BaseAddress = baseUri)
+            .AddHttpMessageHandler<ApiErrorHandlingHandler>()
             .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
 
         return services;
@@ -106,6 +141,7 @@ public static class ServicesConfig
         services.AddScoped<LocalStorage>();
         services.AddSingleton<PhotoUrlHelper>();
 
+        services.AddTransient<ApiErrorHandlingHandler>();
         services.AddScoped<CustomAuthorizationMessageHandler>();
 
         services.AddScoped<TokenProvider>();

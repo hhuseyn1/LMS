@@ -39,7 +39,7 @@ else
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <h5 class="mb-0">Students</h5>
 
-                    <div class="input-group" style="max-width: 300px;">
+                    <div class="input-group search-group">
                         <span class="input-group-text">Search</span>
                         <input class="form-control"
                                @bind="_searchText"
@@ -56,11 +56,13 @@ else
                     </div>
                 </div>
 
-                <Table TItem="StudentTableItem" DataSource="_studentsDataSource">
+                <Table TItem="StudentTableItem" DataSource="_studentsDataSource"
+                       OnClick="GoToStudent">
                     <Columns>
-                        <Column TItem="StudentTableItem" Key="FullName" Title="Full Name" IsSortable="true" />
-                        <Column TItem="StudentTableItem" Key="Email" Title="Email" IsSortable="true" />
-                        <Column TItem="StudentTableItem" Key="PhoneNumber" Title="Phone" />
+                        <Column TItem="StudentTableItem" Key="Name"       Title="Name"       IsSortable="true" />
+                        <Column TItem="StudentTableItem" Key="Surname"    Title="Surname"    IsSortable="true" />
+                        <Column TItem="StudentTableItem" Key="Patronymic" Title="Patronymic" />
+                        <Column TItem="StudentTableItem" Key="Group"      Title="Group" />
                     </Columns>
                 </Table>
             </section>
@@ -119,5 +121,10 @@ else
     private void GoBack()
     {
         Navigation.NavigateTo("/Teacher/Groups");
+    }
+
+    private void GoToStudent(StudentTableItem item)
+    {
+        Navigation.NavigateTo($"/Teacher/Students/{item.Id}");
     }
 }

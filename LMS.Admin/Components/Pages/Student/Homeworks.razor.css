@@ -1,0 +1,7 @@
+.hw-card {
+    border-width: 2px;
+}
+
+.modal-overlay {
+    background-color: rgba(0, 0, 0, 0.5);
+}

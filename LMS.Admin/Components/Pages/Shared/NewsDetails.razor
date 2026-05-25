@@ -110,8 +110,7 @@ else
                         @if (!string.IsNullOrEmpty(editBanner))
                         {
                             <img src="@PhotoHelper.GetFullUrl(editBanner)"
-                                 class="img-fluid rounded mb-2 d-block"
-                                 style="max-height:200px;object-fit:cover;"
+                                 class="img-fluid rounded mb-2 d-block banner-preview"
                                  alt="Banner preview" />
                         }
                         <input class="form-control" @bind="editBanner" placeholder="https://... or /news-banners/..." />
@@ -131,8 +130,7 @@ else
                     @if (!string.IsNullOrEmpty(news.Banner))
                     {
                         <img src="@PhotoHelper.GetFullUrl(news.Banner)"
-                             class="img-fluid rounded"
-                             style="max-height:300px;object-fit:cover;"
+                             class="img-fluid rounded banner-display"
                              alt="@news.Title" />
                     }
                     else

@@ -9,10 +9,10 @@
 @inject PaymentApiClient PaymentClient
 @inject PaymentPlanTypeApiClient PlanTypeClient
 @inject CouponApiClient CouponClient
+@inject AcademicLeaveApiClient LeaveClient
+@inject StudentCommentApiClient CommentClient
 @inject ToastService Toast
 @inject IJSRuntime JS
-@using LMS.Domain.Models
-@using LMS.Domain.Models.Requests
 
 <h3>Student details</h3>
 
@@ -39,7 +39,17 @@ else
     <div class="card">
         <div class="card-header d-flex justify-content-between align-items-center">
             <div>
-                <h5 class="mb-0">@student.Name @student.Surname</h5>
+                <h5 class="mb-0">
+                    @student.Name @student.Surname
+                    @if (student.IsFrozen)
+                    {
+                        <span class="badge bg-danger ms-2">Frozen</span>
+                    }
+                    @if (student.IsOnAcademicLeave)
+                    {
+                        <span class="badge bg-warning text-dark ms-2">Academic leave</span>
+                    }
+                </h5>
                 <small class="text-muted">Id: @student.Id</small>
             </div>
             <div>
@@ -197,6 +207,103 @@ else
 
             <hr />
 
+            <!-- Academic Leave Section -->
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="mb-0">
+                    <span class="bi bi-calendar2-x me-2"></span>Academic Leave
+                </h5>
+                <div class="d-flex gap-2">
+                    @if (student.IsOnAcademicLeave)
+                    {
+                        <span class="badge bg-warning text-dark fs-6">
+                            <span class="bi bi-calendar2-x me-1"></span>On academic leave
+                        </span>
+                        <button class="btn btn-sm btn-success" @onclick="EndLeaveAsync" disabled="@_isLeaveProcessing">
+                            @if (_isLeaveProcessing)
+                            {
+                                <span class="spinner-border spinner-border-sm me-1"></span>
+                            }
+                            End leave
+                        </button>
+                    }
+                    else
+                    {
+                        <button class="btn btn-sm btn-warning" @onclick="() => _showGrantLeaveForm = !_showGrantLeaveForm" disabled="@_isLeaveProcessing">
+                            <span class="bi bi-calendar2-plus me-1"></span>Grant academic leave
+                        </button>
+                    }
+                </div>
+            </div>
+
+            @if (_showGrantLeaveForm)
+            {
+                <div class="card mb-3 border-warning">
+                    <div class="card-header bg-warning text-dark">Grant Academic Leave</div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Start date <span class="text-danger">*</span></label>
+                                <input type="date" class="form-control" @bind="_leaveStartDate" />
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">End date <span class="text-muted small">(optional)</span></label>
+                                <input type="date" class="form-control" @bind="_leaveEndDate" />
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Reason</label>
+                            <textarea class="form-control" rows="2" @bind="_leaveReason" placeholder="Reason for academic leave..."></textarea>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button class="btn btn-warning" @onclick="GrantLeaveAsync" disabled="@_isLeaveProcessing">
+                                @if (_isLeaveProcessing)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-1"></span>
+                                }
+                                Confirm
+                            </button>
+                            <button class="btn btn-secondary" @onclick="() => _showGrantLeaveForm = false">Cancel</button>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            @if (_academicLeaves.Count > 0)
+            {
+                <table class="table table-sm table-bordered mb-3">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Start</th>
+                            <th>End</th>
+                            <th>Reason</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var leave in _academicLeaves)
+                        {
+                            <tr>
+                                <td>@leave.StartDate.ToString("dd.MM.yyyy")</td>
+                                <td>@(leave.EndDate?.ToString("dd.MM.yyyy") ?? "—")</td>
+                                <td>@(leave.Reason ?? "—")</td>
+                                <td>
+                                    @if (leave.IsActive)
+                                    {
+                                        <span class="badge bg-warning text-dark">Active</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary">Ended</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+
+            <hr />
+
             <!-- Payment Section -->
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <h5 class="mb-0">
@@ -216,7 +323,7 @@ else
                             <span class="bi bi-unlock me-1"></span>Unfreeze
                         </button>
                     }
-                    else
+                    else    
                     {
                         <button class="btn btn-sm btn-danger" @onclick="FreezeAsync" disabled="@_isFreezingOrThawing"
                                 title="Only available when an installment is overdue by more than 30 days">
@@ -642,6 +749,57 @@ else
                     </div>
                 </Authorized>
             </AuthorizeView>
+
+            <hr />
+
+            <!-- Teacher Comments Section -->
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="mb-0">
+                    <span class="bi bi-chat-left-text me-2"></span>Teacher Comments
+                </h5>
+            </div>
+
+            <AuthorizeView Roles="Teacher">
+                <Authorized>
+                    <div class="mb-3">
+                        <textarea class="form-control mb-2" rows="3" placeholder="Write a comment about this student..."
+                                  @bind="_newCommentContent" maxlength="1000"></textarea>
+                        <button class="btn btn-primary btn-sm" @onclick="AddCommentAsync" disabled="@_isAddingComment">
+                            @if (_isAddingComment)
+                            {
+                                <span class="spinner-border spinner-border-sm me-1"></span>
+                            }
+                            <span class="bi bi-plus me-1"></span>Add comment
+                        </button>
+                    </div>
+                </Authorized>
+            </AuthorizeView>
+
+            @if (_comments.Count == 0 && !_isLoadingComments)
+            {
+                <p class="text-muted small">No comments yet.</p>
+            }
+            else if (_isLoadingComments)
+            {
+                <div class="spinner-border spinner-border-sm text-secondary" role="status"></div>
+            }
+            else
+            {
+                <div class="d-flex flex-column gap-2 mb-3">
+                    @foreach (var c in _comments)
+                    {
+                        <div class="card border-0 bg-light">
+                            <div class="card-body py-2 px-3">
+                                <div class="d-flex justify-content-between">
+                                    <span class="fw-semibold small">@c.TeacherFullName</span>
+                                    <small class="text-muted">@c.CreatedAt.ToString("dd MMM yyyy, HH:mm")</small>
+                                </div>
+                                <p class="mb-0 small mt-1">@c.Content</p>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
         </div>
     </div>
 }
@@ -717,7 +875,7 @@ else
 
             _selectedGroupIdToAssign = student.GroupId?.ToString();
 
-            await Task.WhenAll(LoadStudentExamsForAdminAsync(), LoadSchedulesAsync());
+            await Task.WhenAll(LoadStudentExamsForAdminAsync(), LoadSchedulesAsync(), LoadLeavesAsync(), LoadCommentsAsync());
         }
         catch (Exception ex)
         {
@@ -1010,6 +1168,81 @@ else
         return $"Transcript_{raw}.pdf";
     }
 
+    // ===== Academic Leave section =====
+
+    private List<AcademicLeaveModel> _academicLeaves = [];
+    private bool _isLeaveProcessing;
+    private bool _showGrantLeaveForm;
+    private DateOnly _leaveStartDate = DateOnly.FromDateTime(DateTime.Today);
+    private DateOnly? _leaveEndDate;
+    private string? _leaveReason;
+
+    private async Task LoadLeavesAsync()
+    {
+        try
+        {
+            _academicLeaves = (await LeaveClient.GetLeavesAsync(StudentId)).ToList();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowWarning($"Could not load academic leave history: {ex.Message}");
+        }
+    }
+
+    private async Task GrantLeaveAsync()
+    {
+        _isLeaveProcessing = true;
+        try
+        {
+            var request = new GrantAcademicLeaveRequest
+            {
+                StartDate = _leaveStartDate,
+                EndDate = _leaveEndDate,
+                Reason = _leaveReason
+            };
+            await LeaveClient.GrantLeaveAsync(StudentId, request);
+            Toast.ShowSuccess("Academic leave granted.");
+            _showGrantLeaveForm = false;
+            _leaveReason = null;
+            _leaveEndDate = null;
+            await LoadStudentAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isLeaveProcessing = false;
+        }
+    }
+
+    private async Task EndLeaveAsync()
+    {
+        var activeLeave = _academicLeaves.FirstOrDefault(l => l.IsActive);
+        if (activeLeave == null)
+        {
+            Toast.ShowWarning("No active academic leave found.");
+            return;
+        }
+
+        _isLeaveProcessing = true;
+        try
+        {
+            await LeaveClient.EndLeaveAsync(StudentId, activeLeave.Id);
+            Toast.ShowSuccess("Academic leave ended.");
+            await LoadStudentAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isLeaveProcessing = false;
+        }
+    }
+
     // ===== Payment section =====
 
     private List<PaymentScheduleModel> _paymentSchedules = [];
@@ -1284,6 +1517,7 @@ else
         }
         catch (Exception ex)
         {
+            Console.Error.WriteLine($"[FreezeAsync] caught: {ex.GetType().Name}: {ex.Message}");
             Toast.ShowError(ex.Message);
         }
         finally
@@ -1312,6 +1546,56 @@ else
     }
 
     // ===== End payment section =====
+
+    // ===== Comments section =====
+
+    private List<StudentCommentModel> _comments = [];
+    private bool _isLoadingComments = true;
+    private bool _isAddingComment;
+    private string _newCommentContent = string.Empty;
+
+    private async Task LoadCommentsAsync()
+    {
+        _isLoadingComments = true;
+        try
+        {
+            _comments = (await CommentClient.GetCommentsAsync(StudentId)).ToList();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowWarning($"Could not load comments: {ex.Message}");
+        }
+        finally
+        {
+            _isLoadingComments = false;
+        }
+    }
+
+    private async Task AddCommentAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_newCommentContent)) return;
+
+        _isAddingComment = true;
+        try
+        {
+            var comment = await CommentClient.AddCommentAsync(StudentId, new CreateStudentCommentRequest
+            {
+                Content = _newCommentContent.Trim()
+            });
+            _comments.Insert(0, comment);
+            _newCommentContent = string.Empty;
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isAddingComment = false;
+        }
+    }
+
+    // ===== End comments section =====
 
     private void OpenResetPasswordModal()
     {

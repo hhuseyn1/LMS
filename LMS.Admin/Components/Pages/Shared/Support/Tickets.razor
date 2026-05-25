@@ -15,7 +15,7 @@
         Analytics
     </a>
 
-    <select class="form-select" style="max-width:180px;" @bind="_statusFilter" @bind:after="LoadAsync">
+    <select class="form-select filter-status" @bind="_statusFilter" @bind:after="LoadAsync">
         <option value="">All statuses</option>
         @foreach (var s in Enum.GetValues<SupportTicketStatus>())
         {
@@ -23,7 +23,7 @@
         }
     </select>
 
-    <select class="form-select" style="max-width:100px;" @bind="_take" @bind:after="LoadAsync">
+    <select class="form-select filter-take" @bind="_take" @bind:after="LoadAsync">
         <option value="10">10</option>
         <option value="20">20</option>
         <option value="50">50</option>
@@ -58,7 +58,7 @@ else
                 <tr>
                     <td>
                         @t.CreatorName
-                        <span class="badge @(t.CreatorRole == LMS.Domain.Enums.Roles.Teacher ? "bg-info text-dark" : "bg-light text-dark") ms-1" style="font-size:.7em">
+                        <span class="badge badge-role @(t.CreatorRole == LMS.Domain.Enums.Roles.Teacher ? "bg-info text-dark" : "bg-light text-dark") ms-1">
                             @(t.CreatorRole == LMS.Domain.Enums.Roles.Teacher ? "Teacher" : "Student")
                         </span>
                     </td>

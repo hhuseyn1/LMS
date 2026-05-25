@@ -1,13 +1,39 @@
-﻿@page "/Teacher/Students"
+@page "/Teacher/Students"
 @attribute [Authorize(Roles = "Teacher")]
 @inject StudentApiClient StudentClient
+@inject NavigationManager Navigation
 @inject ToastService Toast
 
 <div class="container-fluid py-4">
     <h3 class="mb-4">
         <span class="bi bi-people me-2"></span>
-        My students
+        My Students
     </h3>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <div class="row g-3 align-items-end">
+                <div class="col-md-5">
+                    <label class="form-label fw-semibold">Search</label>
+                    <input class="form-control" placeholder="Name, surname or patronymic..."
+                           @bind="_searchText" @bind:event="oninput" @bind:after="ApplyFilters" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-semibold">Group</label>
+                    <select class="form-select" @bind="_selectedGroup" @bind:after="ApplyFilters">
+                        <option value="">— All groups —</option>
+                        @foreach (var g in _groups)
+                        {
+                            <option value="@g">@g</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-3 d-flex align-items-end">
+                    <span class="text-muted small">@_filteredStudents.Length student(s)</span>
+                </div>
+            </div>
+        </div>
+    </div>
 
     @if (_isLoading)
     {
@@ -17,76 +43,114 @@
             </div>
         </div>
     }
-    else if (_students.Length == 0)
+    else if (_allStudents.Length == 0)
     {
         <div class="alert alert-info">
             <span class="bi bi-info-circle me-2"></span>
             No students are assigned to groups you teach yet.
         </div>
     }
+    else if (_filteredStudents.Length == 0)
+    {
+        <div class="alert alert-info">
+            <span class="bi bi-info-circle me-2"></span>
+            No students match the current filter.
+        </div>
+    }
     else
     {
-        <div class="table-responsive shadow-sm rounded">
-            <table class="table table-striped table-hover align-middle mb-0">
-                <thead class="table-light">
-                    <tr>
-                        <th>Name</th>
-                        <th>Surname</th>
-                        <th>Patronymic</th>
-                        <th>Email</th>
-                        <th>Phone</th>
-                        <th>Group</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var student in _students)
-                    {
-                        <tr>
-                            <td class="fw-semibold">@(student.Name ?? "—")</td>
-                            <td>@(student.Surname ?? "—")</td>
-                            <td>@(student.Patronymic ?? "—")</td>
-                            <td><a href="mailto:@student.Email">@student.Email</a></td>
-                            <td>@(string.IsNullOrWhiteSpace(student.PhoneNumber) ? "—" : student.PhoneNumber)</td>
-                            <td>
-                                @if (!string.IsNullOrWhiteSpace(student.GroupName))
-                                {
-                                    <span class="badge bg-primary">@student.GroupName</span>
-                                }
-                                else if (student.GroupId.HasValue)
-                                {
-                                    <span class="text-muted">@student.GroupId.Value.ToString("N")[..8]…</span>
-                                }
-                                else
-                                {
-                                    <span class="text-muted">—</span>
-                                }
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
+        <div class="card shadow-sm">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>#</th>
+                                <th>Name</th>
+                                <th>Surname</th>
+                                <th>Patronymic</th>
+                                <th>Group</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @{var idx = 1;}
+                            @foreach (var s in _filteredStudents)
+                            {
+                                <tr class="row-clickable" @onclick="() => GoToStudent(s.Id)">
+                                    <td class="text-muted">@(idx++)</td>
+                                    <td class="fw-semibold">@(s.Name ?? "—")</td>
+                                    <td>@(s.Surname ?? "—")</td>
+                                    <td>@(s.Patronymic ?? "—")</td>
+                                    <td>
+                                        @if (!string.IsNullOrWhiteSpace(s.GroupName))
+                                        {
+                                            <span class="badge bg-primary">@s.GroupName</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">—</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </div>
     }
 </div>
 
 @code {
-    private StudentModel[] _students = [];
+    private StudentModel[] _allStudents = [];
+    private StudentModel[] _filteredStudents = [];
+    private string[] _groups = [];
+    private string _searchText = string.Empty;
+    private string _selectedGroup = string.Empty;
     private bool _isLoading = true;
 
     protected override async Task OnInitializedAsync()
     {
         try
         {
-            _students = await StudentClient.GetMyStudentsAsync();
+            _allStudents = await StudentClient.GetMyStudentsAsync();
+            _groups = _allStudents
+                .Select(s => s.GroupName)
+                .Where(g => !string.IsNullOrWhiteSpace(g))
+                .Distinct()
+                .OrderBy(g => g)
+                .ToArray()!;
+            _filteredStudents = _allStudents;
         }
-        catch (Exception exception)
+        catch (Exception ex)
         {
-            Toast.ShowError(exception.Message);
-            _students = [];
+            Toast.ShowError(ex.Message);
         }
         finally
         {
             _isLoading = false;
         }
     }
+
+    private void ApplyFilters()
+    {
+        var q = _allStudents.AsEnumerable();
+
+        if (!string.IsNullOrWhiteSpace(_searchText))
+        {
+            var s = _searchText.Trim();
+            q = q.Where(x =>
+                (x.Name?.Contains(s, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (x.Surname?.Contains(s, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (x.Patronymic?.Contains(s, StringComparison.OrdinalIgnoreCase) ?? false));
+        }
+
+        if (!string.IsNullOrWhiteSpace(_selectedGroup))
+            q = q.Where(x => x.GroupName == _selectedGroup);
+
+        _filteredStudents = q.ToArray();
+    }
+
+    private void GoToStudent(Guid id) =>
+        Navigation.NavigateTo($"/Teacher/Students/{id}");
 }

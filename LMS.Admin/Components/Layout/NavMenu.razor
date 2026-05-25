@@ -35,7 +35,7 @@
                              class="sidebar-avatar sidebar-avatar--photo"
                              alt="profile"
                              onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" />
-                        <div class="sidebar-avatar" style="display:none;">@GetInitials(user.Identity.Name)</div>
+                        <div class="sidebar-avatar sidebar-avatar--fallback">@GetInitials(user.Identity.Name)</div>
                     }
                     else
                     {
@@ -165,6 +165,10 @@
                             <span class="bi bi-headset sidebar-icon"></span>
                             <span class="nav-label">Support</span>
                         </NavLink>
+                        <NavLink class="sidebar-nav-link" href="/Manager/TeacherReviews">
+                            <span class="bi bi-star sidebar-icon"></span>
+                            <span class="nav-label">Teacher Reviews</span>
+                        </NavLink>
                     }
                     else if (user.IsInRole("Teacher"))
                     {
@@ -242,6 +246,10 @@
                         <NavLink class="sidebar-nav-link" href="/Student/Support">
                             <span class="bi bi-headset sidebar-icon"></span>
                             <span class="nav-label">Support</span>
+                        </NavLink>
+                        <NavLink class="sidebar-nav-link" href="/Student/Comments">
+                            <span class="bi bi-chat-left-text sidebar-icon"></span>
+                            <span class="nav-label">My Comments</span>
                         </NavLink>
                     }
                 </nav>

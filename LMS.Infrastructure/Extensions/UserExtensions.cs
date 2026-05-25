@@ -18,6 +18,7 @@ public static class UserExtensions
         Role = user.Role,
         Disabled = BakuTimeConverter.ToBaku(user.Disabled),
         IsFrozen = user is Student s && s.IsFrozen,
+        IsOnAcademicLeave = user is Student st && st.IsOnAcademicLeave,
     };
 
     public static UserProfileModel MapToProfileModel(this User user)

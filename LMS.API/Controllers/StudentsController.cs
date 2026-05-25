@@ -77,7 +77,7 @@ public class StudentsController(IStudentService studentService, ITranscriptPdfSe
     }
 
     [HttpGet("{studentId}")]
-    [Authorize(Roles = "Admin,Manager")]
+    [Authorize(Roles = "Admin,Manager,Teacher")]
     public async Task<StudentModel> GetStudentByIdAsync(Guid studentId)
     {
         return await _studentService.GetStudentByIdAsync(studentId);
@@ -87,7 +87,7 @@ public class StudentsController(IStudentService studentService, ITranscriptPdfSe
     [Authorize(Roles = "Admin,Manager")]
     public async Task CreateStudentAsync([FromBody] CreateStudentRequest request)
     {
-        await _studentService.CreateStudentAsync(request);
+        await _studentService.CreateStudentAsync(request, GetUserId());
     }
 
     [HttpPut("{studentId}")]

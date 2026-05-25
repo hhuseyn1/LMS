@@ -1,0 +1,9 @@
+.news-banner {
+    max-height: 400px;
+    object-fit: cover;
+}
+
+.news-body {
+    white-space: pre-wrap;
+    line-height: 1.8;
+}

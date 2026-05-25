@@ -5,7 +5,7 @@ namespace LMS.Application.Interfaces;
 
 public interface IGroupService
 {
-    Task<Page<GroupModel>> GetGroupsAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false);
+    Task<Page<GroupModel>> GetGroupsAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false, Guid? facultyId = null);
     Task<GroupModel> GetGroupByIdAsync(Guid groupId);
     Task<GroupModel> GetGroupByStudentIdAsync(Guid studentId);
     Task<Page<GroupModel>> GetTeacherGroupsAsync(Guid teacherId, int skip = 0, int take = 15);

@@ -36,6 +36,8 @@ public class PaymentPlanTypeService(ApplicationDbContext context) : IPaymentPlan
             throw new ParameterValidationException("IntervalMonths", "Interval must be greater than 0.");
         if (request.TotalDurationMonths <= 0)
             throw new ParameterValidationException("TotalDurationMonths", "Total duration must be greater than 0.");
+        if (request.TotalDurationMonths < request.IntervalMonths)
+            throw new ParameterValidationException("TotalDurationMonths", "Total duration cannot be less than the payment interval.");
 
         var plan = new PaymentPlanType
         {
@@ -61,6 +63,8 @@ public class PaymentPlanTypeService(ApplicationDbContext context) : IPaymentPlan
             throw new ParameterValidationException("IntervalMonths", "Interval must be greater than 0.");
         if (request.TotalDurationMonths <= 0)
             throw new ParameterValidationException("TotalDurationMonths", "Total duration must be greater than 0.");
+        if (request.TotalDurationMonths < request.IntervalMonths)
+            throw new ParameterValidationException("TotalDurationMonths", "Total duration cannot be less than the payment interval.");
 
         var plan = await _context.PaymentPlanTypes.FirstOrDefaultAsync(p => p.Id == id)
             ?? throw new PaymentPlanTypeNotFoundException(id);

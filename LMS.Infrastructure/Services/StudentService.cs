@@ -86,9 +86,16 @@ public class StudentService(
             .ToArrayAsync();
     }
 
-    public async Task CreateStudentAsync(CreateStudentRequest request)
+    public async Task CreateStudentAsync(CreateStudentRequest request, Guid createdById)
     {
-        var group = await ResolveTargetGroupForNewStudentAsync(request.GroupId);
+        var group = await _context.Groups
+            .Include(g => g.Faculty)
+            .FirstOrDefaultAsync(g => g.Id == request.GroupId)
+            ?? await ResolveTargetGroupForNewStudentAsync(request.GroupId);
+
+        if (group.Faculty?.BasePrice == null)
+            throw new ParameterValidationException("GroupId",
+                "The faculty for this group does not have a base price configured. Please set it in Faculty settings.");
 
         var emailExists = await _context.Users
             .AsNoTracking()
@@ -97,15 +104,65 @@ public class StudentService(
         if (emailExists)
             throw new StudentAlreadyExistsException(request.Email!);
 
+        var plan = await _context.PaymentPlanTypes
+            .FirstOrDefaultAsync(p => p.Id == request.PaymentPlanTypeId && p.IsActive)
+            ?? throw new PaymentPlanTypeNotFoundException(request.PaymentPlanTypeId);
+
         var hashedPassword = _passwordService.HashPassword(request.Password!);
         var newStudent = new Student(request.Name!, request.Surname!, request.Email!, hashedPassword)
         {
+            Id = Guid.NewGuid(),
             GroupId = group.Id,
-            Group = group
+            Group = group,
+            GroupEnrolledAt = DateOnly.FromDateTime(DateTime.UtcNow)
+        };
+
+        var basePrice = group.Faculty.BasePrice.Value;
+        var discountedTotal = basePrice * (1m - plan.DiscountPercentage / 100m);
+        var startDate = DateOnly.FromDateTime(DateTime.UtcNow);
+        var count = (int)Math.Ceiling((double)plan.TotalDurationMonths / plan.IntervalMonths);
+        var installmentAmount = Math.Round(discountedTotal / count, 2);
+
+        var installments = Enumerable.Range(0, count)
+            .Select(i => new PaymentInstallment
+            {
+                Id = Guid.NewGuid(),
+                DueDate = startDate.AddMonths(i * plan.IntervalMonths),
+                Amount = installmentAmount,
+                Label = BuildInstallmentLabel(i + 1, count, plan.IntervalMonths),
+                Created = DateTime.UtcNow
+            })
+            .ToList();
+
+        var schedule = new PaymentSchedule
+        {
+            Id = Guid.NewGuid(),
+            StudentId = newStudent.Id,
+            Description = plan.Name,
+            CreatedById = createdById,
+            Created = DateTime.UtcNow,
+            PaymentPlanTypeId = plan.Id,
+            BaseCoursePrice = basePrice,
+            Installments = installments
         };
 
         _context.Students.Add(newStudent);
+        _context.PaymentSchedules.Add(schedule);
         await _context.SaveChangesAsync();
+    }
+
+    private static string BuildInstallmentLabel(int num, int total, int intervalMonths)
+    {
+        if (total == 1) return "Full payment";
+        var unit = intervalMonths switch
+        {
+            1 => "Month",
+            3 => "Quarter",
+            6 => "Half-year",
+            12 => "Year",
+            _ => $"{intervalMonths}-month period"
+        };
+        return $"{unit} {num} of {total}";
     }
 
     public async Task UpdateStudentAsync(Guid studentId, UpdateStudentRequest request)
@@ -362,6 +419,20 @@ public class StudentService(
                 if (missingHomeworkCount < 0) missingHomeworkCount = 0;
             }
 
+            var recentAttendances = await _context.LessonAttendances
+                .Where(la => la.StudentId == s.Id)
+                .Include(la => la.Lesson)
+                .OrderByDescending(la => la.Lesson.Date)
+                .ThenByDescending(la => la.Lesson.StartTime)
+                .ToArrayAsync();
+
+            int consecutiveAbsences = 0;
+            foreach (var a in recentAttendances)
+            {
+                if (a.Status == Domain.Enums.AttendanceStatus.Absent) consecutiveAbsences++;
+                else break;
+            }
+
             var (total, avg) = await CalculateStudentPointsAsync(s.Id);
 
             result.Add(new StudentWatchlistItemModel
@@ -375,7 +446,9 @@ public class StudentService(
                 GradeCategory = GetGradeCategory(avg),
                 AbsenceCount = absenceCount,
                 TotalLessons = totalLessons,
-                MissingHomeworkCount = missingHomeworkCount
+                MissingHomeworkCount = missingHomeworkCount,
+                ConsecutiveAbsences = consecutiveAbsences,
+                AverageGrade = avg
             });
         }
 
@@ -440,6 +513,20 @@ public class StudentService(
                 if (missingHomeworkCount < 0) missingHomeworkCount = 0;
             }
 
+            var recentAttendances2 = await _context.LessonAttendances
+                .Where(la => la.StudentId == s.Id)
+                .Include(la => la.Lesson)
+                .OrderByDescending(la => la.Lesson.Date)
+                .ThenByDescending(la => la.Lesson.StartTime)
+                .ToArrayAsync();
+
+            int consecutiveAbsences2 = 0;
+            foreach (var a in recentAttendances2)
+            {
+                if (a.Status == Domain.Enums.AttendanceStatus.Absent) consecutiveAbsences2++;
+                else break;
+            }
+
             var (total, avg) = await CalculateStudentPointsAsync(s.Id);
 
             result.Add(new StudentWatchlistItemModel
@@ -453,7 +540,9 @@ public class StudentService(
                 GradeCategory = GetGradeCategory(avg),
                 AbsenceCount = absenceCount,
                 TotalLessons = totalLessons,
-                MissingHomeworkCount = missingHomeworkCount
+                MissingHomeworkCount = missingHomeworkCount,
+                ConsecutiveAbsences = consecutiveAbsences2,
+                AverageGrade = avg
             });
         }
 

@@ -1,0 +1,123 @@
+@inject TeacherReviewApiClient ReviewClient
+@inject ToastService Toast
+
+@if (_pending.Length > 0 && _currentIndex < _pending.Length)
+{
+    var item = _pending[_currentIndex];
+    var endTime = item.StartTime + item.Duration;
+    var timeStr = $"{item.StartTime.Hours:D2}:{item.StartTime.Minutes:D2} – {endTime.Hours:D2}:{endTime.Minutes:D2}";
+
+    <div class="modal show d-block modal-backdrop-review" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">
+                        <span class="bi bi-star me-2 text-warning"></span>Rate Your Teacher
+                    </h5>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-1">
+                        <strong>@item.TeacherName</strong>
+                    </p>
+                    <p class="text-muted small mb-3">
+                        @item.Date.ToString("dd MMM yyyy") | @timeStr
+                    </p>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Your rating</label>
+                        <div class="d-flex">
+                            @for (int i = 1; i <= 5; i++)
+                            {
+                                var star = i;
+                                <button class="star-btn @(star <= _selectedStars ? "active" : "")"
+                                        @onclick="() => _selectedStars = star"
+                                        title="@star star@(star > 1 ? "s" : "")">
+                                    ★
+                                </button>
+                            }
+                        </div>
+                        @if (_selectedStars > 0)
+                        {
+                            <small class="text-muted">@_selectedStars / 5</small>
+                        }
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label fw-semibold">Comment <span class="text-muted fw-normal">(optional)</span></label>
+                        <textarea class="form-control" rows="3" maxlength="500"
+                                  placeholder="Share your thoughts..."
+                                  @bind="_comment"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary btn-sm" @onclick="SkipAsync">Skip</button>
+                    <button class="btn btn-primary btn-sm" @onclick="SubmitAsync"
+                            disabled="@(_selectedStars == 0 || _isSubmitting)">
+                        @if (_isSubmitting)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1"></span>
+                        }
+                        Submit
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private PendingReviewModel[] _pending = [];
+    private int _currentIndex;
+    private int _selectedStars;
+    private string _comment = string.Empty;
+    private bool _isSubmitting;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _pending = await ReviewClient.GetPendingAsync();
+        }
+        catch { /* silently skip if endpoint fails */ }
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (_selectedStars == 0 || _currentIndex >= _pending.Length) return;
+
+        _isSubmitting = true;
+        try
+        {
+            var item = _pending[_currentIndex];
+            await ReviewClient.SubmitAsync(new SubmitTeacherReviewRequest
+            {
+                LessonId = item.LessonId,
+                TeacherId = item.TeacherId,
+                Stars = _selectedStars,
+                Comment = string.IsNullOrWhiteSpace(_comment) ? null : _comment.Trim()
+            });
+
+            MoveNext();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+
+    private void SkipAsync()
+    {
+        MoveNext();
+    }
+
+    private void MoveNext()
+    {
+        _currentIndex++;
+        _selectedStars = 0;
+        _comment = string.Empty;
+    }
+}

@@ -120,6 +120,27 @@ public class EmailService(IOptions<EmailSettings> options) : IEmailService
         await SendAsync(toEmail, $"Overdue Payment — {daysOverdue} Days", body);
     }
 
+    public async Task SendLowRatingNotificationAsync(string toEmail, string teacherName, int stars)
+    {
+        var body = $"""
+            <html><body style="font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:24px;">
+              <h2 style="color:#dc3545;">Anonymous Student Feedback</h2>
+              <p>Hello, <strong>{teacherName}</strong>!</p>
+              <p>A student has left an anonymous review after one of your recent lessons:</p>
+              <table style="border-collapse:collapse;width:100%;margin:16px 0;">
+                <tr>
+                  <td style="padding:10px;border:1px solid #e5e7eb;font-weight:bold;">Rating</td>
+                  <td style="padding:10px;border:1px solid #e5e7eb;">{stars} / 5 stars</td>
+                </tr>
+              </table>
+              <p>We encourage you to reflect on your recent lessons and consider how you can improve the student experience.</p>
+              <p style="color:#6b7280;font-size:0.875rem;">This review is anonymous. This email was sent automatically.</p>
+            </body></html>
+            """;
+
+        await SendAsync(toEmail, "Anonymous Student Review — Action May Be Needed", body);
+    }
+
     private async Task SendAsync(string toEmail, string subject, string body)
     {
         var message = new MimeMessage();

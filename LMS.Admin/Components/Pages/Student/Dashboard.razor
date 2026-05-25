@@ -7,6 +7,8 @@
 @inject ToastService Toast
 @using LMS.Domain.Enums
 
+<ReviewPrompt />
+
 <div class="container-fluid py-4">
     <h3 class="mb-4">
         <span class="bi bi-house-door me-2"></span>
@@ -88,7 +90,7 @@
                                         <h6 class="text-muted mb-1">Attendance</h6>
                                         <h3 class="mb-0">@_attendancePercentText</h3>
                                     </div>
-                                    <div class="text-warning" style="font-size: 2rem;">
+                                    <div class="text-warning stat-icon">
                                         <span class="bi bi-graph-up"></span>
                                     </div>
                                 </div>
@@ -113,7 +115,7 @@
                                             <h3 class="mb-0">—</h3>
                                         }
                                     </div>
-                                    <div class="text-success" style="font-size: 2rem;">
+                                    <div class="text-success stat-icon">
                                         <span class="bi bi-trophy"></span>
                                     </div>
                                 </div>
@@ -136,7 +138,7 @@
                                                 <small class="text-muted">@_ranking.FacultyName</small>
                                             }
                                         </div>
-                                        <div class="text-info" style="font-size: 2rem;">
+                                        <div class="text-info stat-icon">
                                             <span class="bi bi-award"></span>
                                         </div>
                                     </div>
@@ -176,13 +178,13 @@
                             }
                             else
                             {
-                                <div style="max-height:400px;overflow-y:auto;">
+                                <div class="scoreboard-scroll">
                                     <table class="table table-sm table-hover mb-0">
                                         <thead class="table-light sticky-top">
                                             <tr>
-                                                <th style="width:50px">#</th>
+                                                <th class="col-rank">#</th>
                                                 <th>Full Name</th>
-                                                <th class="text-end" style="width:80px">Points</th>
+                                                <th class="text-end col-pts">Points</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -199,7 +201,7 @@
                                                         }
                                                         @if (isMe)
                                                         {
-                                                            <span class="badge bg-warning text-dark ms-1" style="font-size:0.65rem;">You</span>
+                                                            <span class="badge bg-warning text-dark ms-1 badge-you">You</span>
                                                         }
                                                     </td>
                                                     <td class="text-end">@entry.TotalPoints</td>
@@ -227,13 +229,13 @@
                             </h5>
                         </div>
                         <div class="card-body p-0">
-                            <div style="max-height:400px;overflow-y:auto;">
+                            <div class="scoreboard-scroll">
                                 <table class="table table-sm table-hover mb-0">
                                     <thead class="table-light sticky-top">
                                         <tr>
-                                            <th style="width:50px">#</th>
+                                            <th class="col-rank">#</th>
                                             <th>Full Name</th>
-                                            <th class="text-end" style="width:80px">Points</th>
+                                            <th class="text-end col-pts">Points</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -250,7 +252,7 @@
                                                     }
                                                     @if (isMe)
                                                     {
-                                                        <span class="badge bg-warning text-dark ms-1" style="font-size:0.65rem;">You</span>
+                                                        <span class="badge bg-warning text-dark ms-1 badge-you">You</span>
                                                     }
                                                 </td>
                                                 <td class="text-end">@entry.TotalPoints</td>

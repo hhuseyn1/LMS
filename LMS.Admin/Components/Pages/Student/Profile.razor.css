@@ -1,0 +1,12 @@
+.file-input-hidden {
+    width: 0.1px;
+    height: 0.1px;
+}
+
+.profile-avatar-placeholder-hidden {
+    display: none;
+}
+
+.exam-file-cell {
+    min-width: 12rem;
+}

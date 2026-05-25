@@ -18,7 +18,9 @@ public static class LessonAttendanceExtensions
             Topic = attendance.Lesson.Topic,
             TeacherFullName = teacherFullName,
             Status = attendance.Status,
-            Mark = attendance.Mark
+            Mark = attendance.Mark,
+            StartTime = attendance.Lesson.StartTime,
+            Duration = attendance.Lesson.Duration
         };
     }
 }

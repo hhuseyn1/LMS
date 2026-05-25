@@ -14,9 +14,9 @@ public class GroupsController(IGroupService groupService) : BaseApiController
 
     [HttpGet]
     [Authorize(Roles = "Admin,Manager")]
-    public async Task<Page<GroupModel>> GetGroupsAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false)
+    public async Task<Page<GroupModel>> GetGroupsAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false, Guid? facultyId = null)
     {
-        return await _groupService.GetGroupsAsync(skip, take, filterBy, filterValue, orderBy, isDescending);
+        return await _groupService.GetGroupsAsync(skip, take, filterBy, filterValue, orderBy, isDescending, facultyId);
     }
 
     [HttpGet("{groupId}")]

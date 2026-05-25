@@ -21,8 +21,10 @@ public class Student : User
     public DateTime? GraduatedAt { get; set; }
 
     public bool IsFrozen { get; set; }
+    public bool IsOnAcademicLeave { get; set; }
 
     public ICollection<LessonAttendance> LessonAttendances { get; set; }
     public ICollection<ExamSubmission> ExamSubmissions { get; set; }
     public ICollection<PaymentSchedule> PaymentSchedules { get; set; } = [];
+    public ICollection<AcademicLeave> AcademicLeaves { get; set; } = [];
 }

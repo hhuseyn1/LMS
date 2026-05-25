@@ -28,6 +28,9 @@ public static class ServicesConfig
         services.AddScoped<IPaymentService, PaymentService>();
         services.AddScoped<IPaymentPlanTypeService, PaymentPlanTypeService>();
         services.AddScoped<ICouponService, CouponService>();
+        services.AddScoped<IAcademicLeaveService, AcademicLeaveService>();
+        services.AddScoped<IStudentCommentService, StudentCommentService>();
+        services.AddScoped<ITeacherReviewService, TeacherReviewService>();
         services.AddScoped<ITranscriptPdfService, TranscriptPdfService>();
         services.AddScoped<ISupportService, SupportService>();
         services.AddScoped<IAiCategorizationService, OpenAiCategorizationService>();

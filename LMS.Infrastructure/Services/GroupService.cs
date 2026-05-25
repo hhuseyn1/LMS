@@ -15,7 +15,7 @@ public class GroupService(
 {
     private readonly ApplicationDbContext _context = context;
 
-    public async Task<Page<GroupModel>> GetGroupsAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false)
+    public async Task<Page<GroupModel>> GetGroupsAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false, Guid? facultyId = null)
     {
         take = Math.Clamp(take, 0, AppConstants.MaxPageSize);
 
@@ -28,6 +28,9 @@ public class GroupService(
            .Include(group => group.Faculty)
            .AsNoTracking()
            .ApplyILikeFilter(filterBy, filterValue);
+
+        if (facultyId.HasValue)
+            query = query.Where(g => g.FacultyId == facultyId.Value);
 
         var count = await query.CountAsync();
 

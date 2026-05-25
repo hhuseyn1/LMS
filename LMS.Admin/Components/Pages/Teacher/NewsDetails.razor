@@ -27,8 +27,7 @@ else
         @if (!string.IsNullOrEmpty(_news.Banner))
         {
             <img src="@PhotoHelper.GetFullUrl(_news.Banner)"
-                 class="card-img-top"
-                 style="max-height: 400px; object-fit: cover;"
+                 class="card-img-top news-banner"
                  alt="@_news.Title" />
         }
         <div class="card-body">
@@ -50,7 +49,7 @@ else
 
             <hr />
 
-            <div class="card-text" style="white-space: pre-wrap; line-height: 1.8;">
+            <div class="card-text news-body">
                 @_news.Description
             </div>
         </div>

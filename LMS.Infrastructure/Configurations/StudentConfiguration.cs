@@ -13,6 +13,7 @@ public class StudentConfiguration : IEntityTypeConfiguration<Student>
         builder.HasIndex(student => student.Email).IsUnique();
 
         builder.Property(s => s.IsFrozen).HasDefaultValue(false);
+        builder.Property(s => s.IsOnAcademicLeave).HasDefaultValue(false);
 
         builder.HasOne(student => student.Group)
                .WithMany(group => group.Students)

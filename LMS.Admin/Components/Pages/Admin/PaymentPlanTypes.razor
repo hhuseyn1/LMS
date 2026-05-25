@@ -90,7 +90,7 @@
 
 @if (_showModal)
 {
-    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+    <div class="modal fade show d-block modal-overlay" tabindex="-1">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header">
@@ -120,6 +120,13 @@
                             @InstallmentPreview
                         </div>
                     </div>
+                    @if (_form.IntervalMonths > 0 && _form.TotalDurationMonths > 0 && _form.TotalDurationMonths < _form.IntervalMonths)
+                    {
+                        <div class="alert alert-warning py-2 small mt-2">
+                            <span class="bi bi-exclamation-triangle me-1"></span>
+                            Total duration cannot be less than the payment interval.
+                        </div>
+                    }
                     <div class="mb-3">
                         <label class="form-label">Discount (%)</label>
                         <input type="number" class="form-control" @bind="_form.DiscountPercentage" min="0" max="100" step="0.01" />
@@ -137,7 +144,7 @@
                 <div class="modal-footer">
                     <button class="btn btn-secondary" @onclick="CloseModal">Cancel</button>
                     <button class="btn btn-primary" @onclick="SaveAsync"
-                            disabled="@(_isSaving || string.IsNullOrWhiteSpace(_form.Name) || _form.IntervalMonths <= 0 || _form.TotalDurationMonths <= 0)">
+                            disabled="@(_isSaving || string.IsNullOrWhiteSpace(_form.Name) || _form.IntervalMonths <= 0 || _form.TotalDurationMonths <= 0 || _form.TotalDurationMonths < _form.IntervalMonths)">
                         @if (_isSaving)
                         {
                             <span class="spinner-border spinner-border-sm me-1"></span>
