@@ -10,17 +10,20 @@ using LMS.Infrastructure.Context;
 using LMS.Infrastructure.Extensions;
 using LMS.Infrastructure.Helpers;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace LMS.Infrastructure.Services;
 
 public class ExamService(
     ApplicationDbContext context,
     IFileStorageService fileStorage,
-    IEmailService emailService) : IExamService
+    IEmailService emailService,
+    ILogger<ExamService> logger) : IExamService
 {
     private readonly ApplicationDbContext _context = context;
     private readonly IFileStorageService _fileStorage = fileStorage;
     private readonly IEmailService _emailService = emailService;
+    private readonly ILogger<ExamService> _logger = logger;
 
     public async Task<Guid> CreateExamAsync(CreateExamRequest request, Guid createdByUserId)
     {
@@ -132,14 +135,24 @@ public class ExamService(
         {
             try
             {
+                _logger.LogInformation("Sending exam grade email to {Email} for submission {SubmissionId}",
+                    submission.Student.Email, submissionId);
+
                 await _emailService.SendExamGradeNotificationAsync(
                     submission.Student.Email,
                     $"{submission.Student.Name} {submission.Student.Surname}",
                     submission.Exam!.Title,
                     request.Grade,
                     request.TeacherNote);
+
+                _logger.LogInformation("Exam grade email sent successfully to {Email} for submission {SubmissionId}",
+                    submission.Student.Email, submissionId);
             }
-            catch { /* email is non-critical */ }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to send exam grade email to {Email} for submission {SubmissionId}. Error: {ErrorMessage}",
+                    submission.Student?.Email, submissionId, ex.Message);
+            }
         }
     }
 
@@ -366,6 +379,29 @@ public class ExamService(
         var submission = await _context.ExamSubmissions
             .FirstOrDefaultAsync(s => s.Id == submissionId)
             ?? throw new ExamSubmissionNotFoundException(submissionId);
+
+        if (!string.IsNullOrEmpty(submission.FilePath))
+            _fileStorage.Delete(submission.FilePath);
+
+        _context.ExamSubmissions.Remove(submission);
+        await _context.SaveChangesAsync();
+    }
+
+    public async Task DeleteMySubmissionAsync(Guid studentId, Guid submissionId)
+    {
+        var submission = await _context.ExamSubmissions
+            .Include(s => s.Exam)
+            .FirstOrDefaultAsync(s => s.Id == submissionId)
+            ?? throw new ExamSubmissionNotFoundException(submissionId);
+
+        if (submission.StudentId != studentId)
+            throw new ForbiddenException();
+
+        if (submission.Grade.HasValue)
+            throw new ParameterValidationException("Cannot delete a graded submission.");
+
+        if (submission.Exam is not null && DateTime.UtcNow > submission.Exam.Deadline)
+            throw new ParameterValidationException("The deadline has passed; you cannot delete your submission.");
 
         if (!string.IsNullOrEmpty(submission.FilePath))
             _fileStorage.Delete(submission.FilePath);

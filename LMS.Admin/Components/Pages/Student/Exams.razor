@@ -1,0 +1,341 @@
+@page "/Student/Exams"
+@attribute [Authorize(Roles = "Student")]
+@inject ExamApiClient ExamClient
+@inject IJSRuntime JS
+@inject ToastService Toast
+
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <h3 class="mb-0">
+            <span class="bi bi-journal-text me-2"></span>
+            My Exams
+        </h3>
+        <button class="btn btn-sm btn-outline-secondary" @onclick="LoadAsync" disabled="@_isLoading">
+            @if (_isLoading)
+            {
+                <span class="spinner-border spinner-border-sm me-1"></span>
+            }
+            Refresh
+        </button>
+    </div>
+
+    @if (_isLoading)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+    }
+    else if (_noGroup)
+    {
+        <div class="alert alert-info">
+            <span class="bi bi-info-circle me-2"></span>
+            Join a group to see exams assigned to your class.
+        </div>
+    }
+    else if (_examRows.Count == 0)
+    {
+        <div class="alert alert-info">
+            <span class="bi bi-info-circle me-2"></span>
+            No exams for your group yet.
+        </div>
+    }
+    else
+    {
+        <div class="card shadow-sm">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-striped align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Title</th>
+                                <th>Deadline</th>
+                                <th>Status</th>
+                                <th>Grade</th>
+                                <th>Guide</th>
+                                <th>Your file</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in _examRows)
+                            {
+                                var sub = row.Submission;
+                                var pastDeadline = row.Exam.IsPastDeadline;
+                                var graded = sub?.Grade.HasValue == true;
+                                <tr>
+                                    <td class="fw-semibold">@row.Exam.Title</td>
+                                    <td>
+                                        <span class="@(pastDeadline ? "text-danger" : "")">
+                                            @row.Exam.Deadline.ToString("dd.MM.yyyy")
+                                        </span>
+                                    </td>
+                                    <td>
+                                        @if (graded)
+                                        {
+                                            <span class="badge bg-success">Graded</span>
+                                        }
+                                        else if (sub is not null)
+                                        {
+                                            <span class="badge bg-info text-dark">Submitted</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-secondary">Not submitted</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        @if (sub?.Grade is { } g)
+                                        {
+                                            <span class="fw-bold fs-5 text-primary">@g</span>
+                                            <span class="text-muted">/ 12</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">—</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        @if (row.Exam.HasProjectGuide)
+                                        {
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-primary"
+                                                    @onclick="() => DownloadGuideAsync(row.Exam.Id)"
+                                                    disabled="@_downloadingGuideExamId.HasValue">
+                                                @if (_downloadingGuideExamId == row.Exam.Id)
+                                                {
+                                                    <span class="spinner-border spinner-border-sm"></span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="bi bi-download me-1"></span>
+                                                    <span>Download</span>
+                                                }
+                                            </button>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted">—</span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <div class="d-flex flex-column gap-1 exam-file-cell">
+                                            @if (sub is not null && !graded && !pastDeadline)
+                                            {
+                                                <div class="d-flex gap-1 align-items-center flex-wrap">
+                                                    <span class="badge bg-secondary">
+                                                        <span class="bi bi-file-earmark me-1"></span>
+                                                        Submitted @sub.SubmittedAt.ToString("dd.MM.yyyy HH:mm")
+                                                    </span>
+                                                    <button type="button"
+                                                            class="btn btn-sm btn-outline-danger"
+                                                            @onclick="() => DeleteSubmissionAsync(sub.Id)"
+                                                            disabled="@(_deletingSubmissionId == sub.Id)">
+                                                        @if (_deletingSubmissionId == sub.Id)
+                                                        {
+                                                            <span class="spinner-border spinner-border-sm"></span>
+                                                        }
+                                                        else
+                                                        {
+                                                            <span class="bi bi-trash"></span>
+                                                        }
+                                                    </button>
+                                                </div>
+                                            }
+                                            else if (sub is not null && graded)
+                                            {
+                                                <span class="text-muted small">
+                                                    <span class="bi bi-file-earmark-check me-1"></span>
+                                                    Submitted @sub.SubmittedAt.ToString("dd.MM.yyyy")
+                                                </span>
+                                            }
+                                            else if (sub is not null && pastDeadline)
+                                            {
+                                                <span class="text-muted small">
+                                                    <span class="bi bi-file-earmark me-1"></span>
+                                                    Submitted @sub.SubmittedAt.ToString("dd.MM.yyyy")
+                                                </span>
+                                            }
+
+                                            @if (!pastDeadline && !graded)
+                                            {
+                                                <InputFile OnChange="e => OnExamFileSelected(row.Exam.Id, e)"
+                                                           class="form-control form-control-sm"
+                                                           disabled="@(_submittingExamId == row.Exam.Id)" />
+                                                <button type="button"
+                                                        class="btn btn-sm btn-primary"
+                                                        @onclick="() => SubmitExamAsync(row.Exam.Id)"
+                                                        disabled="@(_submittingExamId == row.Exam.Id || !_pendingFiles.ContainsKey(row.Exam.Id))">
+                                                    @if (_submittingExamId == row.Exam.Id)
+                                                    {
+                                                        <span class="spinner-border spinner-border-sm me-1"></span>
+                                                    }
+                                                    @(sub is not null ? "Replace file" : "Upload")
+                                                </button>
+                                            }
+                                            else if (pastDeadline && sub is null)
+                                            {
+                                                <span class="text-danger small">
+                                                    <span class="bi bi-exclamation-circle me-1"></span>
+                                                    Deadline passed — not submitted.
+                                                </span>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private bool _isLoading = true;
+    private bool _noGroup;
+    private Guid? _downloadingGuideExamId;
+    private Guid? _submittingExamId;
+    private Guid? _deletingSubmissionId;
+    private readonly Dictionary<Guid, IBrowserFile> _pendingFiles = new();
+    private List<ExamRowModel> _examRows = new();
+
+    private sealed class ExamRowModel
+    {
+        public required ExamModel Exam { get; init; }
+        public ExamSubmissionModel? Submission { get; init; }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _isLoading = true;
+        _noGroup = false;
+        StateHasChanged();
+
+        try
+        {
+            var examsTask = ExamClient.GetExamsForStudentAsync(0, 50);
+            var subsTask = ExamClient.GetMyExamSubmissionsAsync(0, 50);
+            await Task.WhenAll(examsTask, subsTask);
+
+            var exams = (await examsTask).Items.ToList();
+            if (exams.Count == 0 && (await examsTask).Count == 0)
+            {
+                _noGroup = false;
+            }
+
+            var subsByExam = (await subsTask).Items
+                .GroupBy(s => s.ExamId)
+                .ToDictionary(g => g.Key, g => g.First());
+
+            _examRows = exams
+                .OrderBy(e => e.Deadline)
+                .Select(e => new ExamRowModel
+                {
+                    Exam = e,
+                    Submission = subsByExam.GetValueOrDefault(e.Id)
+                })
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+            _examRows = new();
+        }
+        finally
+        {
+            _isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private Task OnExamFileSelected(Guid examId, InputFileChangeEventArgs e)
+    {
+        _pendingFiles.Remove(examId);
+        if (e.FileCount > 0 && e.File is not null)
+            _pendingFiles[examId] = e.File;
+        return Task.CompletedTask;
+    }
+
+    private async Task SubmitExamAsync(Guid examId)
+    {
+        if (!_pendingFiles.TryGetValue(examId, out var file))
+        {
+            Toast.ShowWarning("Choose a file first.");
+            return;
+        }
+
+        _submittingExamId = examId;
+        StateHasChanged();
+
+        try
+        {
+            await using var stream = file.OpenReadStream(maxAllowedSize: AppConstants.MaxAttachmentBytes);
+            await ExamClient.SubmitExamAsync(examId, stream, file.Name, null);
+            Toast.ShowSuccess("Exam file submitted.");
+            _pendingFiles.Remove(examId);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _submittingExamId = null;
+            StateHasChanged();
+        }
+    }
+
+    private async Task DeleteSubmissionAsync(Guid submissionId)
+    {
+        _deletingSubmissionId = submissionId;
+        StateHasChanged();
+
+        try
+        {
+            await ExamClient.DeleteMySubmissionAsync(submissionId);
+            Toast.ShowSuccess("Submission deleted. You can now upload a new file.");
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _deletingSubmissionId = null;
+            StateHasChanged();
+        }
+    }
+
+    private async Task DownloadGuideAsync(Guid examId)
+    {
+        _downloadingGuideExamId = examId;
+        StateHasChanged();
+
+        try
+        {
+            var bytes = await ExamClient.DownloadExamGuideAsync(examId);
+            var base64 = Convert.ToBase64String(bytes);
+            var name = $"ExamGuide_{examId}.bin";
+            await JS.InvokeVoidAsync("downloadFile", name, base64, "application/octet-stream");
+            Toast.ShowSuccess("Download started.");
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _downloadingGuideExamId = null;
+            StateHasChanged();
+        }
+    }
+}

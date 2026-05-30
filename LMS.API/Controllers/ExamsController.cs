@@ -122,4 +122,11 @@ public class ExamsController(IExamService examService) : BaseApiController
     {
         await _examService.ResetExamSubmissionAsync(submissionId);
     }
+
+    [HttpDelete("MySubmissions/{submissionId:guid}")]
+    [Authorize(Roles = "Student")]
+    public async Task DeleteMySubmissionAsync(Guid submissionId)
+    {
+        await _examService.DeleteMySubmissionAsync(GetUserId(), submissionId);
+    }
 }

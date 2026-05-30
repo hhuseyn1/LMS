@@ -30,4 +30,6 @@ public interface IExamService
     Task<(Stream FileStream, string FileName)> DownloadExamSubmissionAsync(Guid submissionId, Guid userId);
 
     Task ResetExamSubmissionAsync(Guid submissionId);
+
+    Task DeleteMySubmissionAsync(Guid studentId, Guid submissionId);
 }
