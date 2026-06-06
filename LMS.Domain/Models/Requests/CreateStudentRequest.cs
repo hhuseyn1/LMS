@@ -16,6 +16,12 @@ public class CreateStudentRequest
     [JsonPropertyName("Password")]
     public string? Password { get; set; }
 
+    [JsonPropertyName("Patronymic")]
+    public string? Patronymic { get; set; }
+
+    [JsonPropertyName("PhoneNumber")]
+    public string? PhoneNumber { get; set; }
+
     [JsonPropertyName("GroupId")]
     public Guid? GroupId { get; set; }
 

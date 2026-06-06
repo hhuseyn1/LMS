@@ -14,5 +14,11 @@ public class CreateManagerRequest
     public string? Email { get; set; } 
 
     [JsonPropertyName("Password")]
-    public string? Password { get; set; } 
+    public string? Password { get; set; }
+
+    [JsonPropertyName("Patronymic")]
+    public string? Patronymic { get; set; }
+
+    [JsonPropertyName("PhoneNumber")]
+    public string? PhoneNumber { get; set; }
 }

@@ -1,0 +1,107 @@
+<!-- Graduation & Transcript -->
+<h5>Graduation &amp; Transcript</h5>
+
+@if (Student.GraduatedAt is { } graduatedAt)
+{
+    <p class="text-muted small mb-3">Graduation recorded (UTC): @graduatedAt.ToString("u")</p>
+}
+else
+{
+    <p class="text-muted small mb-3">Transcript is only available after graduation is recorded.</p>
+}
+
+<AuthorizeView Roles="Admin,Manager">
+    <Authorized>
+        <div class="d-flex flex-wrap gap-2 mb-4">
+            <button type="button"
+                    class="btn btn-outline-success"
+                    @onclick="OnRecordGraduation"
+                    disabled="@(Student.GraduatedAt.HasValue || IsGraduating || HasUnpaid)"
+                    title="@(HasUnpaid ? "Student has unpaid installments" : "Record graduation for this student")">
+                @if (IsGraduating) { <span class="spinner-border spinner-border-sm me-1"></span> }
+                <span class="bi bi-mortarboard me-1"></span>
+                Record graduation
+            </button>
+            @if (HasUnpaid)
+            {
+                <div class="alert alert-warning py-1 px-2 mb-0 small">
+                    <span class="bi bi-exclamation-triangle me-1"></span>
+                    Cannot graduate: student has unpaid installments.
+                </div>
+            }
+            <button type="button"
+                    class="btn btn-outline-primary"
+                    @onclick="OnDownloadTranscript"
+                    disabled="@(!Student.GraduatedAt.HasValue || IsDownloadingTranscript)"
+                    title="Download PDF transcript">
+                @if (IsDownloadingTranscript) { <span class="spinner-border spinner-border-sm me-1"></span> }
+                <span class="bi bi-file-earmark-pdf me-1"></span>
+                Download transcript
+            </button>
+        </div>
+    </Authorized>
+</AuthorizeView>
+
+<hr />
+
+<!-- Teacher Comments -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h5 class="mb-0">
+        <span class="bi bi-chat-left-text me-2"></span>Teacher comments
+    </h5>
+</div>
+
+<AuthorizeView Roles="Teacher">
+    <Authorized>
+        <div class="mb-3">
+            <textarea class="form-control mb-2" rows="3" placeholder="Write a comment about this student..."
+                      @bind:get="NewCommentContent" @bind:set="NewCommentContentChanged.InvokeAsync"
+                      maxlength="1000"></textarea>
+            <button class="btn btn-primary btn-sm" @onclick="OnAddComment" disabled="@IsAddingComment">
+                @if (IsAddingComment) { <span class="spinner-border spinner-border-sm me-1"></span> }
+                <span class="bi bi-plus me-1"></span>Add comment
+            </button>
+        </div>
+    </Authorized>
+</AuthorizeView>
+
+@if (Comments.Count == 0 && !IsLoadingComments)
+{
+    <p class="text-muted small">No comments yet.</p>
+}
+else if (IsLoadingComments)
+{
+    <div class="spinner-border spinner-border-sm text-secondary" role="status"></div>
+}
+else
+{
+    <div class="d-flex flex-column gap-2 mb-3">
+        @foreach (var c in Comments)
+        {
+            <div class="card border-0 bg-light">
+                <div class="card-body py-2 px-3">
+                    <div class="d-flex justify-content-between">
+                        <span class="fw-semibold small">@c.TeacherFullName</span>
+                        <small class="text-muted">@c.CreatedAt.ToString("dd MMM yyyy, HH:mm")</small>
+                    </div>
+                    <p class="mb-0 small mt-1">@c.Content</p>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public StudentModel Student { get; set; } = null!;
+    [Parameter] public bool IsGraduating { get; set; }
+    [Parameter] public bool IsDownloadingTranscript { get; set; }
+    [Parameter] public bool HasUnpaid { get; set; }
+    [Parameter] public EventCallback OnRecordGraduation { get; set; }
+    [Parameter] public EventCallback OnDownloadTranscript { get; set; }
+    [Parameter] public List<StudentCommentModel> Comments { get; set; } = [];
+    [Parameter] public bool IsLoadingComments { get; set; }
+    [Parameter] public bool IsAddingComment { get; set; }
+    [Parameter] public string NewCommentContent { get; set; } = string.Empty;
+    [Parameter] public EventCallback<string> NewCommentContentChanged { get; set; }
+    [Parameter] public EventCallback OnAddComment { get; set; }
+}

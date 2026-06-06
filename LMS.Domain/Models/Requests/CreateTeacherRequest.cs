@@ -18,4 +18,7 @@ public class CreateTeacherRequest
 
     [JsonPropertyName("Password")]
     public string? Password { get; set; }
+
+    [JsonPropertyName("PhoneNumber")]
+    public string? PhoneNumber { get; set; }
 }

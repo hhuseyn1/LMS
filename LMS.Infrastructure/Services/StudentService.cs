@@ -114,7 +114,9 @@ public class StudentService(
             Id = Guid.NewGuid(),
             GroupId = group.Id,
             Group = group,
-            GroupEnrolledAt = DateOnly.FromDateTime(DateTime.UtcNow)
+            GroupEnrolledAt = DateOnly.FromDateTime(DateTime.UtcNow),
+            Patronymic = string.IsNullOrWhiteSpace(request.Patronymic) ? null : request.Patronymic.Trim(),
+            PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber) ? null : request.PhoneNumber.Trim()
         };
 
         var basePrice = group.Faculty.BasePrice.Value;

@@ -1,0 +1,19 @@
+<Table TItem="StudentTableItem"
+       DataSource="DataSource"
+       OnClick="@(item => OnOpenStudent.InvokeAsync(item))">
+    <Columns>
+        <Column TItem="StudentTableItem" Key="FullName" Title="Full Name" IsSortable="true" />
+        <Column TItem="StudentTableItem" Key="Group" Title="Group" />
+        <Column TItem="StudentTableItem" Key="Name" Title="Name" IsSortable="true" />
+        <Column TItem="StudentTableItem" Key="Surname" Title="Surname" IsSortable="true" />
+        <Column TItem="StudentTableItem" Key="Patronymic" Title="Patronymic" />
+        <Column TItem="StudentTableItem" Key="PhoneNumber" Title="Phone" />
+        <Column TItem="StudentTableItem" Key="Email" Title="Email" IsSortable="true" />
+        <Column TItem="StudentTableItem" Key="Created" Title="Created" IsSortable="true" />
+    </Columns>
+</Table>
+
+@code {
+    [Parameter] public StudentTableDataSource? DataSource { get; set; }
+    [Parameter] public EventCallback<StudentTableItem> OnOpenStudent { get; set; }
+}

@@ -1,0 +1,93 @@
+<div class="mb-4">
+    <h5>Group name</h5>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+        @if (IsEditingName)
+        {
+            <input class="form-control d-inline w-auto"
+                   @bind:get="EditName"
+                   @bind:set="EditNameChanged.InvokeAsync" />
+            <button class="btn btn-sm btn-success" @onclick="OnSaveName" disabled="@IsSaving">
+                @if (IsSaving) { <span class="spinner-border spinner-border-sm me-1"></span> }
+                Save
+            </button>
+            <button class="btn btn-sm btn-secondary" @onclick="OnCancelEditName" disabled="@IsSaving">Cancel</button>
+        }
+        else
+        {
+            <h5 class="mb-0">@Group.Name</h5>
+            <button class="btn btn-sm btn-primary" @onclick="OnStartEditName">Edit</button>
+            <button class="btn btn-sm btn-danger" @onclick="OnDeleteGroup" disabled="@IsDeleting">
+                @if (IsDeleting) { <span class="spinner-border spinner-border-sm me-1"></span> }
+                Delete
+            </button>
+        }
+    </div>
+</div>
+
+<hr />
+
+<AuthorizeView Roles="Admin,Manager">
+    <Authorized>
+        <section>
+            <h5>Group settings</h5>
+            <div class="row g-3 align-items-end">
+                <div class="col-md-4">
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="groupIsDefault"
+                               @bind:get="SettingsIsDefault"
+                               @bind:set="SettingsIsDefaultChanged.InvokeAsync" />
+                        <label class="form-check-label" for="groupIsDefault">Default group</label>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="groupMaxStudent">Max students</label>
+                    <input id="groupMaxStudent" type="number" class="form-control" min="1"
+                           @bind:get="SettingsMaxStudent"
+                           @bind:set="SettingsMaxStudentChanged.InvokeAsync" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="groupFaculty">Faculty</label>
+                    <select id="groupFaculty" class="form-select"
+                            @bind:get="SettingsFacultyId"
+                            @bind:set="SettingsFacultyIdChanged.InvokeAsync">
+                        <option value="">-- No faculty --</option>
+                        @foreach (var f in Faculties)
+                        {
+                            <option value="@f.Id">@f.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <button type="button" class="btn btn-primary"
+                            @onclick="OnSaveGroupSettings"
+                            disabled="@IsSavingSettings">
+                        @if (IsSavingSettings) { <span class="spinner-border spinner-border-sm me-1"></span> }
+                        Save settings
+                    </button>
+                </div>
+            </div>
+        </section>
+    </Authorized>
+</AuthorizeView>
+
+@code {
+    [Parameter] public GroupModel Group { get; set; } = null!;
+    [Parameter] public bool IsEditingName { get; set; }
+    [Parameter] public string? EditName { get; set; }
+    [Parameter] public EventCallback<string?> EditNameChanged { get; set; }
+    [Parameter] public bool IsSaving { get; set; }
+    [Parameter] public bool IsDeleting { get; set; }
+    [Parameter] public bool IsSavingSettings { get; set; }
+    [Parameter] public bool SettingsIsDefault { get; set; }
+    [Parameter] public EventCallback<bool> SettingsIsDefaultChanged { get; set; }
+    [Parameter] public int SettingsMaxStudent { get; set; }
+    [Parameter] public EventCallback<int> SettingsMaxStudentChanged { get; set; }
+    [Parameter] public string? SettingsFacultyId { get; set; }
+    [Parameter] public EventCallback<string?> SettingsFacultyIdChanged { get; set; }
+    [Parameter] public List<FacultyModel> Faculties { get; set; } = [];
+    [Parameter] public EventCallback OnStartEditName { get; set; }
+    [Parameter] public EventCallback OnCancelEditName { get; set; }
+    [Parameter] public EventCallback OnSaveName { get; set; }
+    [Parameter] public EventCallback OnDeleteGroup { get; set; }
+    [Parameter] public EventCallback OnSaveGroupSettings { get; set; }
+}

@@ -3,10 +3,8 @@
 @attribute [Authorize(Roles = "Manager,Admin")]
 @inject LessonApiClient LessonsClient
 @inject GroupApiClient GroupsClient
-@inject TeacherApiClient TeachersClient
-@inject RoomApiClient RoomsClient
+@inject NavigationManager Navigation
 @inject ToastService Toast
-@implements IDisposable
 
 <div class="container-fluid py-4">
 
@@ -15,10 +13,6 @@
             <span class="bi bi-calendar3 me-2"></span>
             Lesson Calendar
         </h3>
-        <button class="btn btn-success" @onclick="OpenCreateForm" disabled="@(!CanLoad)">
-            <span class="bi bi-plus-circle me-1"></span>
-            Add lesson
-        </button>
     </div>
 
     <div class="card shadow-sm mb-4">
@@ -58,84 +52,20 @@
                     </button>
                 </div>
             </div>
+
+            @if (SelectedGroupId.HasValue && SelectedGroupId.Value != Guid.Empty)
+            {
+                <div class="alert alert-info d-flex align-items-center gap-2 mt-3 mb-0 py-2">
+                    <span class="bi bi-info-circle-fill me-1"></span>
+                    <span>Lessons are read-only. To manage lessons:</span>
+                    <a href="@($"{GetBasePrefix()}/Groups/{SelectedGroupId.Value}?tab=3")"
+                       class="alert-link fw-semibold text-nowrap">
+                        Group details →
+                    </a>
+                </div>
+            }
         </div>
     </div>
-
-    @if (_showCreateForm)
-    {
-        <div class="card shadow-sm mb-4">
-            <div class="card-header bg-white fw-semibold">
-                <span class="bi bi-plus-circle me-2"></span>
-                New lesson
-            </div>
-            <div class="card-body">
-                <EditForm Model="_newLesson" OnValidSubmit="CreateLesson">
-                    <div class="row g-3">
-                        <div class="col-md-3">
-                            <label class="form-label">Date</label>
-                            <InputDate @bind-Value="_newLesson.Date"
-                                       @bind-Value:after="OnRoomDependencyChanged"
-                                       class="form-control" />
-                        </div>
-                        <div class="col-md-2">
-                            <label class="form-label">Start (HH:mm)</label>
-                            <InputText @bind-Value="_startTimeText"
-                                       @bind-Value:after="OnRoomDependencyChanged"
-                                       class="form-control" />
-                        </div>
-                        <div class="col-md-2">
-                            <label class="form-label">Duration (HH:mm)</label>
-                            <InputText @bind-Value="_durationText"
-                                       @bind-Value:after="OnRoomDependencyChanged"
-                                       class="form-control" />
-                        </div>
-                        <div class="col-md-5">
-                            <label class="form-label">Room</label>
-                            <select class="form-select" @bind="_newLesson.RoomId">
-                                <option value="0">-- Select room --</option>
-                                @foreach (var availability in _roomAvailability)
-                                {
-                                    <option value="@availability.RoomId"
-                                            disabled="@(!availability.IsAvailable)"
-                                            title="@availability.ConflictReason">
-                                        @availability.RoomName@(availability.IsAvailable ? "" : " (busy)")
-                                    </option>
-                                }
-                            </select>
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label">Teacher</label>
-                            <InputText @bind-Value="_teacherSearch" class="form-control mb-1"
-                                       placeholder="Search teachers..." />
-                            <select class="form-select" @bind="_newLesson.MainTeacherId">
-                                <option value="">-- Select a teacher --</option>
-                                @foreach (var teacher in FilteredTeachers)
-                                {
-                                    <option value="@teacher.Id">@teacher.Name @teacher.Surname</option>
-                                }
-                            </select>
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label">Note (optional)</label>
-                            <InputText @bind-Value="_newLesson.Note" class="form-control" />
-                        </div>
-                    </div>
-                    <div class="mt-3 d-flex gap-2">
-                        <button type="submit" class="btn btn-success" disabled="@_isSaving">
-                            @if (_isSaving)
-                            {
-                                <span class="spinner-border spinner-border-sm me-1"></span>
-                            }
-                            @(_isSaving ? "Creating..." : "Create lesson")
-                        </button>
-                        <button type="button" class="btn btn-outline-secondary" @onclick="CloseCreateForm" disabled="@_isSaving">
-                            Cancel
-                        </button>
-                    </div>
-                </EditForm>
-            </div>
-        </div>
-    }
 
     @if (_lessons is null)
     {
@@ -179,7 +109,7 @@
                                 <th>Room</th>
                                 <th>Teacher</th>
                                 <th>Status</th>
-                                <th class="col-action"></th>
+                                <th></th>
                             </tr>
                         </thead>
                         <tbody>
@@ -210,36 +140,11 @@
                                         }
                                     </td>
                                     <td>
-                                        @if (!lesson.IsCancelled)
-                                        {
-                                            <button class="btn btn-sm btn-outline-danger"
-                                                    @onclick="() => CancelLesson(lesson)"
-                                                    disabled="@(_processingLessonId == lesson.Id)">
-                                                @if (_processingLessonId == lesson.Id)
-                                                {
-                                                    <span class="spinner-border spinner-border-sm"></span>
-                                                }
-                                                else
-                                                {
-                                                    <span>Cancel</span>
-                                                }
-                                            </button>
-                                        }
-                                        else
-                                        {
-                                            <button class="btn btn-sm btn-outline-success"
-                                                    @onclick="() => UncancelLesson(lesson)"
-                                                    disabled="@(_processingLessonId == lesson.Id)">
-                                                @if (_processingLessonId == lesson.Id)
-                                                {
-                                                    <span class="spinner-border spinner-border-sm"></span>
-                                                }
-                                                else
-                                                {
-                                                    <span>Restore</span>
-                                                }
-                                            </button>
-                                        }
+                                        <a href="@($"{GetBasePrefix()}/Groups/{lesson.GroupId}?tab=3")"
+                                           class="btn btn-sm btn-outline-secondary"
+                                           title="Open in group">
+                                            <span class="bi bi-arrow-right"></span>
+                                        </a>
                                     </td>
                                 </tr>
                             }
@@ -255,8 +160,6 @@
 @code {
     private LessonModel[]? _lessons;
     private List<GroupModel> _groups = new();
-    private List<TeacherModel> _teachers = new();
-    private List<RoomModel> _rooms = new();
 
     private Guid? SelectedGroupId { get; set; }
 
@@ -267,44 +170,25 @@
 
     private bool CanLoad => SelectedGroupId.HasValue && SelectedGroupId.Value != Guid.Empty;
 
-    private OverrideLessonRequest _newLesson = new();
-    private bool _showCreateForm;
-    private bool _isSaving;
     private bool _isLoadingLessons;
-    private Guid? _processingLessonId;
-
-    private string _startTimeText = "09:00";
-    private string _durationText = "01:20";
-
     private string _groupSearch = "";
-    private string _teacherSearch = "";
 
-    private RoomAvailabilityModel[] _roomAvailability = Array.Empty<RoomAvailabilityModel>();
-    private CancellationTokenSource? _availabilityCts;
+    private IEnumerable<GroupModel> FilteredGroups =>
+        string.IsNullOrWhiteSpace(_groupSearch)
+            ? _groups
+            : _groups.Where(group => (group.Name ?? "").Contains(_groupSearch, StringComparison.OrdinalIgnoreCase));
+
+    private string GetRowClass(LessonModel lesson) => lesson.IsCancelled ? "table-danger" : "";
+
+    private string GetBasePrefix() =>
+        Navigation.Uri.Contains("/Manager/", StringComparison.OrdinalIgnoreCase) ? "/Manager" : "/Admin";
 
     protected override async Task OnInitializedAsync()
     {
         try
         {
-            var groupsTask = GroupsClient.GetGroupsAsync(skip: 0, take: 15);
-            var teachersTask = TeachersClient.GetTeachersAsync(skip: 0, take: 15);
-            var roomsTask = RoomsClient.GetRoomsAsync();
-
-            await Task.WhenAll(groupsTask, teachersTask, roomsTask);
-
-            _groups = (await groupsTask).Items.ToList();
-            _teachers = (await teachersTask).Items.ToList();
-            _rooms = (await roomsTask).ToList();
-
-            _roomAvailability = _rooms
-                .Where(room => room.IsAvailable)
-                .Select(room => new RoomAvailabilityModel
-                {
-                    RoomId = room.Id,
-                    RoomName = room.Name,
-                    IsAvailable = true,
-                })
-                .ToArray();
+            var page = await GroupsClient.GetGroupsAsync(skip: 0, take: 15);
+            _groups = page.Items.ToList();
         }
         catch (Exception ex)
         {
@@ -339,256 +223,5 @@
         {
             _isLoadingLessons = false;
         }
-    }
-
-    private async Task CancelLesson(LessonModel lesson)
-    {
-        _processingLessonId = lesson.Id;
-
-        try
-        {
-            var req = new OverrideLessonRequest
-            {
-                LessonId = lesson.Id,
-                GroupId = lesson.GroupId,
-                Date = lesson.Date,
-                StartTime = lesson.StartTime,
-                Duration = lesson.Duration,
-                RoomId = lesson.RoomId,
-                MainTeacherId = lesson.MainTeacherId,
-                SubstituteTeacherId = lesson.SubstituteTeacherId,
-                IsCancelled = true,
-                Note = lesson.Note
-            };
-
-            await LessonsClient.OverrideLessonAsync(req);
-            Toast.ShowSuccess("Lesson cancelled.");
-            await LoadLessons();
-        }
-        catch (Exception ex)
-        {
-            Toast.ShowError(ex.Message);
-        }
-        finally
-        {
-            _processingLessonId = null;
-        }
-    }
-
-    private async Task UncancelLesson(LessonModel lesson)
-    {
-        _processingLessonId = lesson.Id;
-
-        try
-        {
-            var req = new OverrideLessonRequest
-            {
-                LessonId = lesson.Id,
-                GroupId = lesson.GroupId,
-                Date = lesson.Date,
-                StartTime = lesson.StartTime,
-                Duration = lesson.Duration,
-                RoomId = lesson.RoomId,
-                MainTeacherId = lesson.MainTeacherId,
-                SubstituteTeacherId = lesson.SubstituteTeacherId,
-                IsCancelled = false,
-                Note = lesson.Note
-            };
-
-            await LessonsClient.OverrideLessonAsync(req);
-            Toast.ShowSuccess("Lesson restored.");
-            await LoadLessons();
-        }
-        catch (Exception ex)
-        {
-            Toast.ShowError(ex.Message);
-        }
-        finally
-        {
-            _processingLessonId = null;
-        }
-    }
-
-    private IEnumerable<GroupModel> FilteredGroups =>
-        string.IsNullOrWhiteSpace(_groupSearch)
-            ? _groups
-            : _groups.Where(group => (group.Name ?? "").Contains(_groupSearch, StringComparison.OrdinalIgnoreCase));
-
-    private IEnumerable<TeacherModel> FilteredTeachers =>
-        string.IsNullOrWhiteSpace(_teacherSearch)
-            ? _teachers
-            : _teachers.Where(teacher => $"{teacher.Name} {teacher.Surname}".Contains(_teacherSearch, StringComparison.OrdinalIgnoreCase));
-
-    private string GetRowClass(LessonModel lesson) => lesson.IsCancelled ? "table-danger" : "";
-
-    private void OpenCreateForm()
-    {
-        if (!CanLoad)
-        {
-            Toast.ShowWarning("Select a group first.");
-            return;
-        }
-
-        _showCreateForm = true;
-
-        _newLesson = new OverrideLessonRequest
-        {
-            LessonId = null,
-            GroupId = SelectedGroupId!.Value,
-            Date = From,
-            StartTime = new TimeSpan(19, 0, 0),
-            Duration = TimeSpan.FromHours(2),
-            IsCancelled = false,
-            RoomId = 0,
-            MainTeacherId = Guid.Empty
-        };
-
-        _startTimeText = "09:00";
-        _durationText = "01:20";
-        _teacherSearch = "";
-
-        _ = ScheduleRoomAvailabilityRefresh();
-    }
-
-    private void CloseCreateForm()
-    {
-        _showCreateForm = false;
-    }
-
-    private async Task CreateLesson()
-    {
-        if (!CanLoad)
-        {
-            Toast.ShowWarning("No group selected.");
-            return;
-        }
-
-        if (!TimeSpan.TryParse(_startTimeText, out var start))
-        {
-            Toast.ShowWarning("Start time format is invalid (use HH:mm).");
-            return;
-        }
-
-        if (!TimeSpan.TryParse(_durationText, out var dur))
-        {
-            Toast.ShowWarning("Duration format is invalid (use HH:mm).");
-            return;
-        }
-
-        if (_newLesson.GroupId == Guid.Empty)
-        {
-            Toast.ShowWarning("No group selected.");
-            return;
-        }
-
-        if (_newLesson.MainTeacherId == Guid.Empty)
-        {
-            Toast.ShowWarning("No teacher selected.");
-            return;
-        }
-
-        if (_newLesson.RoomId <= 0)
-        {
-            Toast.ShowWarning("Room is not available.");
-            return;
-        }
-
-        var selectedRoom = _rooms.FirstOrDefault(room => room.Id == _newLesson.RoomId);
-        if (selectedRoom is null)
-        {
-            Toast.ShowWarning("Selected room was not found.");
-            return;
-        }
-
-        if (!selectedRoom.IsAvailable)
-        {
-            Toast.ShowWarning("This room is currently disabled.");
-            return;
-        }
-
-        _newLesson.StartTime = start;
-        _newLesson.Duration = dur;
-
-        _isSaving = true;
-
-        try
-        {
-            await LessonsClient.OverrideLessonAsync(_newLesson);
-            Toast.ShowSuccess("Lesson created.");
-            _showCreateForm = false;
-            await LoadLessons();
-        }
-        catch (Exception ex)
-        {
-            Toast.ShowError(ex.Message);
-        }
-        finally
-        {
-            _isSaving = false;
-        }
-    }
-
-    private void OnRoomDependencyChanged()
-    {
-        _ = ScheduleRoomAvailabilityRefresh();
-    }
-
-    private async Task ScheduleRoomAvailabilityRefresh()
-    {
-        _availabilityCts?.Cancel();
-        _availabilityCts?.Dispose();
-        _availabilityCts = new CancellationTokenSource();
-        var token = _availabilityCts.Token;
-
-        try
-        {
-            await Task.Delay(300, token);
-            await RefreshRoomAvailabilityAsync(token);
-        }
-        catch (TaskCanceledException)
-        {
-        }
-    }
-
-    private async Task RefreshRoomAvailabilityAsync(CancellationToken cancellationToken)
-    {
-        if (!TimeSpan.TryParse(_startTimeText, out var startTime) ||
-            !TimeSpan.TryParse(_durationText, out var duration) ||
-            duration <= TimeSpan.Zero)
-        {
-            return;
-        }
-
-        try
-        {
-            var availability = await RoomsClient.GetRoomsAvailabilityAsync(
-                _newLesson.Date,
-                startTime,
-                (int)duration.TotalMinutes,
-                cancellationToken);
-
-            _roomAvailability = availability;
-
-            if (_newLesson.RoomId != 0 &&
-                _roomAvailability.FirstOrDefault(room => room.RoomId == _newLesson.RoomId) is { IsAvailable: false })
-            {
-                _newLesson.RoomId = 0;
-            }
-
-            StateHasChanged();
-        }
-        catch (TaskCanceledException)
-        {
-        }
-        catch (Exception ex)
-        {
-            Toast.ShowError(ex.Message);
-        }
-    }
-
-    public void Dispose()
-    {
-        _availabilityCts?.Cancel();
-        _availabilityCts?.Dispose();
     }
 }

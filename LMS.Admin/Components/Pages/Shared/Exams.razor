@@ -7,6 +7,7 @@
 @inject ExamApiClient ExamApiClient
 @inject AuthenticationStateProvider AuthStateProvider
 @inject ToastService Toast
+@inject IJSRuntime JS
 
 <h3>Exams</h3>
 
@@ -115,7 +116,7 @@ else
                                     <tr>
                                         <th>Title</th>
                                         <th>Deadline</th>
-                                        <th>Guide</th>
+                                        <th>Guide file</th>
                                         <th></th>
                                     </tr>
                                 </thead>
@@ -125,7 +126,29 @@ else
                                         <tr class="@(_selectedExamId == e.Id ? "table-primary" : "")">
                                             <td>@e.Title</td>
                                             <td>@e.Deadline.ToString("dd.MM.yyyy")</td>
-                                            <td>@(e.HasProjectGuide ? "Yes" : "No")</td>
+                                            <td>
+                                                @if (e.HasProjectGuide)
+                                                {
+                                                    <button type="button"
+                                                            class="btn btn-sm btn-outline-secondary"
+                                                            @onclick="() => DownloadGuideAsync(e.Id)"
+                                                            disabled="@(_downloadingGuideId == e.Id)">
+                                                        @if (_downloadingGuideId == e.Id)
+                                                        {
+                                                            <span class="spinner-border spinner-border-sm"></span>
+                                                        }
+                                                        else
+                                                        {
+                                                            <span class="bi bi-download me-1"></span>
+                                                        }
+                                                        Guide
+                                                    </button>
+                                                }
+                                                else
+                                                {
+                                                    <span class="text-muted">—</span>
+                                                }
+                                            </td>
                                             <td>
                                                 <button type="button"
                                                         class="btn btn-sm btn-outline-primary"
@@ -191,6 +214,7 @@ else
                                         <tr>
                                             <th>Student</th>
                                             <th>Submitted</th>
+                                            <th>File</th>
                                             <th>Grade</th>
                                             <th>Teacher note</th>
                                             <th></th>
@@ -201,7 +225,22 @@ else
                                         {
                                             <tr>
                                                 <td>@submission.StudentFullName</td>
-                                                <td>@submission.SubmittedAt.ToString("g")</td>
+                                                <td>@submission.SubmittedAt.ToString("dd.MM.yyyy HH:mm")</td>
+                                                <td>
+                                                    <button type="button"
+                                                            class="btn btn-sm btn-outline-secondary"
+                                                            @onclick="() => DownloadSubmissionAsync(submission.Id)"
+                                                            disabled="@(_downloadingSubmissionId == submission.Id)">
+                                                        @if (_downloadingSubmissionId == submission.Id)
+                                                        {
+                                                            <span class="spinner-border spinner-border-sm"></span>
+                                                        }
+                                                        else
+                                                        {
+                                                            <span class="bi bi-file-earmark-arrow-down"></span>
+                                                        }
+                                                    </button>
+                                                </td>
                                                 <td class="col-grade">
                                                     <AuthorizeView Roles="Teacher">
                                                         <Authorized Context="__">
@@ -282,6 +321,9 @@ else
     private DateOnly _createDeadlineDate = DateOnly.FromDateTime(DateTime.Today.AddDays(7));
 
     private IBrowserFile? _guideFile;
+
+    private Guid? _downloadingGuideId;
+    private Guid? _downloadingSubmissionId;
 
     private readonly Dictionary<Guid, int> _gradeInputs = new();
     private readonly Dictionary<Guid, string?> _teacherNotes = new();
@@ -453,6 +495,48 @@ else
         finally
         {
             _isUploadingGuide = false;
+        }
+    }
+
+    private async Task DownloadGuideAsync(Guid examId)
+    {
+        _downloadingGuideId = examId;
+        StateHasChanged();
+        try
+        {
+            var bytes = await ExamApiClient.DownloadExamGuideAsync(examId);
+            var base64 = Convert.ToBase64String(bytes);
+            await JS.InvokeVoidAsync("downloadFile", $"ExamGuide_{examId}.bin", base64, "application/octet-stream");
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _downloadingGuideId = null;
+            StateHasChanged();
+        }
+    }
+
+    private async Task DownloadSubmissionAsync(Guid submissionId)
+    {
+        _downloadingSubmissionId = submissionId;
+        StateHasChanged();
+        try
+        {
+            var bytes = await ExamApiClient.DownloadSubmissionFileAsync(submissionId);
+            var base64 = Convert.ToBase64String(bytes);
+            await JS.InvokeVoidAsync("downloadFile", $"Submission_{submissionId}.bin", base64, "application/octet-stream");
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _downloadingSubmissionId = null;
+            StateHasChanged();
         }
     }
 

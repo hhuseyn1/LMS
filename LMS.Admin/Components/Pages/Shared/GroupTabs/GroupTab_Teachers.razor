@@ -1,0 +1,33 @@
+@if (Group.Teachers is not null && Group.Teachers.Any())
+{
+    <ul class="list-group list-group-flush mb-2">
+        @foreach (var t in Group.Teachers)
+        {
+            <li class="list-group-item d-flex justify-content-between align-items-center">
+                <span>@t.Name @t.Surname</span>
+                <button class="btn btn-sm btn-outline-danger"
+                        @onclick="() => OnRemoveTeacher.InvokeAsync(t.Id)"
+                        disabled="@(RemovingTeacherId == t.Id)">
+                    @if (RemovingTeacherId == t.Id)
+                    {
+                        <span class="spinner-border spinner-border-sm"></span>
+                    }
+                    else
+                    {
+                        <span>Remove</span>
+                    }
+                </button>
+            </li>
+        }
+    </ul>
+}
+else
+{
+    <p class="text-muted">No teachers assigned.</p>
+}
+
+@code {
+    [Parameter] public GroupModel Group { get; set; } = null!;
+    [Parameter] public Guid? RemovingTeacherId { get; set; }
+    [Parameter] public EventCallback<Guid> OnRemoveTeacher { get; set; }
+}

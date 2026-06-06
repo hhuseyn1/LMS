@@ -200,6 +200,18 @@ public class ExamApiClient
         }
     }
 
+    public async Task<byte[]> DownloadSubmissionFileAsync(Guid submissionId)
+    {
+        var uri = $"/Api/V1.0/Exams/Submissions/{submissionId}/File";
+        var response = await _http.GetAsync(uri);
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions);
+            throw new ApiRequestException(error?.Message);
+        }
+        return await response.Content.ReadAsByteArrayAsync();
+    }
+
     public async Task DeleteMySubmissionAsync(Guid submissionId)
     {
         var uri = $"/Api/V1.0/Exams/MySubmissions/{submissionId}";

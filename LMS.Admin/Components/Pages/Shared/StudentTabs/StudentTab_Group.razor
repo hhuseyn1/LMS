@@ -1,0 +1,153 @@
+<h5>Group</h5>
+
+<div class="mb-2">
+    <label class="form-label">Current group</label>
+    <p class="form-control-plaintext">@(Student.GroupName ?? "No group")</p>
+</div>
+
+<div class="row mb-3">
+    <div class="col-md-8">
+        <label class="form-label">Change group</label>
+        <select class="form-select" @bind:get="SelectedGroupIdToAssign" @bind:set="SelectedGroupIdToAssignChanged.InvokeAsync">
+            <option value="">-- select group --</option>
+            @foreach (var g in AllGroups)
+            {
+                <option value="@g.Id">@g.Name</option>
+            }
+        </select>
+    </div>
+    <div class="col-md-4 d-flex align-items-end">
+        <button class="btn btn-outline-primary w-100"
+                @onclick="OnAssignToGroup"
+                disabled="@(string.IsNullOrWhiteSpace(SelectedGroupIdToAssign) || IsAssigning)">
+            @if (IsAssigning) { <span class="spinner-border spinner-border-sm me-1"></span> }
+            Assign
+        </button>
+    </div>
+</div>
+
+<div class="mb-4">
+    <button class="btn btn-outline-danger"
+            @onclick="OnRemoveFromGroup"
+            disabled="@(Student.GroupId == null || IsRemovingFromGroup)">
+        @if (IsRemovingFromGroup) { <span class="spinner-border spinner-border-sm me-1"></span> }
+        Remove from group
+    </button>
+</div>
+
+<hr />
+
+<!-- Academic Leave -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h5 class="mb-0">
+        <span class="bi bi-calendar2-x me-2"></span>Academic leave
+    </h5>
+    <div class="d-flex gap-2">
+        @if (Student.IsOnAcademicLeave)
+        {
+            <span class="badge bg-warning text-dark fs-6">
+                <span class="bi bi-calendar2-x me-1"></span>On academic leave
+            </span>
+            <button class="btn btn-sm btn-success" @onclick="OnEndLeave" disabled="@IsLeaveProcessing">
+                @if (IsLeaveProcessing) { <span class="spinner-border spinner-border-sm me-1"></span> }
+                End
+            </button>
+        }
+        else
+        {
+            <button class="btn btn-sm btn-warning" @onclick="ToggleGrantLeaveForm" disabled="@IsLeaveProcessing">
+                <span class="bi bi-calendar2-plus me-1"></span>Grant academic leave
+            </button>
+        }
+    </div>
+</div>
+
+@if (ShowGrantLeaveForm)
+{
+    <div class="card mb-3 border-warning">
+        <div class="card-header bg-warning text-dark">Grant academic leave</div>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Start date <span class="text-danger">*</span></label>
+                    <input type="date" class="form-control" @bind:get="LeaveStartDate" @bind:set="LeaveStartDateChanged.InvokeAsync" />
+                </div>
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">End date <span class="text-muted small">(optional)</span></label>
+                    <input type="date" class="form-control" @bind:get="LeaveEndDate" @bind:set="LeaveEndDateChanged.InvokeAsync" />
+                </div>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Reason</label>
+                <textarea class="form-control" rows="2" placeholder="Reason for academic leave..."
+                          @bind:get="LeaveReason" @bind:set="LeaveReasonChanged.InvokeAsync"></textarea>
+            </div>
+            <div class="d-flex gap-2">
+                <button class="btn btn-warning" @onclick="OnGrantLeave" disabled="@IsLeaveProcessing">
+                    @if (IsLeaveProcessing) { <span class="spinner-border spinner-border-sm me-1"></span> }
+                    Confirm
+                </button>
+                <button class="btn btn-secondary" @onclick="ToggleGrantLeaveForm">Cancel</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (AcademicLeaves.Count > 0)
+{
+    <table class="table table-sm table-bordered mb-3">
+        <thead class="table-light">
+            <tr>
+                <th>Start</th>
+                <th>End</th>
+                <th>Reason</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var leave in AcademicLeaves)
+            {
+                <tr>
+                    <td>@leave.StartDate.ToString("dd.MM.yyyy")</td>
+                    <td>@(leave.EndDate?.ToString("dd.MM.yyyy") ?? "—")</td>
+                    <td>@(leave.Reason ?? "—")</td>
+                    <td>
+                        @if (leave.IsActive)
+                        {
+                            <span class="badge bg-warning text-dark">Active</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-secondary">Ended</span>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    [Parameter] public StudentModel Student { get; set; } = null!;
+    [Parameter] public List<GroupModel> AllGroups { get; set; } = [];
+    [Parameter] public string? SelectedGroupIdToAssign { get; set; }
+    [Parameter] public EventCallback<string?> SelectedGroupIdToAssignChanged { get; set; }
+    [Parameter] public bool IsAssigning { get; set; }
+    [Parameter] public bool IsRemovingFromGroup { get; set; }
+    [Parameter] public List<AcademicLeaveModel> AcademicLeaves { get; set; } = [];
+    [Parameter] public bool IsLeaveProcessing { get; set; }
+    [Parameter] public bool ShowGrantLeaveForm { get; set; }
+    [Parameter] public EventCallback<bool> ShowGrantLeaveFormChanged { get; set; }
+    [Parameter] public DateOnly LeaveStartDate { get; set; }
+    [Parameter] public EventCallback<DateOnly> LeaveStartDateChanged { get; set; }
+    [Parameter] public DateOnly? LeaveEndDate { get; set; }
+    [Parameter] public EventCallback<DateOnly?> LeaveEndDateChanged { get; set; }
+    [Parameter] public string? LeaveReason { get; set; }
+    [Parameter] public EventCallback<string?> LeaveReasonChanged { get; set; }
+    [Parameter] public EventCallback OnAssignToGroup { get; set; }
+    [Parameter] public EventCallback OnRemoveFromGroup { get; set; }
+    [Parameter] public EventCallback OnGrantLeave { get; set; }
+    [Parameter] public EventCallback OnEndLeave { get; set; }
+
+    private Task ToggleGrantLeaveForm() => ShowGrantLeaveFormChanged.InvokeAsync(!ShowGrantLeaveForm);
+}

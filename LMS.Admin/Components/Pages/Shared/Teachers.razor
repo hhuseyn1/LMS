@@ -1,4 +1,4 @@
-﻿@page "/Admin/Teachers"
+@page "/Admin/Teachers"
 @page "/Manager/Teachers"
 @attribute [Authorize(Roles = "Admin,Manager")]
 @inject NavigationManager Navigation
@@ -36,24 +36,38 @@
             <h5 class="card-title">New teacher</h5>
 
             <div class="row">
-                <div class="col-md-6 mb-2">
-                    <label class="form-label">Name</label>
+                <div class="col-md-4 mb-2">
+                    <label class="form-label">Name <span class="text-danger">*</span></label>
                     <input class="form-control" @bind="createName" />
                 </div>
-                <div class="col-md-6 mb-2">
-                    <label class="form-label">Surname</label>
+                <div class="col-md-4 mb-2">
+                    <label class="form-label">Surname <span class="text-danger">*</span></label>
                     <input class="form-control" @bind="createSurname" />
+                </div>
+                <div class="col-md-4 mb-2">
+                    <label class="form-label">Patronymic</label>
+                    <input class="form-control" @bind="createPatronymic" />
                 </div>
             </div>
 
             <div class="mb-2">
-                <label class="form-label">Email</label>
+                <label class="form-label">Phone</label>
+                <input class="form-control" @bind="createPhone" placeholder="+994..." />
+            </div>
+
+            <div class="mb-2">
+                <label class="form-label">Email <span class="text-danger">*</span></label>
                 <input class="form-control" @bind="createEmail" type="email" />
             </div>
 
             <div class="mb-2">
-                <label class="form-label">Password</label>
-                <input class="form-control" @bind="createPassword" type="password" />
+                <label class="form-label">Password <span class="text-danger">*</span></label>
+                <div class="input-group">
+                    <input class="form-control" type="@(_showCreatePassword ? "text" : "password")" @bind="createPassword" />
+                    <button type="button" class="btn btn-outline-secondary" @onclick="() => _showCreatePassword = !_showCreatePassword" tabindex="-1">
+                        <span class="bi @(_showCreatePassword ? "bi-eye-slash" : "bi-eye")"></span>
+                    </button>
+                </div>
             </div>
 
             <div>
@@ -94,8 +108,11 @@
     private bool showCreateForm;
     private string? createName;
     private string? createSurname;
+    private string? createPatronymic;
+    private string? createPhone;
     private string? createEmail;
     private string? createPassword;
+    private bool _showCreatePassword;
 
     private string? teacherSearch;
 
@@ -114,15 +131,19 @@
     {
         showCreateForm = !showCreateForm;
         if (showCreateForm)
-        {
-            createName = createSurname = createEmail = createPassword = null;
-        }
+            ResetForm();
     }
 
     private void CancelCreate()
     {
         showCreateForm = false;
-        createName = createSurname = createEmail = createPassword = null;
+        ResetForm();
+    }
+
+    private void ResetForm()
+    {
+        createName = createSurname = createPatronymic = createPhone = createEmail = createPassword = null;
+        _showCreatePassword = false;
     }
 
     private async Task CreateTeacherAsync()
@@ -138,6 +159,8 @@
             {
                 Name = createName!,
                 Surname = createSurname!,
+                Patronymic = string.IsNullOrWhiteSpace(createPatronymic) ? null : createPatronymic,
+                PhoneNumber = string.IsNullOrWhiteSpace(createPhone) ? null : createPhone,
                 Email = createEmail!,
                 Password = createPassword!
             };
@@ -147,7 +170,7 @@
             Toast.ShowSuccess($"Teacher created: {createName} {createSurname}");
 
             showCreateForm = false;
-            createName = createSurname = createEmail = createPassword = null;
+            ResetForm();
             _dataSource = new TeacherTableDataSource(TeacherApiClient, teacherSearch);
         }
         catch (Exception ex)

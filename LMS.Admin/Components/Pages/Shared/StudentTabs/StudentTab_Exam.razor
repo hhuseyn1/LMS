@@ -1,0 +1,124 @@
+<h5>Exams (read-only)</h5>
+<p class="text-muted small">Exam activity for this student's current group. Only the student can submit work from their own profile.</p>
+
+@if (Student.GroupId is null)
+{
+    <p class="text-muted mb-0">No group assigned — no exams to show.</p>
+}
+else if (IsLoadingStudentExams)
+{
+    <div class="text-center py-3">
+        <div class="spinner-border spinner-border-sm text-primary"></div>
+    </div>
+}
+else if (AdminExamRows.Count == 0)
+{
+    <p class="text-muted mb-0">No exams for this group.</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm table-striped align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Title</th>
+                    <th>Deadline</th>
+                    <th>Status</th>
+                    <th>Grade</th>
+                    <th>Guide</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in AdminExamRows)
+                {
+                    var sub = row.Submission;
+                    var graded = sub?.Grade.HasValue == true;
+                    <tr>
+                        <td>@row.Exam.Title</td>
+                        <td>@row.Exam.Deadline.ToString("dd.MM.yyyy")</td>
+                        <td>
+                            @if (graded)
+                            {
+                                <span class="badge bg-success">Graded</span>
+                            }
+                            else if (sub is not null)
+                            {
+                                <span class="badge bg-info text-dark">Submitted</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">Not submitted</span>
+                            }
+                        </td>
+                        <td>
+                            @if (sub?.Grade is { } g)
+                            {
+                                <span class="fw-bold">@g</span><span class="text-muted">/12</span>
+                            }
+                            else
+                            {
+                                <span class="text-muted">—</span>
+                            }
+                        </td>
+                        <td>
+                            @if (row.Exam.HasProjectGuide)
+                            {
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-primary"
+                                        @onclick="() => OnDownloadExamGuide.InvokeAsync(row.Exam.Id)"
+                                        disabled="@AdminDownloadingGuideExamId.HasValue">
+                                    @if (AdminDownloadingGuideExamId == row.Exam.Id)
+                                    {
+                                        <span class="spinner-border spinner-border-sm"></span>
+                                    }
+                                    else
+                                    {
+                                        <span>Download</span>
+                                    }
+                                </button>
+                            }
+                            else
+                            {
+                                <span class="text-muted">—</span>
+                            }
+                        </td>
+                        <td>
+                            @if (sub is not null)
+                            {
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-warning"
+                                        @onclick="() => OnAllowRetake.InvokeAsync(sub.Id)"
+                                        disabled="@RetakingSubmissionId.HasValue"
+                                        title="Reset to allow student to re-submit">
+                                    @if (RetakingSubmissionId == sub.Id)
+                                    {
+                                        <span class="spinner-border spinner-border-sm"></span>
+                                    }
+                                    else
+                                    {
+                                        <span class="bi bi-arrow-counterclockwise me-1"></span><span>Allow retake</span>
+                                    }
+                                </button>
+                            }
+                            else
+                            {
+                                <span class="text-muted">—</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    [Parameter] public StudentModel Student { get; set; } = null!;
+    [Parameter] public bool IsLoadingStudentExams { get; set; }
+    [Parameter] public List<AdminExamRowModel> AdminExamRows { get; set; } = [];
+    [Parameter] public Guid? AdminDownloadingGuideExamId { get; set; }
+    [Parameter] public Guid? RetakingSubmissionId { get; set; }
+    [Parameter] public EventCallback<Guid> OnDownloadExamGuide { get; set; }
+    [Parameter] public EventCallback<Guid> OnAllowRetake { get; set; }
+}

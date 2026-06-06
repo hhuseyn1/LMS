@@ -1,0 +1,19 @@
+<ul class="nav nav-tabs">
+    @for (int i = 0; i < Tabs.Length; i++)
+    {
+        var idx = i;
+        <li class="nav-item">
+            <button type="button"
+                    class="nav-link @(ActiveTab == idx ? "active" : "")"
+                    @onclick="() => ActiveTabChanged.InvokeAsync(idx)">
+                @Tabs[idx]
+            </button>
+        </li>
+    }
+</ul>
+
+@code {
+    [Parameter] public string[] Tabs { get; set; } = [];
+    [Parameter] public int ActiveTab { get; set; }
+    [Parameter] public EventCallback<int> ActiveTabChanged { get; set; }
+}

@@ -1,4 +1,4 @@
-﻿@page "/Admin/Students/{StudentId:guid}"
+@page "/Admin/Students/{StudentId:guid}"
 @page "/Manager/Students/{StudentId:guid}"
 @attribute [Authorize(Roles = "Admin,Manager")]
 @inject NavigationManager Navigation
@@ -37,769 +37,133 @@ else
     </div>
 
     <div class="card">
-        <div class="card-header d-flex justify-content-between align-items-center">
-            <div>
-                <h5 class="mb-0">
-                    @student.Name @student.Surname
-                    @if (student.IsFrozen)
-                    {
-                        <span class="badge bg-danger ms-2">Frozen</span>
-                    }
-                    @if (student.IsOnAcademicLeave)
-                    {
-                        <span class="badge bg-warning text-dark ms-2">Academic leave</span>
-                    }
-                </h5>
-                <small class="text-muted">Id: @student.Id</small>
-            </div>
-            <div>
-                @if (!isEditingInfo)
+        <div class="card-header">
+            <h5 class="mb-0">
+                @student.Name @student.Surname
+                @if (student.IsFrozen)
                 {
-                    <button class="btn btn-sm btn-warning me-2"
-                            @onclick="OpenResetPasswordModal"
-                            title="Reset password">
-                        <span class="bi bi-key me-1"></span>
-                        Reset Password
-                    </button>
-                    <button class="btn btn-sm btn-primary me-2" @onclick="StartEditInfo">
-                        <span class="bi bi-pencil me-1"></span>
-                        Edit
-                    </button>
-                    <button class="btn btn-sm btn-danger" @onclick="DeleteStudentAsync" disabled="@_isDeleting">
-                        @if (_isDeleting)
-                        {
-                            <span class="spinner-border spinner-border-sm me-1"></span>
-                        }
-                        <span class="bi bi-trash me-1"></span>
-                        Delete
-                    </button>
+                    <span class="badge bg-danger ms-2">Frozen</span>
                 }
-                else
+                @if (student.IsOnAcademicLeave)
                 {
-                    <button class="btn btn-sm btn-success me-2" @onclick="SaveInfoAsync" disabled="@_isSaving">
-                        @if (_isSaving)
-                        {
-                            <span class="spinner-border spinner-border-sm me-1"></span>
-                        }
-                        Save
-                    </button>
-                    <button class="btn btn-sm btn-secondary" @onclick="CancelEditInfo" disabled="@_isSaving">
-                        Cancel
-                    </button>
+                    <span class="badge bg-warning text-dark ms-2">Academic leave</span>
                 }
-            </div>
+            </h5>
+            <small class="text-muted">Id: @student.Id</small>
         </div>
-
-        <div class="card-body">
-            <div class="row mb-3">
-                <div class="col-md-6 mb-2">
-                    <label class="form-label">Name</label>
-                    @if (isEditingInfo)
-                    {
-                        <input class="form-control" @bind="editName" />
-                    }
-                    else
-                    {
-                        <p class="form-control-plaintext">@student.Name</p>
-                    }
-                </div>
-                <div class="col-md-6 mb-2">
-                    <label class="form-label">Surname</label>
-                    @if (isEditingInfo)
-                    {
-                        <input class="form-control" @bind="editSurname" />
-                    }
-                    else
-                    {
-                        <p class="form-control-plaintext">@student.Surname</p>
-                    }
-                </div>
+        <div class="card-body p-0">
+            <div class="px-3 pt-3 border-bottom">
+                <TabContainer Tabs="@_tabs" @bind-ActiveTab="_activeTab" />
             </div>
-
-            <div class="row mb-3">
-                <div class="col-md-6 mb-2">
-                    <label class="form-label">Patronymic</label>
-                    @if (isEditingInfo)
-                    {
-                        <input class="form-control" @bind="editPatronymic" />
-                    }
-                    else
-                    {
-                        <p class="form-control-plaintext">@student.Patronymic</p>
-                    }
-                </div>
-                <div class="col-md-6 mb-2">
-                    <label class="form-label">Phone</label>
-                    @if (isEditingInfo)
-                    {
-                        <input class="form-control" @bind="editPhoneNumber" />
-                    }
-                    else
-                    {
-                        <p class="form-control-plaintext">@student.PhoneNumber</p>
-                    }
-                </div>
-            </div>
-
-            <div class="mb-3">
-                <label class="form-label">Email</label>
-                <p class="form-control-plaintext">@student.Email</p>
-            </div>
-
-            <hr />
-
-            <h5>Group</h5>
-
-            <div class="mb-2">
-                <label class="form-label">Current group</label>
-                <p class="form-control-plaintext">
-                    @(student.GroupName ?? "No group")
-                </p>
-            </div>
-
-            <div class="row mb-3">
-                <div class="col-md-8">
-                    <label class="form-label">Change group</label>
-                    <select class="form-select" @bind="_selectedGroupIdToAssign">
-                        <option value="">-- select group --</option>
-                        @foreach (var g in _allGroups)
-                        {
-                            <option value="@g.Id">@g.Name</option>
-                        }
-                    </select>
-                </div>
-                <div class="col-md-4 d-flex align-items-end">
-                    <button class="btn btn-outline-primary w-100"
-                            @onclick="AssignToGroupAsync"
-                            disabled="@(string.IsNullOrWhiteSpace(_selectedGroupIdToAssign) || _isAssigning)">
-                        @if (_isAssigning)
-                        {
-                            <span class="spinner-border spinner-border-sm me-1"></span>
-                        }
-                        Assign
-                    </button>
-                </div>
-            </div>
-
-            <div>
-                <button class="btn btn-outline-danger"
-                        @onclick="RemoveFromGroupAsync"
-                        disabled="@(student.GroupId == null || _isRemovingFromGroup)">
-                    @if (_isRemovingFromGroup)
-                    {
-                        <span class="spinner-border spinner-border-sm me-1"></span>
-                    }
-                    Remove from group
-                </button>
-            </div>
-
-            <hr />
-
-            <h5>Graduation &amp; transcript</h5>
-            @if (student.GraduatedAt is { } graduatedAt)
-            {
-                <p class="text-muted small mb-3">Graduation recorded (UTC): @graduatedAt.ToString("u")</p>
-            }
-            else
-            {
-                <p class="text-muted small mb-3">Transcript download is available after graduation is recorded.</p>
-            }
-
-            <hr />
-
-            <!-- Academic Leave Section -->
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <h5 class="mb-0">
-                    <span class="bi bi-calendar2-x me-2"></span>Academic Leave
-                </h5>
-                <div class="d-flex gap-2">
-                    @if (student.IsOnAcademicLeave)
-                    {
-                        <span class="badge bg-warning text-dark fs-6">
-                            <span class="bi bi-calendar2-x me-1"></span>On academic leave
-                        </span>
-                        <button class="btn btn-sm btn-success" @onclick="EndLeaveAsync" disabled="@_isLeaveProcessing">
-                            @if (_isLeaveProcessing)
-                            {
-                                <span class="spinner-border spinner-border-sm me-1"></span>
-                            }
-                            End leave
-                        </button>
-                    }
-                    else
-                    {
-                        <button class="btn btn-sm btn-warning" @onclick="() => _showGrantLeaveForm = !_showGrantLeaveForm" disabled="@_isLeaveProcessing">
-                            <span class="bi bi-calendar2-plus me-1"></span>Grant academic leave
-                        </button>
-                    }
-                </div>
-            </div>
-
-            @if (_showGrantLeaveForm)
-            {
-                <div class="card mb-3 border-warning">
-                    <div class="card-header bg-warning text-dark">Grant Academic Leave</div>
-                    <div class="card-body">
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label">Start date <span class="text-danger">*</span></label>
-                                <input type="date" class="form-control" @bind="_leaveStartDate" />
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label">End date <span class="text-muted small">(optional)</span></label>
-                                <input type="date" class="form-control" @bind="_leaveEndDate" />
-                            </div>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label">Reason</label>
-                            <textarea class="form-control" rows="2" @bind="_leaveReason" placeholder="Reason for academic leave..."></textarea>
-                        </div>
-                        <div class="d-flex gap-2">
-                            <button class="btn btn-warning" @onclick="GrantLeaveAsync" disabled="@_isLeaveProcessing">
-                                @if (_isLeaveProcessing)
-                                {
-                                    <span class="spinner-border spinner-border-sm me-1"></span>
-                                }
-                                Confirm
-                            </button>
-                            <button class="btn btn-secondary" @onclick="() => _showGrantLeaveForm = false">Cancel</button>
-                        </div>
-                    </div>
-                </div>
-            }
-
-            @if (_academicLeaves.Count > 0)
-            {
-                <table class="table table-sm table-bordered mb-3">
-                    <thead class="table-light">
-                        <tr>
-                            <th>Start</th>
-                            <th>End</th>
-                            <th>Reason</th>
-                            <th>Status</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var leave in _academicLeaves)
-                        {
-                            <tr>
-                                <td>@leave.StartDate.ToString("dd.MM.yyyy")</td>
-                                <td>@(leave.EndDate?.ToString("dd.MM.yyyy") ?? "—")</td>
-                                <td>@(leave.Reason ?? "—")</td>
-                                <td>
-                                    @if (leave.IsActive)
-                                    {
-                                        <span class="badge bg-warning text-dark">Active</span>
-                                    }
-                                    else
-                                    {
-                                        <span class="badge bg-secondary">Ended</span>
-                                    }
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            }
-
-            <hr />
-
-            <!-- Payment Section -->
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <h5 class="mb-0">
-                    <span class="bi bi-credit-card me-2"></span>Payments
-                </h5>
-                <div class="d-flex gap-2">
-                    @if (student.IsFrozen)
-                    {
-                        <span class="badge bg-danger fs-6">
-                            <span class="bi bi-lock-fill me-1"></span>Account frozen
-                        </span>
-                        <button class="btn btn-sm btn-success" @onclick="UnfreezeAsync" disabled="@_isFreezingOrThawing">
-                            @if (_isFreezingOrThawing)
-                            {
-                                <span class="spinner-border spinner-border-sm me-1"></span>
-                            }
-                            <span class="bi bi-unlock me-1"></span>Unfreeze
-                        </button>
-                    }
-                    else    
-                    {
-                        <button class="btn btn-sm btn-danger" @onclick="FreezeAsync" disabled="@_isFreezingOrThawing"
-                                title="Only available when an installment is overdue by more than 30 days">
-                            @if (_isFreezingOrThawing)
-                            {
-                                <span class="spinner-border spinner-border-sm me-1"></span>
-                            }
-                            <span class="bi bi-lock me-1"></span>Freeze account
-                        </button>
-                    }
-                    <button class="btn btn-sm btn-outline-success" @onclick="OpenPlanScheduleForm">
-                        <span class="bi bi-magic me-1"></span>From plan
-                    </button>
-                    <button class="btn btn-sm btn-outline-primary" @onclick="() => { _showAddSchedule = !_showAddSchedule; _showPlanSchedule = false; }">
-                        <span class="bi bi-plus me-1"></span>Manual
-                    </button>
-                </div>
-            </div>
-
-            @if (_showPlanSchedule)
-            {
-                @if (_paymentSchedules.Any(s => s.Installments.Any(i => !i.IsPaid)))
+            <div class="p-3">
+                @if (_activeTab == 0)
                 {
-                    <div class="alert alert-warning d-flex align-items-center mb-3">
-                        <span class="bi bi-exclamation-triangle-fill me-2"></span>
-                        This student already has an active payment schedule with unpaid installments. Creating a new one will be blocked by the server.
-                    </div>
+                    <StudentTab_Info
+                        Student="student"
+                        IsEditingInfo="isEditingInfo"
+                        @bind-EditName="editName"
+                        @bind-EditSurname="editSurname"
+                        @bind-EditPatronymic="editPatronymic"
+                        @bind-EditPhoneNumber="editPhoneNumber"
+                        IsSaving="_isSaving"
+                        IsDeleting="_isDeleting"
+                        IsFreezingOrThawing="_isFreezingOrThawing"
+                        OnStartEdit="StartEditInfo"
+                        OnCancelEdit="CancelEditInfo"
+                        OnSave="SaveInfoAsync"
+                        OnDelete="DeleteStudentAsync"
+                        OnResetPassword="OpenResetPasswordModal"
+                        OnFreeze="FreezeAsync"
+                        OnUnfreeze="UnfreezeAsync" />
                 }
-                <div class="card mb-3 border-success">
-                    <div class="card-header bg-success text-white">
-                        <span class="bi bi-magic me-2"></span>Plan-based payment schedule
-                    </div>
-                    <div class="card-body">
-                        <div class="row g-3">
-                            <div class="col-md-6">
-                                <label class="form-label">Payment plan type <span class="text-danger">*</span></label>
-                                <select class="form-select" @bind="_planId" @bind:after="UpdatePlanPreview">
-                                    <option value="">-- Select --</option>
-                                    @foreach (var p in _activePlanTypes)
-                                    {
-                                        <option value="@p.Id">@p.Name (@p.DiscountPercentage.ToString("0.##")% discount)</option>
-                                    }
-                                </select>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label">
-                                    Course price (AZN)
-                                    @if (student!.FacultyBasePrice.HasValue)
-                                    {
-                                        <span class="text-muted small ms-1">(faculty default: @student.FacultyBasePrice.Value.ToString("0.##") AZN)</span>
-                                    }
-                                    else
-                                    {
-                                        <span class="text-danger">*</span>
-                                    }
-                                </label>
-                                <input type="number" class="form-control" @bind="_planBasePrice" @bind:after="UpdatePlanPreview" min="0" step="0.01"
-                                       placeholder="@(student.FacultyBasePrice?.ToString("0.##") ?? "e.g. 4000")" />
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label">Start date <span class="text-danger">*</span></label>
-                                <input type="date" class="form-control" @bind="_planStartDate" @bind:after="UpdatePlanPreview" />
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label">
-                                    Override duration (months)
-                                    @if (_selectedPlan is not null)
-                                    {
-                                        <span class="text-muted small ms-1">(plan default: @_selectedPlan.TotalDurationMonths mo)</span>
-                                    }
-                                </label>
-                                <input type="number" class="form-control" @bind="_overrideDurationMonths" @bind:after="UpdatePlanPreview" min="1"
-                                       placeholder="@(_selectedPlan?.TotalDurationMonths.ToString() ?? "e.g. 12")" />
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label">Coupon code</label>
-                                <div class="input-group">
-                                    <input class="form-control text-uppercase" @bind="_planCouponCode" placeholder="SUMMER25" />
-                                    <button class="btn btn-outline-secondary" type="button" @onclick="ValidateCouponAsync" disabled="@_isValidatingCoupon">
-                                        @if (_isValidatingCoupon)
-                                        {
-                                            <span class="spinner-border spinner-border-sm"></span>
-                                        }
-                                        else
-                                        {
-                                            <span>Validate</span>
-                                        }
-                                    </button>
-                                </div>
-                                @if (_couponValidated is true)
-                                {
-                                    <div class="text-success small mt-1">
-                                        <span class="bi bi-check-circle me-1"></span>
-                                        Coupon applied: @_appliedCoupon?.DiscountPercentage.ToString("0.##")% additional discount
-                                    </div>
-                                }
-                                else if (_couponValidated is false)
-                                {
-                                    <div class="text-danger small mt-1">
-                                        <span class="bi bi-x-circle me-1"></span>@_couponError
-                                    </div>
-                                }
-                            </div>
-                            <div class="col-12">
-                                <label class="form-label">Description</label>
-                                <input class="form-control" @bind="_planDescription" placeholder="e.g. Development course 2025" />
-                            </div>
-                        </div>
-
-                        @if (_planPreviewInstallments.Count > 0)
-                        {
-                            <div class="mt-3 p-3 bg-light rounded">
-                                <h6 class="text-success mb-2">
-                                    <span class="bi bi-eye me-1"></span>Preview
-                                </h6>
-                                <table class="table table-sm mb-1">
-                                    <thead>
-                                        <tr>
-                                            <th>Date</th>
-                                            <th>Amount (AZN)</th>
-                                            <th>Label</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        @foreach (var inst in _planPreviewInstallments)
-                                        {
-                                            <tr>
-                                                <td>@inst.Date.ToString("dd.MM.yyyy")</td>
-                                                <td><strong>@inst.Amount.ToString("0.00")</strong></td>
-                                                <td class="text-muted small">@inst.Label</td>
-                                            </tr>
-                                        }
-                                    </tbody>
-                                </table>
-                                <div class="text-muted small">
-                                    Total: <strong>@_planPreviewInstallments.Sum(i => i.Amount).ToString("0.00") AZN</strong>
-                                    @if (_planPreviewDiscount > 0)
-                                    {
-                                        <span class="text-success ms-2">
-                                            (Savings: @_planPreviewDiscount.ToString("0.00") AZN)
-                                        </span>
-                                    }
-                                </div>
-                            </div>
-                        }
-
-                        <div class="d-flex gap-2 mt-3">
-                            <button class="btn btn-success btn-sm" @onclick="SavePlanScheduleAsync"
-                                    disabled="@(_isSavingPlanSchedule || string.IsNullOrEmpty(_planId))">
-                                @if (_isSavingPlanSchedule)
-                                {
-                                    <span class="spinner-border spinner-border-sm me-1"></span>
-                                }
-                                <span class="bi bi-check me-1"></span>Create schedule
-                            </button>
-                            <button class="btn btn-secondary btn-sm" @onclick="() => _showPlanSchedule = false">Cancel</button>
-                        </div>
-                    </div>
-                </div>
-            }
-
-            @if (_showAddSchedule)
-            {
-                <div class="card mb-3 border-primary">
-                    <div class="card-body">
-                        <h6>New payment schedule (manual)</h6>
-                        <div class="mb-2">
-                            <label class="form-label">Description (optional)</label>
-                            <input class="form-control" @bind="_newScheduleDescription" placeholder="e.g. Course fee 2025" />
-                        </div>
-                        <h6 class="mt-3">Installments</h6>
-                        @for (var i = 0; i < _newInstallments.Count; i++)
-                        {
-                            var idx = i;
-                            <div class="row g-2 mb-2 align-items-end">
-                                <div class="col-md-3">
-                                    <label class="form-label small">Date</label>
-                                    <input type="date" class="form-control" @bind="_newInstallments[idx].DueDate" />
-                                </div>
-                                <div class="col-md-3">
-                                    <label class="form-label small">Amount (AZN)</label>
-                                    <input type="number" class="form-control" @bind="_newInstallments[idx].Amount" min="0" step="0.01" />
-                                </div>
-                                <div class="col-md-4">
-                                    <label class="form-label small">Description</label>
-                                    <input class="form-control" @bind="_newInstallments[idx].Label" placeholder="e.g. Installment 1" />
-                                </div>
-                                <div class="col-md-2">
-                                    <button class="btn btn-outline-danger btn-sm w-100" @onclick="() => _newInstallments.RemoveAt(idx)">
-                                        <span class="bi bi-trash"></span>
-                                    </button>
-                                </div>
-                            </div>
-                        }
-                        <button class="btn btn-outline-secondary btn-sm mb-3" @onclick="AddInstallmentRow">
-                            <span class="bi bi-plus me-1"></span>Add installment
-                        </button>
-                        <div class="d-flex gap-2">
-                            <button class="btn btn-primary btn-sm" @onclick="SaveScheduleAsync" disabled="@_isSavingSchedule">
-                                @if (_isSavingSchedule)
-                                {
-                                    <span class="spinner-border spinner-border-sm me-1"></span>
-                                }
-                                Save
-                            </button>
-                            <button class="btn btn-secondary btn-sm" @onclick="() => _showAddSchedule = false">Cancel</button>
-                        </div>
-                    </div>
-                </div>
-            }
-
-            @if (_isLoadingSchedules)
-            {
-                <div class="text-center py-2">
-                    <div class="spinner-border spinner-border-sm text-primary"></div>
-                </div>
-            }
-            else if (_paymentSchedules.Count == 0)
-            {
-                <p class="text-muted small">No payment schedules.</p>
-            }
-            else
-            {
-                @foreach (var schedule in _paymentSchedules)
+                else if (_activeTab == 1)
                 {
-                    <div class="card mb-3 shadow-sm">
-                        <div class="card-header d-flex justify-content-between align-items-center">
-                            <span>@(string.IsNullOrWhiteSpace(schedule.Description) ? "Schedule" : schedule.Description)</span>
-                            <div class="d-flex align-items-center gap-2">
-                                <small class="text-muted">@schedule.CreatedAt.ToString("dd.MM.yyyy")</small>
-                                <button class="btn btn-outline-danger btn-sm" @onclick="() => DeleteScheduleAsync(schedule.Id)"
-                                        disabled="@_isDeletingSchedule">
-                                    <span class="bi bi-trash"></span>
-                                </button>
-                            </div>
-                        </div>
-                        <div class="card-body p-0">
-                            <table class="table table-sm mb-0">
-                                <thead class="table-light">
-                                    <tr>
-                                        <th>Date</th>
-                                        <th>Amount</th>
-                                        <th>Description</th>
-                                        <th>Status</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach (var inst in schedule.Installments)
-                                    {
-                                        <tr>
-                                            <td>@inst.DueDate.ToString("dd.MM.yyyy")</td>
-                                            <td>@inst.Amount.ToString("0.00") AZN</td>
-                                            <td class="text-muted">@(inst.Label ?? "—")</td>
-                                            <td>
-                                                @if (inst.IsPaid)
-                                                {
-                                                    <span class="badge bg-success">Paid</span>
-                                                }
-                                                else if (inst.DaysOverdue > 30)
-                                                {
-                                                    <span class="badge bg-danger">@inst.DaysOverdue days overdue</span>
-                                                }
-                                                else if (inst.DaysOverdue > 0)
-                                                {
-                                                    <span class="badge bg-warning text-dark">@inst.DaysOverdue days overdue</span>
-                                                }
-                                                else
-                                                {
-                                                    <span class="badge bg-secondary">Pending</span>
-                                                }
-                                            </td>
-                                        </tr>
-                                    }
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
+                    <StudentTab_Group
+                        Student="student"
+                        AllGroups="_allGroups"
+                        @bind-SelectedGroupIdToAssign="_selectedGroupIdToAssign"
+                        IsAssigning="_isAssigning"
+                        IsRemovingFromGroup="_isRemovingFromGroup"
+                        AcademicLeaves="_academicLeaves"
+                        IsLeaveProcessing="_isLeaveProcessing"
+                        @bind-ShowGrantLeaveForm="_showGrantLeaveForm"
+                        LeaveStartDate="_leaveStartDate"
+                        LeaveStartDateChanged="v => { _leaveStartDate = v; }"
+                        LeaveEndDate="_leaveEndDate"
+                        LeaveEndDateChanged="v => { _leaveEndDate = v; }"
+                        @bind-LeaveReason="_leaveReason"
+                        OnAssignToGroup="AssignToGroupAsync"
+                        OnRemoveFromGroup="RemoveFromGroupAsync"
+                        OnGrantLeave="GrantLeaveAsync"
+                        OnEndLeave="EndLeaveAsync" />
                 }
-            }
-
-            <hr />
-            <h5>Exams (read-only)</h5>
-            <p class="text-muted small">View this student’s exam activity for their current group. Only the student can upload submissions from their own profile.</p>
-            @if (student.GroupId is null)
-            {
-                <p class="text-muted mb-0">No group assigned — no exams to show.</p>
-            }
-            else if (_isLoadingStudentExams)
-            {
-                <div class="text-center py-3">
-                    <div class="spinner-border spinner-border-sm text-primary"></div>
-                </div>
-            }
-            else if (_adminExamRows.Count == 0)
-            {
-                <p class="text-muted mb-0">No exams for this group.</p>
-            }
-            else
-            {
-                <div class="table-responsive">
-                    <table class="table table-sm table-striped align-middle">
-                        <thead class="table-light">
-                            <tr>
-                                <th>Title</th>
-                                <th>Deadline</th>
-                                <th>Status</th>
-                                <th>Grade</th>
-                                <th>Guide</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var row in _adminExamRows)
-                            {
-                                var sub = row.Submission;
-                                var graded = sub?.Grade.HasValue == true;
-                                <tr>
-                                    <td>@row.Exam.Title</td>
-                                    <td>@row.Exam.Deadline.ToString("dd.MM.yyyy")</td>
-                                    <td>
-                                        @if (graded)
-                                        {
-                                            <span class="badge bg-success">Graded</span>
-                                        }
-                                        else if (sub is not null)
-                                        {
-                                            <span class="badge bg-info text-dark">Submitted</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="badge bg-secondary">Not submitted</span>
-                                        }
-                                    </td>
-                                    <td>
-                                        @if (sub?.Grade is { } g)
-                                        {
-                                            <span class="fw-bold">@g</span><span class="text-muted">/12</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="text-muted">—</span>
-                                        }
-                                    </td>
-                                    <td>
-                                        @if (row.Exam.HasProjectGuide)
-                                        {
-                                            <button type="button"
-                                                    class="btn btn-sm btn-outline-primary"
-                                                    @onclick="() => DownloadExamGuideAdminAsync(row.Exam.Id)"
-                                                    disabled="@(_adminDownloadingGuideExamId.HasValue)">
-                                                @if (_adminDownloadingGuideExamId == row.Exam.Id)
-                                                {
-                                                    <span class="spinner-border spinner-border-sm"></span>
-                                                }
-                                                else
-                                                {
-                                                    <span>Download</span>
-                                                }
-                                            </button>
-                                        }
-                                        else
-                                        {
-                                            <span class="text-muted">—</span>
-                                        }
-                                    </td>
-                                    <td>
-                                        @if (sub is not null)
-                                        {
-                                            <button type="button"
-                                                    class="btn btn-sm btn-outline-warning"
-                                                    @onclick="() => AllowRetakeAsync(sub.Id)"
-                                                    disabled="@(_retakingSubmissionId.HasValue)"
-                                                    title="Reset submission so student can resubmit">
-                                                @if (_retakingSubmissionId == sub.Id)
-                                                {
-                                                    <span class="spinner-border spinner-border-sm"></span>
-                                                }
-                                                else
-                                                {
-                                                    <span class="bi bi-arrow-counterclockwise me-1"></span><span>Allow retake</span>
-                                                }
-                                            </button>
-                                        }
-                                        else
-                                        {
-                                            <span class="text-muted">—</span>
-                                        }
-                                    </td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
-                </div>
-            }
-
-            <AuthorizeView Roles="Admin,Manager">
-                <Authorized>
-                    <div class="d-flex flex-wrap gap-2">
-                        <button type="button"
-                                class="btn btn-outline-success"
-                                @onclick="RecordGraduationAsync"
-                                disabled="@(student.GraduatedAt.HasValue || _isGraduating)"
-                                title="Record graduation for this student">
-                            @if (_isGraduating)
-                            {
-                                <span class="spinner-border spinner-border-sm me-1"></span>
-                            }
-                            <span class="bi bi-mortarboard me-1"></span>
-                            Graduate student
-                        </button>
-                        <button type="button"
-                                class="btn btn-outline-primary"
-                                @onclick="DownloadTranscriptAsync"
-                                disabled="@(!student.GraduatedAt.HasValue || _isDownloadingTranscript)"
-                                title="Download PDF transcript">
-                            @if (_isDownloadingTranscript)
-                            {
-                                <span class="spinner-border spinner-border-sm me-1"></span>
-                            }
-                            <span class="bi bi-file-earmark-pdf me-1"></span>
-                            Download transcript
-                        </button>
-                    </div>
-                </Authorized>
-            </AuthorizeView>
-
-            <hr />
-
-            <!-- Teacher Comments Section -->
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <h5 class="mb-0">
-                    <span class="bi bi-chat-left-text me-2"></span>Teacher Comments
-                </h5>
+                else if (_activeTab == 2)
+                {
+                    <StudentTab_Payment
+                        Student="student"
+                        ActivePlanTypes="_activePlanTypes"
+                        SelectedPlan="_selectedPlan"
+                        @bind-PlanId="_planId"
+                        @bind-PlanBasePrice="_planBasePrice"
+                        PlanStartDate="_planStartDate"
+                        PlanStartDateChanged="v => { _planStartDate = v; }"
+                        @bind-OverrideDurationMonths="_overrideDurationMonths"
+                        @bind-PlanCouponCode="_planCouponCode"
+                        @bind-PlanDescription="_planDescription"
+                        IsSavingPlanSchedule="_isSavingPlanSchedule"
+                        IsValidatingCoupon="_isValidatingCoupon"
+                        CouponValidated="_couponValidated"
+                        CouponError="_couponError"
+                        AppliedCoupon="_appliedCoupon"
+                        PlanPreviewInstallments="_planPreviewInstallments"
+                        PlanPreviewDiscount="_planPreviewDiscount"
+                        ShowPlanSchedule="_showPlanSchedule"
+                        ShowAddSchedule="_showAddSchedule"
+                        @bind-NewScheduleDescription="_newScheduleDescription"
+                        NewInstallments="_newInstallments"
+                        IsSavingSchedule="_isSavingSchedule"
+                        IsDeletingSchedule="_isDeletingSchedule"
+                        IsLoadingSchedules="_isLoadingSchedules"
+                        PaymentSchedules="_paymentSchedules"
+                        OnOpenPlanScheduleForm="OpenPlanScheduleForm"
+                        OnToggleManualForm="ToggleManualForm"
+                        OnValidateCoupon="ValidateCouponAsync"
+                        OnUpdatePlanPreview="UpdatePlanPreview"
+                        OnSavePlanSchedule="SavePlanScheduleAsync"
+                        OnCancelPlanSchedule="CancelPlanSchedule"
+                        OnAddInstallmentRow="AddInstallmentRow"
+                        OnRemoveInstallmentRow="RemoveInstallmentRow"
+                        OnSaveSchedule="SaveScheduleAsync"
+                        OnCancelManualSchedule="CancelManualSchedule"
+                        OnDeleteSchedule="DeleteScheduleAsync" />
+                }
+                else if (_activeTab == 3)
+                {
+                    <StudentTab_Exam
+                        Student="student"
+                        IsLoadingStudentExams="_isLoadingStudentExams"
+                        AdminExamRows="_adminExamRows"
+                        AdminDownloadingGuideExamId="_adminDownloadingGuideExamId"
+                        RetakingSubmissionId="_retakingSubmissionId"
+                        OnDownloadExamGuide="DownloadExamGuideAdminAsync"
+                        OnAllowRetake="AllowRetakeAsync" />
+                }
+                else if (_activeTab == 4)
+                {
+                    <StudentTab_Other
+                        Student="student"
+                        IsGraduating="_isGraduating"
+                        IsDownloadingTranscript="_isDownloadingTranscript"
+                        HasUnpaid="_paymentSchedules.Any(s => s.Installments.Any(i => !i.IsPaid))"
+                        OnRecordGraduation="RecordGraduationAsync"
+                        OnDownloadTranscript="DownloadTranscriptAsync"
+                        Comments="_comments"
+                        IsLoadingComments="_isLoadingComments"
+                        IsAddingComment="_isAddingComment"
+                        @bind-NewCommentContent="_newCommentContent"
+                        OnAddComment="AddCommentAsync" />
+                }
             </div>
-
-            <AuthorizeView Roles="Teacher">
-                <Authorized>
-                    <div class="mb-3">
-                        <textarea class="form-control mb-2" rows="3" placeholder="Write a comment about this student..."
-                                  @bind="_newCommentContent" maxlength="1000"></textarea>
-                        <button class="btn btn-primary btn-sm" @onclick="AddCommentAsync" disabled="@_isAddingComment">
-                            @if (_isAddingComment)
-                            {
-                                <span class="spinner-border spinner-border-sm me-1"></span>
-                            }
-                            <span class="bi bi-plus me-1"></span>Add comment
-                        </button>
-                    </div>
-                </Authorized>
-            </AuthorizeView>
-
-            @if (_comments.Count == 0 && !_isLoadingComments)
-            {
-                <p class="text-muted small">No comments yet.</p>
-            }
-            else if (_isLoadingComments)
-            {
-                <div class="spinner-border spinner-border-sm text-secondary" role="status"></div>
-            }
-            else
-            {
-                <div class="d-flex flex-column gap-2 mb-3">
-                    @foreach (var c in _comments)
-                    {
-                        <div class="card border-0 bg-light">
-                            <div class="card-body py-2 px-3">
-                                <div class="d-flex justify-content-between">
-                                    <span class="fw-semibold small">@c.TeacherFullName</span>
-                                    <small class="text-muted">@c.CreatedAt.ToString("dd MMM yyyy, HH:mm")</small>
-                                </div>
-                                <p class="mb-0 small mt-1">@c.Content</p>
-                            </div>
-                        </div>
-                    }
-                </div>
-            }
         </div>
     </div>
 }
@@ -816,6 +180,9 @@ else
 @code {
     [Parameter]
     public Guid StudentId { get; set; }
+
+    private static readonly string[] _tabs = ["Info", "Group & Lessons", "Payment", "Exams & Tasks", "Other"];
+    private int _activeTab;
 
     private StudentModel? student;
     private bool isLoading;
@@ -842,12 +209,6 @@ else
     private Guid? _adminDownloadingGuideExamId;
     private Guid? _retakingSubmissionId;
     private List<AdminExamRowModel> _adminExamRows = new();
-
-    private sealed class AdminExamRowModel
-    {
-        public required ExamModel Exam { get; init; }
-        public ExamSubmissionModel? Submission { get; init; }
-    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -952,7 +313,7 @@ else
 
     private async Task AllowRetakeAsync(Guid submissionId)
     {
-        var confirmed = await JS.InvokeAsync<bool>("confirm", "Reset this submission so the student can resubmit? The uploaded file will be permanently deleted.");
+        var confirmed = await JS.InvokeAsync<bool>("confirm", "Reset this submission to allow the student to re-submit? The uploaded file will be permanently deleted.");
         if (!confirmed)
             return;
 
@@ -962,7 +323,7 @@ else
         try
         {
             await ExamClient.ResetSubmissionAsync(submissionId);
-            Toast.ShowSuccess("Submission reset. The student can now resubmit.");
+            Toast.ShowSuccess("Submission reset. The student can now re-submit.");
             await LoadStudentExamsForAdminAsync();
         }
         catch (Exception ex)
@@ -1025,7 +386,7 @@ else
             student.PhoneNumber = editPhoneNumber;
 
             isEditingInfo = false;
-            Toast.ShowSuccess("Student details updated.");
+            Toast.ShowSuccess("Student info updated.");
         }
         catch (Exception ex)
         {
@@ -1274,20 +635,6 @@ else
     private PaymentPlanTypeModel? _selectedPlan =>
         string.IsNullOrEmpty(_planId) ? null : _activePlanTypes.FirstOrDefault(p => p.Id.ToString() == _planId);
 
-    private sealed class PreviewInstallment
-    {
-        public DateOnly Date { get; init; }
-        public decimal Amount { get; init; }
-        public string? Label { get; init; }
-    }
-
-    private sealed class NewInstallmentRow
-    {
-        public DateTime DueDate { get; set; } = DateTime.Today.AddMonths(1);
-        public decimal Amount { get; set; }
-        public string? Label { get; set; }
-    }
-
     private async Task LoadSchedulesAsync()
     {
         _isLoadingSchedules = true;
@@ -1317,6 +664,16 @@ else
         if (_showPlanSchedule && student?.FacultyBasePrice.HasValue == true && _planBasePrice is null)
             _planBasePrice = student.FacultyBasePrice;
     }
+
+    private void ToggleManualForm()
+    {
+        _showAddSchedule = !_showAddSchedule;
+        _showPlanSchedule = false;
+    }
+
+    private void CancelPlanSchedule() => _showPlanSchedule = false;
+
+    private void CancelManualSchedule() => _showAddSchedule = false;
 
     private void UpdatePlanPreview()
     {
@@ -1358,11 +715,11 @@ else
         {
             1 => "Month",
             3 => "Quarter",
-            6 => "Half-year",
+            6 => "Half year",
             12 => "Year",
             _ => $"{intervalMonths}-month period"
         };
-        return $"{unit} {num} of {total}";
+        return $"{unit} {num}/{total}";
     }
 
     private async Task ValidateCouponAsync()
@@ -1443,6 +800,11 @@ else
     private void AddInstallmentRow()
     {
         _newInstallments.Add(new NewInstallmentRow());
+    }
+
+    private void RemoveInstallmentRow(int idx)
+    {
+        _newInstallments.RemoveAt(idx);
     }
 
     private async Task SaveScheduleAsync()

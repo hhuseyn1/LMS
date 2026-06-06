@@ -2,7 +2,6 @@ using LMS.Application.Interfaces;
 using LMS.Domain.Entities;
 using LMS.Domain.Enums;
 using LMS.Domain.Exceptions;
-using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
 using LMS.Domain.Models.Responses;
 using LMS.Infrastructure.Context;
@@ -26,7 +25,6 @@ public class AuthenticationService(
 {
     private readonly ApplicationDbContext _context = context;
     private readonly AuthenticationSettings _settings = authOptions.Value;
-    private readonly IStudentService _studentService = studentService;
     private readonly IPasswordService _passwordService = passwordService;
     private readonly IMemoryCache _cache = cache;
 

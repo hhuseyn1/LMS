@@ -137,6 +137,7 @@ else if (_ticket is not null)
 
         _hub.On<SupportMessageModel>("ReceiveMessage", msg =>
         {
+            msg.SentAt = DateTime.SpecifyKind(msg.SentAt, DateTimeKind.Utc);
             _ticket?.Messages.Add(msg);
             InvokeAsync(StateHasChanged);
         });

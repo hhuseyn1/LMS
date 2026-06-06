@@ -39,7 +39,7 @@ else
                             @if (item.Type == NewsTypes.Teacher)
                             {
                                 <span class="badge bg-warning text-dark news-teacher-badge">
-                                    <span class="bi bi-person-workspace me-1"></span>Müəllim
+                                    <span class="bi bi-person-workspace me-1"></span>Teacher
                                 </span>
                             }
                         </div>
@@ -50,7 +50,7 @@ else
                             @if (item.Type == NewsTypes.Teacher)
                             {
                                 <span class="badge bg-warning text-dark news-teacher-badge">
-                                    <span class="bi bi-person-workspace me-1"></span>Müəllim
+                                    <span class="bi bi-person-workspace me-1"></span>Teacher
                                 </span>
                             }
                             <h5 class="text-white mb-0 fw-semibold news-card-title">@item.Title</h5>
@@ -66,7 +66,7 @@ else
                                 @item.Created.ToString("dd.MM.yyyy")
                             </small>
                             <span class="text-primary small fw-semibold">
-                                Ətraflı <span class="bi bi-arrow-right"></span>
+                                Read more <span class="bi bi-arrow-right"></span>
                             </span>
                         </div>
                     </div>
@@ -83,7 +83,7 @@ else
                 {
                     <span class="spinner-border spinner-border-sm me-1"></span>
                 }
-                Daha çox yüklə
+                Load more
             </button>
         </div>
     }
@@ -106,7 +106,17 @@ else
 
         try
         {
-            _news = await NewsApiClient.GetTeacherNewsAsync(0, _take);
+            var teacherTask = NewsApiClient.GetTeacherNewsAsync(0, 50);
+            var publicTask = NewsApiClient.GetPublicNewsAsync(0, 50);
+            await Task.WhenAll(teacherTask, publicTask);
+
+            var combined = (await teacherTask).Items
+                .Concat((await publicTask).Items)
+                .DistinctBy(n => n.Id)
+                .OrderByDescending(n => n.Created)
+                .ToArray();
+
+            _news = new Page<NewsModel> { Count = combined.Length, Items = combined };
         }
         catch (Exception ex)
         {

@@ -52,24 +52,48 @@
             <h5 class="card-title">New student</h5>
 
             <div class="row">
-                <div class="col-md-6 mb-2">
-                    <label class="form-label">Name</label>
-                    <input class="form-control" @bind="createName" />
+                <div class="col-md-4 mb-2">
+                    <label class="form-label">Name <span class="text-danger">*</span></label>
+                    <input class="form-control" @bind="createName" @bind:after="SuggestEmail" />
                 </div>
-                <div class="col-md-6 mb-2">
-                    <label class="form-label">Surname</label>
-                    <input class="form-control" @bind="createSurname" />
+                <div class="col-md-4 mb-2">
+                    <label class="form-label">Surname <span class="text-danger">*</span></label>
+                    <input class="form-control" @bind="createSurname" @bind:after="SuggestEmail" />
+                </div>
+                <div class="col-md-4 mb-2">
+                    <label class="form-label">Patronymic</label>
+                    <input class="form-control" @bind="createPatronymic" @bind:after="SuggestEmail" />
                 </div>
             </div>
 
             <div class="mb-2">
-                <label class="form-label">Email</label>
-                <input class="form-control" @bind="createEmail" type="email" />
+                <label class="form-label">Phone</label>
+                <input class="form-control" @bind="createPhone" placeholder="+994..." />
             </div>
 
             <div class="mb-2">
-                <label class="form-label">Password</label>
-                <input class="form-control" @bind="createPassword" type="password" />
+                <label class="form-label">Email <span class="text-danger">*</span></label>
+                <div class="input-group">
+                    <input class="form-control" @bind="createEmail" type="email" />
+                    <button type="button" class="btn btn-outline-secondary" @onclick="GenerateEmail" title="Auto-generate email">
+                        <span class="bi bi-at"></span>
+                    </button>
+                </div>
+                <div class="form-text text-muted">Auto-generate based on name/surname/patronymic.</div>
+            </div>
+
+            <div class="mb-2">
+                <label class="form-label">Password <span class="text-danger">*</span></label>
+                <div class="input-group">
+                    <input class="form-control" type="@(_showCreatePassword ? "text" : "password")" @bind="createPassword" />
+                    <button type="button" class="btn btn-outline-secondary" @onclick="() => _showCreatePassword = !_showCreatePassword" tabindex="-1">
+                        <span class="bi @(_showCreatePassword ? "bi-eye-slash" : "bi-eye")"></span>
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" @onclick="GeneratePassword" title="Generate password">
+                        <span class="bi bi-shuffle"></span>
+                    </button>
+                </div>
+                <div class="form-text text-muted">Auto-generate a random password.</div>
             </div>
 
             <div class="mb-3">
@@ -149,8 +173,11 @@
     private bool showCreateForm;
     private string? createName;
     private string? createSurname;
+    private string? createPatronymic;
+    private string? createPhone;
     private string? createEmail;
     private string? createPassword;
+    private bool _showCreatePassword;
     private string? createFacultyId;
     private string? createGroupId;
     private string? createPaymentPlanTypeId;
@@ -194,9 +221,51 @@
 
     private void ResetCreateForm()
     {
-        createName = createSurname = createEmail = createPassword = null;
+        createName = createSurname = createPatronymic = createPhone = null;
+        createEmail = createPassword = null;
+        _showCreatePassword = false;
         createFacultyId = createGroupId = createPaymentPlanTypeId = null;
         _createGroups = [];
+    }
+
+    private void SuggestEmail()
+    {
+        if (!string.IsNullOrWhiteSpace(createEmail)) return;
+        GenerateEmail();
+    }
+
+    private void GenerateEmail()
+    {
+        static string Clean(string? s) =>
+            (s ?? "").ToLowerInvariant().Trim()
+            .Replace("ə", "e").Replace("ü", "u").Replace("ö", "o")
+            .Replace("ğ", "g").Replace("ı", "i").Replace("ş", "s").Replace("ç", "c")
+            .Replace(" ", "");
+
+        var parts = new[] { Clean(createName), Clean(createSurname), Clean(createPatronymic) }
+            .Where(p => !string.IsNullOrEmpty(p))
+            .ToArray();
+
+        if (parts.Length == 0) return;
+        createEmail = string.Join(".", parts) + "@lms.edu";
+    }
+
+    private void GeneratePassword()
+    {
+        const string lower = "abcdefghijkmnpqrstuvwxyz";
+        const string upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+        const string digits = "23456789";
+        const string special = "!@#$%";
+        var all = lower + upper + digits + special;
+        var rng = new Random();
+        var chars = new char[10];
+        chars[0] = upper[rng.Next(upper.Length)];
+        chars[1] = digits[rng.Next(digits.Length)];
+        chars[2] = special[rng.Next(special.Length)];
+        for (int i = 3; i < chars.Length; i++)
+            chars[i] = all[rng.Next(all.Length)];
+        createPassword = new string(chars.OrderBy(_ => rng.Next()).ToArray());
+        _showCreatePassword = true;
     }
 
     private async Task OnCreateFacultyChangedAsync()
@@ -243,6 +312,8 @@
             {
                 Name = createName!,
                 Surname = createSurname!,
+                Patronymic = string.IsNullOrWhiteSpace(createPatronymic) ? null : createPatronymic,
+                PhoneNumber = string.IsNullOrWhiteSpace(createPhone) ? null : createPhone,
                 Email = createEmail!,
                 Password = createPassword!,
                 GroupId = groupId,
