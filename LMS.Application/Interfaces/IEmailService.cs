@@ -1,3 +1,5 @@
+using LMS.Application.Models;
+
 namespace LMS.Application.Interfaces;
 
 public interface IEmailService
@@ -9,19 +11,21 @@ public interface IEmailService
         int grade,
         string? teacherNote);
 
-    Task SendPaymentReminderAsync(
+    EmailMessage BuildPaymentReminder(
         string toEmail,
         string studentName,
         DateOnly dueDate,
         decimal amount,
         int daysLeft);
 
-    Task SendPaymentOverdueAsync(
+    EmailMessage BuildPaymentOverdue(
         string toEmail,
         string studentName,
         DateOnly dueDate,
         decimal amount,
         int daysOverdue);
+
+    Task SendBatchAsync(IEnumerable<EmailMessage> messages, CancellationToken ct = default);
 
     Task SendLowRatingNotificationAsync(string toEmail, string teacherName, int stars);
 }

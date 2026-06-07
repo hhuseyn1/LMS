@@ -1,3 +1,4 @@
+using LMS.Domain.Enums;
 using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
 
@@ -7,13 +8,13 @@ public interface IStudentService
 {
     Task<Page<StudentModel>> GetStudentsAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false, Guid? facultyId = null);
 
-    Task<StudentModel> GetStudentByIdAsync(Guid studentId);
+    Task<StudentModel> GetStudentByIdAsync(Guid studentId, Guid callerId, Roles callerRole);
 
     Task<StudentModel[]> GetMyStudentsAsync(Guid teacherUserId);
 
     Task CreateStudentAsync(CreateStudentRequest request, Guid createdById);
 
-    Task UpdateStudentAsync(Guid studentId, UpdateStudentRequest request);
+    Task UpdateStudentAsync(Guid studentId, UpdateStudentRequest request, Guid callerId, Roles callerRole);
 
     Task DeleteStudentAsync(Guid studentId);
 

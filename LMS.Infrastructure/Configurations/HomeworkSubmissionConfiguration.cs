@@ -41,5 +41,13 @@ public class HomeworkSubmissionConfiguration : IEntityTypeConfiguration<Homework
                .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(submission => submission.StudentId);
+
+        builder.HasIndex(submission => new { submission.HomeworkId, submission.Status })
+               .HasDatabaseName("IX_HomeworkSubmissions_HomeworkId_Status");
+
+        // One submission per student per homework (DB-level guard against concurrent duplicates).
+        builder.HasIndex(submission => new { submission.HomeworkId, submission.StudentId })
+               .IsUnique()
+               .HasDatabaseName("UX_HomeworkSubmissions_HomeworkId_StudentId");
     }
 }

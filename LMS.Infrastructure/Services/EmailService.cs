@@ -1,15 +1,18 @@
 using LMS.Application.Interfaces;
+using LMS.Application.Models;
 using LMS.Infrastructure.Settings;
 using MailKit.Net.Smtp;
 using MailKit.Security;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MimeKit;
 
 namespace LMS.Infrastructure.Services;
 
-public class EmailService(IOptions<EmailSettings> options) : IEmailService
+public class EmailService(IOptions<EmailSettings> options, ILogger<EmailService> logger) : IEmailService
 {
     private readonly EmailSettings _settings = options.Value;
+    private readonly ILogger<EmailService> _logger = logger;
 
     public async Task SendExamGradeNotificationAsync(
         string toEmail,
@@ -48,7 +51,7 @@ public class EmailService(IOptions<EmailSettings> options) : IEmailService
         await SendAsync(toEmail, $"Exam Result: {examTitle}", body);
     }
 
-    public async Task SendPaymentReminderAsync(
+    public EmailMessage BuildPaymentReminder(
         string toEmail,
         string studentName,
         DateOnly dueDate,
@@ -83,10 +86,10 @@ public class EmailService(IOptions<EmailSettings> options) : IEmailService
             </body></html>
             """;
 
-        await SendAsync(toEmail, subject, body);
+        return new EmailMessage(toEmail, subject, body);
     }
 
-    public async Task SendPaymentOverdueAsync(
+    public EmailMessage BuildPaymentOverdue(
         string toEmail,
         string studentName,
         DateOnly dueDate,
@@ -117,7 +120,33 @@ public class EmailService(IOptions<EmailSettings> options) : IEmailService
             </body></html>
             """;
 
-        await SendAsync(toEmail, $"Overdue Payment — {daysOverdue} Days", body);
+        return new EmailMessage(toEmail, $"Overdue Payment — {daysOverdue} Days", body);
+    }
+
+    public async Task SendBatchAsync(IEnumerable<EmailMessage> messages, CancellationToken ct = default)
+    {
+        var batch = messages as ICollection<EmailMessage> ?? messages.ToList();
+        if (batch.Count == 0)
+            return;
+
+        using var client = new SmtpClient();
+        await client.ConnectAsync(_settings.SmtpHost, _settings.SmtpPort, SecureSocketOptions.StartTls, ct);
+        await client.AuthenticateAsync(_settings.SenderEmail, _settings.SenderPassword, ct);
+
+        foreach (var message in batch)
+        {
+            try
+            {
+                await client.SendAsync(BuildMimeMessage(message), ct);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to send email to {Email}", message.To);
+                // Continue — one failure must not abort the whole batch.
+            }
+        }
+
+        await client.DisconnectAsync(true, ct);
     }
 
     public async Task SendLowRatingNotificationAsync(string toEmail, string teacherName, int stars)
@@ -143,17 +172,21 @@ public class EmailService(IOptions<EmailSettings> options) : IEmailService
 
     private async Task SendAsync(string toEmail, string subject, string body)
     {
-        var message = new MimeMessage();
-        message.From.Add(new MailboxAddress(_settings.SenderName, _settings.SenderEmail));
-        message.To.Add(MailboxAddress.Parse(toEmail));
-        message.Subject = subject;
-        message.Body = new TextPart("html") { Text = body };
-
         using var client = new SmtpClient();
         await client.ConnectAsync(_settings.SmtpHost, _settings.SmtpPort, SecureSocketOptions.StartTls);
         await client.AuthenticateAsync(_settings.SenderEmail, _settings.SenderPassword);
-        await client.SendAsync(message);
+        await client.SendAsync(BuildMimeMessage(new EmailMessage(toEmail, subject, body)));
         await client.DisconnectAsync(true);
+    }
+
+    private MimeMessage BuildMimeMessage(EmailMessage message)
+    {
+        var mime = new MimeMessage();
+        mime.From.Add(new MailboxAddress(_settings.SenderName, _settings.SenderEmail));
+        mime.To.Add(MailboxAddress.Parse(message.To));
+        mime.Subject = message.Subject;
+        mime.Body = new TextPart("html") { Text = message.Body };
+        return mime;
     }
 
     private static string GetGradeCategory(int grade) => grade switch

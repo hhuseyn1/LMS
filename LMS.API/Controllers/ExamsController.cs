@@ -53,6 +53,7 @@ public class ExamsController(IExamService examService) : BaseApiController
     [HttpPost("{examId:guid}/ProjectGuide")]
     [Authorize(Roles = "Teacher")]
     [Consumes("multipart/form-data")]
+    [RequestSizeLimit(20 * 1024 * 1024)]
     public async Task UploadExamProjectGuideAsync(Guid examId, IFormFile file)
     {
         if (file is null || file.Length == 0)
@@ -65,8 +66,9 @@ public class ExamsController(IExamService examService) : BaseApiController
     [HttpGet("{examId:guid}/ProjectGuide")]
     public async Task<FileStreamResult> DownloadExamProjectGuideAsync(Guid examId)
     {
-        var (fileStream, fileName, contentType) = await _examService.DownloadExamGuideAsync(examId, GetUserId());
-        return File(fileStream, contentType, fileName);
+        var (fileStream, fileName, _) = await _examService.DownloadExamGuideAsync(examId, GetUserId());
+        // Ignore the stored (client-supplied) content-type; force a safe attachment download.
+        return File(fileStream, "application/octet-stream", fileName);
     }
 
     [HttpGet("{examId:guid}/Submissions")]
@@ -93,6 +95,7 @@ public class ExamsController(IExamService examService) : BaseApiController
     [HttpPost("{examId:guid}/Submissions")]
     [Authorize(Roles = "Student")]
     [Consumes("multipart/form-data")]
+    [RequestSizeLimit(20 * 1024 * 1024)]
     public async Task<Guid> SubmitExamAsync(Guid examId, IFormFile file, [FromForm] string? note)
     {
         if (file is null || file.Length == 0)

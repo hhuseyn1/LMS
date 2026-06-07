@@ -180,6 +180,9 @@ public class GroupScheduleService(ApplicationDbContext context, IGroupService gr
         rule.ValidFrom = newValidFrom;
         rule.ValidTo = newValidTo;
 
+        // Regenerate from today forward; past lessons are untouched.
+        await RegenerateFutureLessonsAsync(rule, DateOnly.FromDateTime(DateTime.UtcNow));
+
         await _context.SaveChangesAsync();
     }
 
@@ -246,6 +249,19 @@ public class GroupScheduleService(ApplicationDbContext context, IGroupService gr
         };
 
         _context.GroupScheduleRules.Add(newRule);
+
+        // The old rule no longer owns lessons from EffectiveFrom onward: drop its
+        // unattended future lessons (attended ones are kept, detached via FK SetNull intent).
+        var oldFutureLessons = await _context.Lessons
+            .Include(lesson => lesson.Attendances)
+            .Where(lesson => lesson.ScheduleRuleId == rule.Id && lesson.Date >= request.EffectiveFrom)
+            .ToListAsync();
+
+        _context.Lessons.RemoveRange(oldFutureLessons.Where(lesson => !lesson.Attendances.Any()));
+
+        // Generate the new rule's lessons from EffectiveFrom forward.
+        await RegenerateFutureLessonsAsync(newRule, request.EffectiveFrom);
+
         await _context.SaveChangesAsync();
     }
 
@@ -257,8 +273,69 @@ public class GroupScheduleService(ApplicationDbContext context, IGroupService gr
         if (rule is null)
             return;
 
+        // Remove future unattended lessons; attended ones survive and become manual
+        // (ScheduleRuleId set to null by the FK SetNull behavior when the rule is removed).
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var futureLessons = await _context.Lessons
+            .Include(lesson => lesson.Attendances)
+            .Where(lesson => lesson.ScheduleRuleId == rule.Id && lesson.Date >= today)
+            .ToListAsync();
+
+        _context.Lessons.RemoveRange(futureLessons.Where(lesson => !lesson.Attendances.Any()));
+
         _context.GroupScheduleRules.Remove(rule);
         await _context.SaveChangesAsync();
+    }
+
+    private async Task RegenerateFutureLessonsAsync(GroupScheduleRule rule, DateOnly fromDate)
+    {
+        var futureLessons = await _context.Lessons
+            .Include(lesson => lesson.Attendances)
+            .Where(lesson => lesson.ScheduleRuleId == rule.Id && lesson.Date >= fromDate)
+            .ToListAsync();
+
+        var withAttendance = futureLessons.Where(lesson => lesson.Attendances.Any()).ToList();
+        var withoutAttendance = futureLessons.Where(lesson => !lesson.Attendances.Any()).ToList();
+
+        // Auto-generated lessons with no attendance are safe to drop and recreate.
+        _context.Lessons.RemoveRange(withoutAttendance);
+
+        // Lessons that already have attendance are updated in place to preserve those records.
+        foreach (var lesson in withAttendance)
+        {
+            lesson.StartTime = rule.StartTime;
+            lesson.Duration = rule.Duration;
+            lesson.RoomId = rule.RoomId;
+            lesson.MainTeacherId = rule.MainTeacherId;
+            // Preserve: Date, SubstituteTeacherId, IsCancelled, Topic, Note
+        }
+
+        var existingDates = withAttendance.Select(lesson => lesson.Date).ToHashSet();
+        var newLessons = new List<Lesson>();
+        var current = fromDate;
+
+        while (current <= rule.ValidTo)
+        {
+            if (current.DayOfWeek == rule.DayOfWeek && !existingDates.Contains(current))
+            {
+                newLessons.Add(new Lesson
+                {
+                    Id = Guid.NewGuid(),
+                    GroupId = rule.GroupId,
+                    Date = current,
+                    StartTime = rule.StartTime,
+                    Duration = rule.Duration,
+                    RoomId = rule.RoomId,
+                    MainTeacherId = rule.MainTeacherId,
+                    ScheduleRuleId = rule.Id,
+                    IsCancelled = false
+                });
+            }
+
+            current = current.AddDays(1);
+        }
+
+        _context.Lessons.AddRange(newLessons);
     }
 
     private async Task ValidateRuleConflictsAsync(Guid? ruleId, Guid groupId, Guid teacherId, int roomId, DayOfWeek dayOfWeek, TimeSpan startTime, TimeSpan duration, DateOnly validFrom, DateOnly validTo)

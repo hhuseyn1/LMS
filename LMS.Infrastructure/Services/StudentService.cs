@@ -1,6 +1,7 @@
 using LMS.Application.Constants;
 using LMS.Application.Interfaces;
 using LMS.Domain.Entities;
+using LMS.Domain.Enums;
 using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
@@ -48,17 +49,24 @@ public class StudentService(
         };
     }
 
-    public async Task<StudentModel> GetStudentByIdAsync(Guid studentId)
+    public async Task<StudentModel> GetStudentByIdAsync(Guid studentId, Guid callerId, Roles callerRole)
     {
         var student = await _context.Students
             .Include(student => student.Group)
                 .ThenInclude(g => g!.Faculty)
             .AsNoTracking()
-            .Where(student => student.Id == studentId)
-            .Select(student => student.MapToModel())
-            .FirstOrDefaultAsync();
+            .FirstOrDefaultAsync(student => student.Id == studentId)
+            ?? throw new StudentNotFoundException(studentId);
 
-        return student ?? throw new StudentNotFoundException(studentId);
+        if (callerRole == Roles.Teacher)
+        {
+            var inGroup = student.GroupId.HasValue && await _context.Groups
+                .AnyAsync(g => g.Id == student.GroupId.Value && g.Teachers.Any(t => t.Id == callerId));
+            if (!inGroup)
+                throw new ForbiddenException();
+        }
+
+        return student.MapToModel();
     }
 
     public async Task<StudentModel[]> GetMyStudentsAsync(Guid teacherUserId)
@@ -167,8 +175,11 @@ public class StudentService(
         return $"{unit} {num} of {total}";
     }
 
-    public async Task UpdateStudentAsync(Guid studentId, UpdateStudentRequest request)
+    public async Task UpdateStudentAsync(Guid studentId, UpdateStudentRequest request, Guid callerId, Roles callerRole)
     {
+        if (callerRole == Roles.Student && studentId != callerId)
+            throw new ForbiddenException();
+
         var student = await _context.Students.FirstOrDefaultAsync(student => student.Id == studentId)
             ?? throw new StudentNotFoundException(studentId);
 
@@ -233,6 +244,17 @@ public class StudentService(
 
         if (student.GraduatedAt.HasValue)
             throw new GraduationAlreadyRecordedException();
+
+        var hasUnpaid = await _context.PaymentInstallments
+            .AnyAsync(i => i.PaymentSchedule.StudentId == studentId && i.PaidAt == null);
+        if (hasUnpaid)
+            throw new ParameterValidationException("studentId", "Cannot graduate a student with unpaid installments.");
+
+        if (student.IsOnAcademicLeave)
+            throw new ParameterValidationException("studentId", "Cannot graduate a student currently on academic leave.");
+
+        if (student.IsFrozen)
+            throw new ParameterValidationException("studentId", "Cannot graduate a frozen student.");
 
         student.GraduatedAt = DateTime.UtcNow;
         await _context.SaveChangesAsync();

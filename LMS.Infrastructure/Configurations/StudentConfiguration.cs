@@ -12,6 +12,21 @@ public class StudentConfiguration : IEntityTypeConfiguration<Student>
 
         builder.HasIndex(student => student.Email).IsUnique();
 
+        // Keep the full FK index on GroupId (the partial active index below does not
+        // serve GroupId lookups for graduated/disabled students or the Group SetNull fan-out).
+        builder.HasIndex(student => student.GroupId);
+
+        // Active (non-graduated, non-disabled) students by group — rankings/watchlist/lists.
+        builder.HasIndex(student => new { student.GroupId, student.GraduatedAt })
+               .HasFilter("\"GraduatedAt\" IS NULL AND \"Disabled\" IS NULL")
+               .HasDatabaseName("IX_Students_GroupId_Active");
+
+        builder.HasIndex(student => student.GraduatedAt)
+               .HasDatabaseName("IX_Students_GraduatedAt");
+
+        builder.HasIndex(student => student.Created)
+               .HasDatabaseName("IX_Students_Created");
+
         builder.Property(s => s.IsFrozen).HasDefaultValue(false);
         builder.Property(s => s.IsOnAcademicLeave).HasDefaultValue(false);
 

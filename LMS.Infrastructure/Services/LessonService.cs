@@ -102,6 +102,21 @@ public class LessonService(ApplicationDbContext context, IGroupService groupServ
             var substituteExists = await _context.Teachers.AnyAsync(teacher => teacher.Id == substituteTeacherId.Value);
             if (!substituteExists)
                 throw new TeacherNotFoundException(substituteTeacherId.Value);
+
+            // The substitute must not already teach (as main or sub) an overlapping lesson that day.
+            var endTime = lesson.StartTime + lesson.Duration;
+            var conflict = await _context.Lessons
+                .Where(other => other.Id != lesson.Id
+                             && !other.IsCancelled
+                             && other.Date == lesson.Date
+                             && (other.MainTeacherId == substituteTeacherId.Value
+                                 || other.SubstituteTeacherId == substituteTeacherId.Value)
+                             && other.StartTime < endTime
+                             && lesson.StartTime < other.StartTime + other.Duration)
+                .AnyAsync();
+
+            if (conflict)
+                throw new TeacherScheduleConflictException(substituteTeacherId.Value);
         }
 
         lesson.SubstituteTeacherId = substituteTeacherId;

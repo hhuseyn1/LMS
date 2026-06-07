@@ -8,15 +8,18 @@ using LMS.Domain.Models.Requests;
 using LMS.Infrastructure.Context;
 using LMS.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Distributed;
 
 namespace LMS.Infrastructure.Services;
 
 public class UserService(
     ApplicationDbContext context,
-    IFileStorageService fileStorage) : IUserService
+    IFileStorageService fileStorage,
+    IDistributedCache cache) : IUserService
 {
     private readonly ApplicationDbContext _context = context;
     private readonly IFileStorageService _fileStorage = fileStorage;
+    private readonly IDistributedCache _cache = cache;
 
     public async Task<UserModel> GetUserAsync(Guid userId)
     {
@@ -134,12 +137,22 @@ public class UserService(
 
         _context.Sessions.Remove(session);
         await _context.SaveChangesAsync();
+
+        await _cache.RemoveAsync(AppConstants.SessionCacheKey(sessionId));
     }
 
     public async Task DeleteUserSessionsAsync(Guid userId)
     {
+        var sessionIds = await _context.Sessions
+            .Where(session => session.UserId == userId)
+            .Select(session => session.Id)
+            .ToListAsync();
+
         await _context.Sessions
             .Where(session => session.UserId == userId)
             .ExecuteDeleteAsync();
+
+        foreach (var id in sessionIds)
+            await _cache.RemoveAsync(AppConstants.SessionCacheKey(id));
     }
 }

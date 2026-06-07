@@ -196,11 +196,16 @@ namespace LMS.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ExamId");
-
                     b.HasIndex("GradedByTeacherId");
 
                     b.HasIndex("StudentId");
+
+                    b.HasIndex("ExamId", "Grade")
+                        .HasDatabaseName("IX_ExamSubmissions_ExamId_Grade");
+
+                    b.HasIndex("ExamId", "StudentId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ExamSubmissions_ExamId_StudentId");
 
                     b.ToTable("ExamSubmissions", (string)null);
                 });
@@ -256,6 +261,9 @@ namespace LMS.Infrastructure.Migrations
                         .HasColumnType("character varying(200)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Created")
+                        .HasDatabaseName("IX_Groups_Created");
 
                     b.HasIndex("FacultyId");
 
@@ -423,9 +431,14 @@ namespace LMS.Infrastructure.Migrations
 
                     b.HasIndex("GradedByTeacherId");
 
-                    b.HasIndex("HomeworkId");
-
                     b.HasIndex("StudentId");
+
+                    b.HasIndex("HomeworkId", "Status")
+                        .HasDatabaseName("IX_HomeworkSubmissions_HomeworkId_Status");
+
+                    b.HasIndex("HomeworkId", "StudentId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_HomeworkSubmissions_HomeworkId_StudentId");
 
                     b.ToTable("HomeworkSubmissions", (string)null);
                 });
@@ -488,13 +501,14 @@ namespace LMS.Infrastructure.Migrations
 
                     b.HasIndex("SubstituteTeacherId");
 
-                    b.HasIndex("Date", "GroupId");
-
                     b.HasIndex("Date", "MainTeacherId");
 
                     b.HasIndex("Date", "RoomId");
 
                     b.HasIndex("Date", "SubstituteTeacherId");
+
+                    b.HasIndex("Date", "GroupId", "IsCancelled")
+                        .HasDatabaseName("IX_Lessons_Date_GroupId_IsCancelled");
 
                     b.ToTable("Lessons", (string)null);
                 });
@@ -607,7 +621,14 @@ namespace LMS.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("OverdueReminderSentAt")
+                        .HasDatabaseName("IX_PaymentInstallments_OverdueReminderSentAt");
+
                     b.HasIndex("PaymentScheduleId");
+
+                    b.HasIndex("DueDate", "PaidAt")
+                        .HasDatabaseName("IX_PaymentInstallments_DueDate_Unpaid")
+                        .HasFilter("\"PaidAt\" IS NULL");
 
                     b.ToTable("PaymentInstallments", (string)null);
                 });
@@ -1004,6 +1025,9 @@ namespace LMS.Infrastructure.Migrations
                 {
                     b.HasBaseType("LMS.Domain.Entities.User");
 
+                    b.HasIndex("Created")
+                        .HasDatabaseName("IX_Managers_Created");
+
                     b.HasIndex("Email")
                         .IsUnique();
 
@@ -1033,10 +1057,20 @@ namespace LMS.Infrastructure.Migrations
                         .HasColumnType("boolean")
                         .HasDefaultValue(false);
 
+                    b.HasIndex("Created")
+                        .HasDatabaseName("IX_Students_Created");
+
                     b.HasIndex("Email")
                         .IsUnique();
 
+                    b.HasIndex("GraduatedAt")
+                        .HasDatabaseName("IX_Students_GraduatedAt");
+
                     b.HasIndex("GroupId");
+
+                    b.HasIndex("GroupId", "GraduatedAt")
+                        .HasDatabaseName("IX_Students_GroupId_Active")
+                        .HasFilter("\"GraduatedAt\" IS NULL AND \"Disabled\" IS NULL");
 
                     b.ToTable("Students", (string)null);
                 });
@@ -1044,6 +1078,9 @@ namespace LMS.Infrastructure.Migrations
             modelBuilder.Entity("LMS.Domain.Entities.Teacher", b =>
                 {
                     b.HasBaseType("LMS.Domain.Entities.User");
+
+                    b.HasIndex("Created")
+                        .HasDatabaseName("IX_Teachers_Created");
 
                     b.HasIndex("Email")
                         .IsUnique();

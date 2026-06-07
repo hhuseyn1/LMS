@@ -57,6 +57,25 @@ services:
         profiles:
             - db
 
+    redis:
+        container_name: ${APP_ENV}-lms.redis
+        <<: *general-blocks
+        image: redis
+        ports:
+            - "${REDIS_TCP_PORT}:6379"
+        profiles:
+            - db
+        volumes:
+            -  ./Redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+        command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
+        healthcheck:
+            # Check if Redis responds to PING
+            test: ["CMD", "redis-cli", "ping"]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+            start_period: 10s
+
     elasticsearch:
         container_name: ${APP_ENV}-lms.elasticsearch
         <<: *general-blocks

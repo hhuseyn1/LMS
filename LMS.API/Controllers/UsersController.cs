@@ -31,6 +31,7 @@ public class UserController(IUserService userService) : BaseApiController
     }
 
     [HttpPost("Self/Profile/Photo:Upload")]
+    [RequestSizeLimit(5 * 1024 * 1024)]
     public async Task UploadProfilePhotoAsync(IFormFile photo)
     {
         await using var stream = photo.OpenReadStream();

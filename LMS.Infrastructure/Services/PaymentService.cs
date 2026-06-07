@@ -131,7 +131,15 @@ public class PaymentService(
 
             couponDiscount = coupon.DiscountPercentage;
             couponCode = coupon.Code;
-            coupon.CurrentUsages++;
+
+            // Atomic conditional increment — closes the read-then-increment race.
+            var updated = await _context.Coupons
+                .Where(c => c.Id == coupon.Id
+                         && (c.MaxUsages == null || c.CurrentUsages < c.MaxUsages))
+                .ExecuteUpdateAsync(s => s.SetProperty(c => c.CurrentUsages, c => c.CurrentUsages + 1));
+
+            if (updated == 0)
+                throw new ParameterValidationException("CouponCode", "Coupon has reached its maximum usage limit.");
         }
 
         var planDiscountMultiplier = 1m - plan.DiscountPercentage / 100m;
@@ -225,8 +233,27 @@ public class PaymentService(
 
     public async Task DeleteScheduleAsync(Guid scheduleId)
     {
-        var schedule = await _context.PaymentSchedules.FirstOrDefaultAsync(schedule => schedule.Id == scheduleId)
+        var schedule = await _context.PaymentSchedules
+            .Include(schedule => schedule.Installments)
+            .FirstOrDefaultAsync(schedule => schedule.Id == scheduleId)
             ?? throw new PaymentScheduleNotFoundException(scheduleId);
+
+        // Expire any open Stripe sessions so deleted installments can't still be paid.
+        StripeConfiguration.ApiKey = _stripe.SecretKey;
+        var sessionService = new SessionService();
+
+        foreach (var installment in schedule.Installments
+            .Where(i => i.StripeSessionId is not null && !i.PaidAt.HasValue))
+        {
+            try
+            {
+                await sessionService.ExpireAsync(installment.StripeSessionId!);
+            }
+            catch (StripeException)
+            {
+                // Already expired or not found — ignore.
+            }
+        }
 
         _context.PaymentSchedules.Remove(schedule);
         await _context.SaveChangesAsync();
@@ -246,6 +273,21 @@ public class PaymentService(
             throw new ParameterValidationException("installmentId", "This installment has already been paid.");
 
         StripeConfiguration.ApiKey = _stripe.SecretKey;
+
+        // Reuse an already-open session instead of creating a duplicate (double-payment guard).
+        if (installment.StripeSessionId is not null)
+        {
+            try
+            {
+                var existing = await new SessionService().GetAsync(installment.StripeSessionId);
+                if (existing.Status == "open")
+                    return existing.Url;
+            }
+            catch (StripeException)
+            {
+                // Session expired or not found — fall through and create a new one.
+            }
+        }
 
         var options = new SessionCreateOptions
         {

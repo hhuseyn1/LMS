@@ -1,3 +1,4 @@
+using LMS.Application.Helpers;
 using LMS.Application.Interfaces;
 using LMS.Domain.Entities;
 using LMS.Domain.Exceptions;
@@ -24,8 +25,10 @@ public class TeacherReviewService(ApplicationDbContext context, IEmailService em
         if (student.GroupId == null)
             return [];
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var nowTime = DateTime.UtcNow.TimeOfDay;
+        // Lesson times are stored in Baku local time; compare against Baku "now".
+        var bakuNow = BakuTimeConverter.ToBaku(DateTime.UtcNow);
+        var today = DateOnly.FromDateTime(bakuNow);
+        var nowTime = bakuNow.TimeOfDay;
 
         var todayLessons = await _context.Lessons
             .AsNoTracking()

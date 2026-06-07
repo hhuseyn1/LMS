@@ -28,6 +28,9 @@ public class GroupConfiguration : IEntityTypeConfiguration<Group>
                .IsUnique()
                .HasFilter("\"IsDefault\" = TRUE");
 
+        builder.HasIndex(group => group.Created)
+               .HasDatabaseName("IX_Groups_Created");
+
         builder.HasMany(group => group.ScheduleRules)
                .WithOne(rule => rule.Group)
                .HasForeignKey(rule => rule.GroupId)

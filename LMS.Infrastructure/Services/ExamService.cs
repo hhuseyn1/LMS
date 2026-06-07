@@ -59,6 +59,8 @@ public class ExamService(
         if (!inGroup)
             throw new ForbiddenException();
 
+        FileValidationHelper.ValidateAttachment(fileName, fileStream.CanSeek ? fileStream.Length : 0);
+
         if (!string.IsNullOrEmpty(exam.ExamProjectGuidePath))
             _fileStorage.Delete(exam.ExamProjectGuidePath);
 
@@ -81,6 +83,8 @@ public class ExamService(
 
         if (student.GroupId is null || student.GroupId != exam.GroupId)
             throw new UnauthorizedAccessException("Student does not belong to this exam's group.");
+
+        FileValidationHelper.ValidateAttachment(fileName, fileStream.CanSeek ? fileStream.Length : 0);
 
         var now = DateTime.UtcNow;
         var existing = await _context.ExamSubmissions

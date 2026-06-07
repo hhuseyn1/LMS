@@ -12,6 +12,9 @@ public class TeacherConfiguration : IEntityTypeConfiguration<Teacher>
 
         builder.HasIndex(teacher => teacher.Email).IsUnique();
 
+        builder.HasIndex(teacher => teacher.Created)
+               .HasDatabaseName("IX_Teachers_Created");
+
         builder.HasMany(teacher => teacher.MyGroups)
                .WithMany(group => group.Teachers)
                .UsingEntity<Dictionary<string, object>>(

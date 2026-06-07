@@ -26,13 +26,13 @@ public class HomeworksController(IHomeworkService homeworkService) : BaseApiCont
     [HttpGet("/Api/V1.0/Groups/{groupId}/Homeworks")]
     public async Task<Page<HomeworkModel>> GetHomeworksByGroupIdAsync(Guid groupId, int skip = 0, int take = 15, bool? activeOnly = null)
     {
-        return await _homeworkService.GetHomeworksAsync(skip, take, groupId: groupId, activeOnly: activeOnly);
+        return await _homeworkService.GetHomeworksByGroupAsync(groupId, GetUserId(), GetUserRole(), skip, take, activeOnly);
     }
 
     [HttpGet("{homeworkId}")]
     public async Task<HomeworkDetailModel> GetHomeworkByIdAsync(Guid homeworkId)
     {
-        return await _homeworkService.GetHomeworkByIdAsync(homeworkId);
+        return await _homeworkService.GetHomeworkByIdAsync(homeworkId, GetUserId(), GetUserRole());
     }
 
     [HttpGet("Teacher")]
@@ -54,6 +54,7 @@ public class HomeworksController(IHomeworkService homeworkService) : BaseApiCont
     [HttpPost]
     [Authorize(Roles = "Admin,Manager,Teacher")]
     [Consumes("multipart/form-data")]
+    [RequestSizeLimit(20 * 1024 * 1024)]
     public async Task<Guid> CreateHomeworkAsync([FromForm] CreateHomeworkForm form)
     {
         var teacherId = GetUserId();
@@ -82,6 +83,7 @@ public class HomeworksController(IHomeworkService homeworkService) : BaseApiCont
     [HttpPut("{homeworkId}")]
     [Authorize(Roles = "Admin,Manager,Teacher")]
     [Consumes("multipart/form-data")]
+    [RequestSizeLimit(20 * 1024 * 1024)]
     public async Task UpdateHomeworkAsync(Guid homeworkId, [FromForm] UpdateHomeworkForm form)
     {
         await using var fileStream = form.File?.OpenReadStream();
@@ -114,10 +116,9 @@ public class HomeworksController(IHomeworkService homeworkService) : BaseApiCont
     [HttpGet("{homeworkId}:Download")]
     public async Task<IActionResult> DownloadHomeworkFileAsync(Guid homeworkId)
     {
-        var (stream, fileName) = await _homeworkService.DownloadHomeworkFileAsync(homeworkId);
+        var (stream, fileName) = await _homeworkService.DownloadHomeworkFileAsync(homeworkId, GetUserId(), GetUserRole());
 
-        Response.Headers.Append("Content-Disposition", $"attachment; filename=\"{fileName}\"");
-
+        // Passing fileName as the download name sets Content-Disposition: attachment.
         return File(stream, MimeTypeMap.GetMimeType(fileName), fileName);
     }
 
@@ -125,7 +126,7 @@ public class HomeworksController(IHomeworkService homeworkService) : BaseApiCont
     [Authorize(Roles = "Admin,Manager,Teacher")]
     public async Task<IActionResult> DownloadSubmissionFileAsync(Guid submissionId)
     {
-        var (stream, fileName) = await _homeworkService.DownloadSubmissionFileAsync(submissionId);
+        var (stream, fileName) = await _homeworkService.DownloadSubmissionFileAsync(submissionId, GetUserId(), GetUserRole());
 
         return File(stream, MimeTypeMap.GetMimeType(fileName), fileName);
     }
@@ -189,6 +190,7 @@ public class HomeworksController(IHomeworkService homeworkService) : BaseApiCont
     [HttpPost("{homeworkId}:Submit")]
     [Authorize(Roles = "Student")]
     [Consumes("multipart/form-data")]
+    [RequestSizeLimit(20 * 1024 * 1024)]
     public async Task<Guid> SubmitHomeworkAsync(Guid homeworkId, [FromForm] SubmitHomeworkForm form)
     {
         var studentId = GetUserId();

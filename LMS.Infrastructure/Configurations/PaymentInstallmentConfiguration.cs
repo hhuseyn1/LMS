@@ -20,5 +20,13 @@ public class PaymentInstallmentConfiguration : IEntityTypeConfiguration<PaymentI
 
         builder.Property(installment => installment.ReminderSentWeek).HasDefaultValue(false);
         builder.Property(installment => installment.ReminderSentDay).HasDefaultValue(false);
+
+        // Partial index for the reminder job's hot path (unpaid installments by due date).
+        builder.HasIndex(installment => new { installment.DueDate, installment.PaidAt })
+               .HasFilter("\"PaidAt\" IS NULL")
+               .HasDatabaseName("IX_PaymentInstallments_DueDate_Unpaid");
+
+        builder.HasIndex(installment => installment.OverdueReminderSentAt)
+               .HasDatabaseName("IX_PaymentInstallments_OverdueReminderSentAt");
     }
 }

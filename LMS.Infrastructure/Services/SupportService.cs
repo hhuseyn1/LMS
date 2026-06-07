@@ -126,7 +126,19 @@ public class SupportService(ApplicationDbContext context, IAiCategorizationServi
         };
     }
 
-    public async Task<SupportMessageModel> SaveMessageAsync(Guid ticketId, Guid senderId, string senderName, string content, bool isFromStaff)
+    public async Task<bool> CanAccessTicketAsync(Guid ticketId, Guid userId, Roles role)
+    {
+        if (role is Roles.Admin or Roles.Manager)
+            return true;
+
+        var ticket = await context.SupportTickets.AsNoTracking()
+            .FirstOrDefaultAsync(t => t.Id == ticketId)
+            ?? throw new SupportTicketNotFoundException(ticketId);
+
+        return ticket.CreatorId == userId;
+    }
+
+    public async Task<SupportMessageModel> SaveMessageAsync(Guid ticketId, Guid senderId, string content, bool isFromStaff)
     {
         var ticket = await context.SupportTickets.FindAsync(ticketId)
             ?? throw new SupportTicketNotFoundException(ticketId);
@@ -136,6 +148,11 @@ public class SupportService(ApplicationDbContext context, IAiCategorizationServi
 
         if (isFromStaff && ticket.Status == SupportTicketStatus.Open)
             ticket.Status = SupportTicketStatus.InProgress;
+
+        var sender = await context.Users.AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Id == senderId)
+            ?? throw new UserNotFoundException(senderId);
+        var senderName = $"{sender.Name} {sender.Surname}";
 
         var msg = new SupportMessage
         {

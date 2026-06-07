@@ -35,5 +35,13 @@ public class ExamSubmissionConfiguration : IEntityTypeConfiguration<ExamSubmissi
                .HasForeignKey(submission => submission.GradedByTeacherId)
                .IsRequired(false)
                .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(submission => new { submission.ExamId, submission.Grade })
+               .HasDatabaseName("IX_ExamSubmissions_ExamId_Grade");
+
+        // One submission per student per exam (DB-level guard against concurrent duplicates).
+        builder.HasIndex(submission => new { submission.ExamId, submission.StudentId })
+               .IsUnique()
+               .HasDatabaseName("UX_ExamSubmissions_ExamId_StudentId");
     }
 }

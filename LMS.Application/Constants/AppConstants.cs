@@ -12,4 +12,14 @@ public static class AppConstants
     public const int RefreshWindowMinutes = 2;
     public const int MinPasswordLength = 6;
     public const string DefaultNewsBannerPath = "/uploads/defaults/news-banner.png";
+
+    public static readonly TimeSpan SessionCacheTtl = TimeSpan.FromMinutes(3);
+    public static string SessionCacheKey(Guid sessionId) => $"session:{sessionId}";
+
+    public static readonly HashSet<string> AllowedAttachmentExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".pdf", ".doc", ".docx", ".xls", ".xlsx",
+        ".ppt", ".pptx", ".txt", ".zip", ".rar",
+        ".jpg", ".jpeg", ".png", ".mp4", ".mp3"
+    };
 }

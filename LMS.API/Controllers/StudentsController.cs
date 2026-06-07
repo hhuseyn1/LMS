@@ -80,7 +80,7 @@ public class StudentsController(IStudentService studentService, ITranscriptPdfSe
     [Authorize(Roles = "Admin,Manager,Teacher")]
     public async Task<StudentModel> GetStudentByIdAsync(Guid studentId)
     {
-        return await _studentService.GetStudentByIdAsync(studentId);
+        return await _studentService.GetStudentByIdAsync(studentId, GetUserId(), GetUserRole());
     }
 
     [HttpPost]
@@ -94,7 +94,7 @@ public class StudentsController(IStudentService studentService, ITranscriptPdfSe
     [Authorize(Roles = "Admin,Manager,Student")]
     public async Task UpdateStudentAsync(Guid studentId, UpdateStudentRequest request)
     {
-        await _studentService.UpdateStudentAsync(studentId, request);
+        await _studentService.UpdateStudentAsync(studentId, request, GetUserId(), GetUserRole());
     }
 
     [HttpDelete("{studentId}")]

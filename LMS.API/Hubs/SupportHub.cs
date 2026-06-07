@@ -11,19 +11,28 @@ public class SupportHub(ISupportService supportService) : Hub
 {
     public async Task JoinTicket(Guid ticketId)
     {
+        await EnsureTicketAccessAsync(ticketId);
+
         await Groups.AddToGroupAsync(Context.ConnectionId, ticketId.ToString());
     }
 
     public async Task SendMessage(Guid ticketId, string content)
     {
+        await EnsureTicketAccessAsync(ticketId);
+
         var userId = GetUserId();
         var role = GetUserRole();
-        var senderName = GetUserName();
         var isFromStaff = role is Roles.Admin or Roles.Manager;
 
-        var message = await supportService.SaveMessageAsync(ticketId, userId, senderName, content, isFromStaff);
+        var message = await supportService.SaveMessageAsync(ticketId, userId, content, isFromStaff);
 
         await Clients.Group(ticketId.ToString()).SendAsync("ReceiveMessage", message);
+    }
+
+    private async Task EnsureTicketAccessAsync(Guid ticketId)
+    {
+        if (!await supportService.CanAccessTicketAsync(ticketId, GetUserId(), GetUserRole()))
+            throw new HubException("Unauthorized");
     }
 
     private Guid GetUserId()
@@ -37,7 +46,4 @@ public class SupportHub(ISupportService supportService) : Hub
         var value = Context.User?.Claims.FirstOrDefault(c => c.Type == "role")?.Value;
         return Enum.TryParse(value, out Roles role) ? role : throw new HubException("Unauthorized");
     }
-
-    private string GetUserName()
-        => Context.User?.Claims.FirstOrDefault(c => c.Type == "name")?.Value ?? "User";
 }

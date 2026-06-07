@@ -54,7 +54,7 @@ public class HomeworkService(
         return new Page<HomeworkModel> { Count = count, Items = items };
     }
 
-    public async Task<HomeworkDetailModel> GetHomeworkByIdAsync(Guid homeworkId)
+    public async Task<HomeworkDetailModel> GetHomeworkByIdAsync(Guid homeworkId, Guid userId, Roles role)
     {
         var homework = await _context.Homeworks
             .Include(homework => homework.Group)
@@ -68,7 +68,16 @@ public class HomeworkService(
             .FirstOrDefaultAsync(homework => homework.Id == homeworkId)
             ?? throw new HomeworkNotFoundException(homeworkId);
 
+        await EnsureHomeworkAccessAsync(homework.GroupId, userId, role);
+
         return homework.MapToDetailModel();
+    }
+
+    public async Task<Page<HomeworkModel>> GetHomeworksByGroupAsync(Guid groupId, Guid userId, Roles role, int skip = 0, int take = 15, bool? activeOnly = null)
+    {
+        await EnsureHomeworkAccessAsync(groupId, userId, role);
+
+        return await GetHomeworksAsync(skip, take, groupId: groupId, activeOnly: activeOnly);
     }
 
     public async Task<Page<HomeworkModel>> GetHomeworksForTeacherAsync(Guid teacherId, int skip = 0, int take = 15, Guid? groupId = null, bool? activeOnly = null)
@@ -138,6 +147,8 @@ public class HomeworkService(
         if (!teacherExists)
             throw new TeacherNotFoundException(teacherId);
 
+        FileValidationHelper.ValidateAttachment(request.FileName, request.FileLength);
+
         var filePath = await _fileStorage.SaveAsync(request.File!, "uploads/homeworks", request.FileName!);
         var bannerPath = await SaveBannerAsync(request.Banner, request.BannerFileName);
 
@@ -181,6 +192,7 @@ public class HomeworkService(
 
         if (request.File is not null)
         {
+            FileValidationHelper.ValidateAttachment(request.FileName, request.FileLength);
             DeletePhysicalFile(homework.File);
             homework.File = await _fileStorage.SaveAsync(request.File, "uploads/homeworks", request.FileName!);
         }
@@ -256,45 +268,46 @@ public class HomeworkService(
         if (student.GroupId is null || student.GroupId != homework.GroupId)
             throw new UnauthorizedAccessException("Student does not belong to this group");
 
+        // Deadline applies to ALL submit paths (new submission and resubmission).
+        if (DateTime.UtcNow > homework.Deadline)
+            throw new ParameterValidationException("Deadline has passed");
+
         var existingSubmission = await _context.HomeworkSubmissions
             .FirstOrDefaultAsync(submission => submission.HomeworkId == homeworkId && submission.StudentId == studentId);
 
         if (existingSubmission is not null)
-        {   
+        {
+            // Only a Rejected submission may be replaced. Pending/Graded are final here.
+            if (existingSubmission.Status != SubmissionStatus.Rejected)
+                throw new ParameterValidationException(
+                    "Cannot resubmit a homework that has already been submitted or graded.");
 
-            if (existingSubmission.Status == SubmissionStatus.Rejected ||
-            existingSubmission.Status == SubmissionStatus.Graded)
-            {
-                if (request.File is null)
-                    throw new ParameterValidationException(nameof(request.File));
+            if (request.File is null)
+                throw new ParameterValidationException(nameof(request.File));
 
-                DeletePhysicalFile(existingSubmission.File);
+            FileValidationHelper.ValidateAttachment(request.FileName, request.FileLength);
 
-                existingSubmission.File = await _fileStorage.SaveAsync(request.File, "uploads/submissions", request.FileName!);
-                existingSubmission.Note = request.Note;
-                existingSubmission.Status = SubmissionStatus.Pending;
-                existingSubmission.Point = null;
-                existingSubmission.TeacherNote = null;
-                existingSubmission.GradedAt = null;
-                existingSubmission.GradedByTeacherId = null;
-                existingSubmission.RejectionReason = null;
-                existingSubmission.RejectedAt = null;
-                existingSubmission.Modified = DateTime.UtcNow;
+            DeletePhysicalFile(existingSubmission.File);
 
-                await _context.SaveChangesAsync();
-                return existingSubmission.Id;
-            }
-            else
-            {
-                throw new ParameterValidationException("Homework already submitted");
-            }
+            existingSubmission.File = await _fileStorage.SaveAsync(request.File, "uploads/submissions", request.FileName!);
+            existingSubmission.Note = request.Note;
+            existingSubmission.Status = SubmissionStatus.Pending;
+            existingSubmission.Point = null;
+            existingSubmission.TeacherNote = null;
+            existingSubmission.GradedAt = null;
+            existingSubmission.GradedByTeacherId = null;
+            existingSubmission.RejectionReason = null;
+            existingSubmission.RejectedAt = null;
+            existingSubmission.Modified = DateTime.UtcNow;
+
+            await _context.SaveChangesAsync();
+            return existingSubmission.Id;
         }
-
-        if (DateTime.UtcNow > homework.Deadline)
-            throw new ParameterValidationException("Deadline has passed");
 
         if (request.File is null)
             throw new ParameterValidationException(nameof(request.File));
+
+        FileValidationHelper.ValidateAttachment(request.FileName, request.FileLength);
 
         var filePath = await _fileStorage.SaveAsync(request.File, "uploads/submissions", request.FileName!);
 
@@ -357,18 +370,24 @@ public class HomeworkService(
         await _context.SaveChangesAsync();
     }
 
-    public async Task<(Stream FileStream, string FileName)> DownloadHomeworkFileAsync(Guid homeworkId)
+    public async Task<(Stream FileStream, string FileName)> DownloadHomeworkFileAsync(Guid homeworkId, Guid userId, Roles role)
     {
         var homework = await _context.Homeworks.FirstOrDefaultAsync(homework => homework.Id == homeworkId)
             ?? throw new HomeworkNotFoundException(homeworkId);
 
+        await EnsureHomeworkAccessAsync(homework.GroupId, userId, role);
+
         return OpenStoredFile(homework.File, "Homework file not found");
     }
 
-    public async Task<(Stream FileStream, string FileName)> DownloadSubmissionFileAsync(Guid submissionId)
+    public async Task<(Stream FileStream, string FileName)> DownloadSubmissionFileAsync(Guid submissionId, Guid userId, Roles role)
     {
-        var submission = await _context.HomeworkSubmissions.FirstOrDefaultAsync(submission => submission.Id == submissionId)
+        var submission = await _context.HomeworkSubmissions
+            .Include(submission => submission.Homework)
+            .FirstOrDefaultAsync(submission => submission.Id == submissionId)
             ?? throw new HomeworkSubmissionNotFoundException(submissionId);
+
+        await EnsureHomeworkAccessAsync(submission.Homework!.GroupId, userId, role);
 
         return OpenStoredFile(submission.File, "Submission file not found");
     }
@@ -411,6 +430,30 @@ public class HomeworkService(
             return;
 
         _fileStorage.Delete(storedPath);
+    }
+
+    private async Task EnsureHomeworkAccessAsync(Guid groupId, Guid userId, Roles role)
+    {
+        switch (role)
+        {
+            case Roles.Admin:
+            case Roles.Manager:
+                return;
+            case Roles.Teacher:
+                var teacherOk = await _context.Groups.AnyAsync(
+                    g => g.Id == groupId && g.Teachers.Any(t => t.Id == userId));
+                if (!teacherOk)
+                    throw new ForbiddenException();
+                return;
+            case Roles.Student:
+                var student = await _context.Students.AsNoTracking()
+                    .FirstOrDefaultAsync(s => s.Id == userId);
+                if (student?.GroupId != groupId)
+                    throw new ForbiddenException();
+                return;
+            default:
+                throw new ForbiddenException();
+        }
     }
 
     private async Task EnforceTeacherGroupAccessAsync(Guid userId, Guid groupId)

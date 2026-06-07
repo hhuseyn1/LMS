@@ -1,4 +1,5 @@
 using LMS.Application.Constants;
+using LMS.Application.Helpers;
 using LMS.Application.Interfaces;
 using LMS.Domain.Entities;
 using LMS.Domain.Enums;
@@ -57,6 +58,7 @@ public class AttendanceService(ApplicationDbContext context) : IAttendanceServic
         var students = await _context.Students
             .AsNoTracking()
             .Where(student => student.GroupId == lesson.GroupId
+                && student.GraduatedAt == null
                 && (student.GroupEnrolledAt == null || student.GroupEnrolledAt <= lesson.Date))
             .ToArrayAsync();
 
@@ -111,15 +113,20 @@ public class AttendanceService(ApplicationDbContext context) : IAttendanceServic
             .FirstOrDefaultAsync(lesson => lesson.Id == lessonId)
             ?? throw new LessonNotFoundException(lessonId);
 
+        if (lesson.IsCancelled)
+            throw new ParameterValidationException("Cannot record attendance for a cancelled lesson.");
+
+        var bakuToday = DateOnly.FromDateTime(BakuTimeConverter.ToBaku(DateTime.UtcNow));
+        if (lesson.Date > bakuToday)
+            throw new ParameterValidationException("Cannot record attendance for a future lesson.");
+
         if (enforceConductingTeacherValidation)
         {
             if (request.IsConductedBySubstitute)
             {
                 if (lesson.SubstituteTeacherId is null)
                 {
-                    throw new ParameterValidationException(
-                        nameof(request.IsConductedBySubstitute),
-                        "This lesson does not have a substitute teacher assigned.");
+                    throw new ParameterValidationException(nameof(request.IsConductedBySubstitute),"This lesson does not have a substitute teacher assigned.");
                 }
 
                 if (lesson.SubstituteTeacherId != currentUserId)
@@ -145,6 +152,9 @@ public class AttendanceService(ApplicationDbContext context) : IAttendanceServic
 
         if (student.IsFrozen && request.Status != AttendanceStatus.QB)
             throw new ParameterValidationException("Only QB status can be recorded for a student with a frozen account.");
+
+        if (student.IsOnAcademicLeave && request.Status != AttendanceStatus.QB)
+            throw new ParameterValidationException("Student is on academic leave. Only QB status is allowed.");
 
         var attendance = await _context.LessonAttendances
             .FirstOrDefaultAsync(attendance => attendance.LessonId == lessonId && attendance.StudentId == studentId);

@@ -44,7 +44,8 @@ public class LessonConfiguration : IEntityTypeConfiguration<Lesson>
                .HasForeignKey(lesson => lesson.RoomId)
                .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasIndex(lesson => new { lesson.Date, lesson.GroupId });
+        builder.HasIndex(lesson => new { lesson.Date, lesson.GroupId, lesson.IsCancelled })
+               .HasDatabaseName("IX_Lessons_Date_GroupId_IsCancelled");
         builder.HasIndex(lesson => new { lesson.Date, lesson.MainTeacherId });
         builder.HasIndex(lesson => new { lesson.Date, lesson.SubstituteTeacherId });
         builder.HasIndex(lesson => new { lesson.Date, lesson.RoomId });

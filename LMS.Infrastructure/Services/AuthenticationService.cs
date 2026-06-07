@@ -1,3 +1,4 @@
+using LMS.Application.Constants;
 using LMS.Application.Interfaces;
 using LMS.Domain.Entities;
 using LMS.Domain.Enums;
@@ -7,7 +8,7 @@ using LMS.Domain.Models.Responses;
 using LMS.Infrastructure.Context;
 using LMS.Infrastructure.Settings;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
@@ -21,21 +22,22 @@ public class AuthenticationService(
     IOptions<AuthenticationSettings> authOptions,
     IStudentService studentService,
     IPasswordService passwordService,
-    IMemoryCache cache) : IAuthenticationService
+    IDistributedCache cache) : IAuthenticationService
 {
     private readonly ApplicationDbContext _context = context;
     private readonly AuthenticationSettings _settings = authOptions.Value;
     private readonly IPasswordService _passwordService = passwordService;
-    private readonly IMemoryCache _cache = cache;
+    private readonly IDistributedCache _cache = cache;
 
     private const int MaxFailedAttempts = 5;
     private static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
 
     public async Task<TokenResponse> LoginAsync(LoginRequest request)
     {
-        var cacheKey = $"login_fail:{request.Email!.ToLowerInvariant()}";
+        var lockoutKey = LockoutKey(request.Email!);
+        var (failCount, lockedUntil) = ParseLockout(await _cache.GetStringAsync(lockoutKey));
 
-        if (_cache.TryGetValue(cacheKey, out int attempts) && attempts >= MaxFailedAttempts)
+        if (lockedUntil > DateTime.UtcNow)
             throw new TooManyRequestsException();
 
         var user = await _context.Users
@@ -43,18 +45,26 @@ public class AuthenticationService(
 
         if (user is null || user.Disabled.HasValue)
         {
-            _cache.Set(cacheKey, attempts + 1, LockoutDuration);
+            await RegisterFailedAttemptAsync(lockoutKey, failCount);
             throw new UnauthorizedAccessException();
         }
 
         var isPasswordValid = _passwordService.VerifyPassword(user.Password, request.Password!);
         if (!isPasswordValid)
         {
-            _cache.Set(cacheKey, attempts + 1, LockoutDuration);
+            await RegisterFailedAttemptAsync(lockoutKey, failCount);
             throw new UnauthorizedAccessException();
         }
 
-        _cache.Remove(cacheKey);
+        await _cache.RemoveAsync(lockoutKey);
+
+        // Opportunistically upgrade legacy password hashes to the current format.
+        if (_passwordService.NeedsRehash(user.Password))
+        {
+            user.Password = _passwordService.HashPassword(request.Password!);
+            await _context.SaveChangesAsync();
+        }
+
         return await CreateNewSessionAsync(user);
     }
 
@@ -169,8 +179,43 @@ public class AuthenticationService(
 
     public async Task LogoutAllAsync(Guid userId)
     {
+        var sessionIds = await _context.Sessions
+            .Where(session => session.UserId == userId)
+            .Select(session => session.Id)
+            .ToListAsync();
+
         await _context.Sessions.Where(session => session.UserId == userId).ExecuteDeleteAsync();
+
+        foreach (var id in sessionIds)
+            await _cache.RemoveAsync(AppConstants.SessionCacheKey(id));
     }
+
+    private async Task RegisterFailedAttemptAsync(string lockoutKey, int failCount)
+    {
+        var newCount = failCount + 1;
+        var newLockedUntil = newCount >= MaxFailedAttempts
+            ? DateTime.UtcNow.Add(LockoutDuration)
+            : DateTime.MinValue;
+
+        await _cache.SetStringAsync(lockoutKey, SerializeLockout(newCount, newLockedUntil),
+            new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = LockoutDuration });
+    }
+
+    private static string LockoutKey(string email) => $"lockout:{email.ToLowerInvariant()}";
+
+    private static (int Count, DateTime LockedUntil) ParseLockout(string? data)
+    {
+        if (string.IsNullOrEmpty(data))
+            return (0, DateTime.MinValue);
+
+        var parts = data.Split(':');
+        if (parts.Length == 2 && int.TryParse(parts[0], out var count) && long.TryParse(parts[1], out var ticks))
+            return (count, new DateTime(ticks, DateTimeKind.Utc));
+
+        return (0, DateTime.MinValue);
+    }
+
+    private static string SerializeLockout(int count, DateTime lockedUntil) => $"{count}:{lockedUntil.Ticks}";
 
     private async Task ValidateRegisterRequestAsync(RegisterRequestBase request)
     {
@@ -207,8 +252,6 @@ public class AuthenticationService(
             new Claim("role", user.Role.ToString()),
             new Claim(JwtRegisteredClaimNames.Sid, session.Id.ToString()),
             new Claim(JwtRegisteredClaimNames.Jti, session.AccessTokenId.ToString()),
-            new Claim(JwtRegisteredClaimNames.Email, user.Email),
-            new Claim("name", $"{user.Name} {user.Surname}")
         };
 
         var refreshClaims = new[]

@@ -3,6 +3,7 @@ using LMS.Domain.Models.Requests;
 using LMS.Domain.Models.Responses;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace LMS.API.Controllers;
 
@@ -12,6 +13,7 @@ public class AuthenticationController(IAuthenticationService authenticationServi
     private readonly IAuthenticationService _authenticationService = authenticationService;
 
     [HttpPost("Login")]
+    [EnableRateLimiting("login")]
     public async Task<TokenResponse> LoginAsync(LoginRequest request)
     {
         return await _authenticationService.LoginAsync(request);
