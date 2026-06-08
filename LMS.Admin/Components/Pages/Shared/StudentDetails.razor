@@ -402,6 +402,9 @@ else
     {
         if (student is null) return;
 
+        var confirmed = await JS.InvokeAsync<bool>("confirm", "Are you sure you want to delete this student's account? This operation cannot be revoke.");
+        if (!confirmed) return;
+
         _isDeleting = true;
 
         try

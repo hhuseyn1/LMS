@@ -4,6 +4,7 @@
 @inject ManagerApiClient ManagerApiClient
 @inject AuthenticationApiClient AuthApiClient
 @inject ToastService Toast
+@inject IJSRuntime JS
 
 <h3>Manager details</h3>
 
@@ -258,6 +259,9 @@ else
     private async Task DeleteManagerAsync()
     {
         if (manager is null) return;
+
+        var confirmed = await JS.InvokeAsync<bool>("confirm", "Are you sure you want to delete this manager's account? This operation cannot be revoke.");
+        if (!confirmed) return;
 
         _isDeleting = true;
 
