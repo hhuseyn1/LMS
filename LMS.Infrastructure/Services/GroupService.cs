@@ -204,13 +204,21 @@ public class GroupService(
         var group = await _context.Groups.FirstOrDefaultAsync(group => group.Id == groupId)
             ?? throw new GroupNotFoundException(groupId);
 
-        await _context.Students
-            .Where(s => s.GroupId == groupId)
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(st => st.GroupId, (Guid?)null)
-                .SetProperty(st => st.GroupEnrolledAt, (DateOnly?)null));
+        var hasLessons = await _context.Lessons
+            .AnyAsync(lesson => lesson.GroupId == groupId);
 
-        _context.Groups.Remove(group);
+        var hasHomeworkSubmissions = await _context.HomeworkSubmissions
+            .AnyAsync(submission => submission.Homework!.GroupId == groupId);
+
+        var hasExamSubmissions = await _context.ExamSubmissions
+            .AnyAsync(submission => submission.Exam!.GroupId == groupId);
+
+        if (hasLessons || hasHomeworkSubmissions || hasExamSubmissions)
+            throw new ParameterValidationException(
+                "Group has academic history and cannot be deleted. Archive it instead.");
+
+        group.IsDeleted = true;
+        group.DeletedAt = DateTime.UtcNow;
         await _context.SaveChangesAsync();
     }
 
@@ -306,6 +314,9 @@ public class GroupService(
 
         if (request.MaxStudent.HasValue && request.MaxStudent.Value <= 0)
             throw new ParameterValidationException("MaxStudent must be greater than zero.");
+
+        if (request.MaxStudent.HasValue && request.MaxStudent.Value > AppConstants.MaxGroupCapacity)
+            throw new ParameterValidationException($"MaxStudent cannot exceed {AppConstants.MaxGroupCapacity}.");
 
         var group = await _context.Groups.FirstOrDefaultAsync(group => group.Id == groupId)
             ?? throw new GroupNotFoundException(groupId);

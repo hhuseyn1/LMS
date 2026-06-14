@@ -85,7 +85,7 @@
                                     <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => OpenEditModal(c)">
                                         <span class="bi bi-pencil"></span>
                                     </button>
-                                    <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteAsync(c.Id)">
+                                    <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteAsync(c.Id, c.Code)">
                                         <span class="bi bi-trash"></span>
                                     </button>
                                 </td>
@@ -97,6 +97,8 @@
         </div>
     }
 </div>
+
+<ConfirmDialog @ref="_confirm" />
 
 @if (_showModal)
 {
@@ -159,6 +161,7 @@
 }
 
 @code {
+    private ConfirmDialog _confirm = default!;
     private List<CouponModel> _coupons = [];
     private bool _isLoading;
     private bool _showModal;
@@ -274,10 +277,11 @@
         }
     }
 
-    private async Task DeleteAsync(Guid id)
+    private async Task DeleteAsync(Guid id, string code)
     {
-        var confirmed = await JS.InvokeAsync<bool>("confirm", "Are you sure you want to delete this coupon?");
-        if (!confirmed) return;
+        if (!await _confirm.ShowEmphasisAsync("Delete coupon",
+                "Delete coupon ", code, "? This cannot be undone."))
+            return;
 
         try
         {

@@ -101,7 +101,10 @@ else
     </button>
 </EditForm>
 
+<ConfirmDialog @ref="_confirm" />
+
 @code {
+    private ConfirmDialog _confirm = default!;
     private RoomModel[]? _rooms;
     private CreateRoomRequest _createRequest = new() { IsAvailable = true };
     private bool _isSaving;
@@ -186,6 +189,10 @@ else
 
     private async Task DeleteRoom(RoomModel room)
     {
+        if (!await _confirm.ShowAsync("Delete room",
+                "Are you sure you want to delete this room? This cannot be undone."))
+            return;
+
         _deletingRoomId = room.Id;
 
         try

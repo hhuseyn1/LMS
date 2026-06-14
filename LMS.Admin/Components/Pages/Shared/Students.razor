@@ -236,35 +236,14 @@
 
     private void GenerateEmail()
     {
-        static string Clean(string? s) =>
-            (s ?? "").ToLowerInvariant().Trim()
-            .Replace("ə", "e").Replace("ü", "u").Replace("ö", "o")
-            .Replace("ğ", "g").Replace("ı", "i").Replace("ş", "s").Replace("ç", "c")
-            .Replace(" ", "");
-
-        var parts = new[] { Clean(createName), Clean(createSurname), Clean(createPatronymic) }
-            .Where(p => !string.IsNullOrEmpty(p))
-            .ToArray();
-
-        if (parts.Length == 0) return;
-        createEmail = string.Join(".", parts) + "@lms.edu";
+        var email = CredentialGenerator.GenerateEmail(createName, createSurname, createPatronymic);
+        if (email is null) return;
+        createEmail = email;
     }
 
     private void GeneratePassword()
     {
-        const string lower = "abcdefghijkmnpqrstuvwxyz";
-        const string upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
-        const string digits = "23456789";
-        const string special = "!@#$%";
-        var all = lower + upper + digits + special;
-        var rng = new Random();
-        var chars = new char[10];
-        chars[0] = upper[rng.Next(upper.Length)];
-        chars[1] = digits[rng.Next(digits.Length)];
-        chars[2] = special[rng.Next(special.Length)];
-        for (int i = 3; i < chars.Length; i++)
-            chars[i] = all[rng.Next(all.Length)];
-        createPassword = new string(chars.OrderBy(_ => rng.Next()).ToArray());
+        createPassword = CredentialGenerator.GeneratePassword();
         _showCreatePassword = true;
     }
 

@@ -57,7 +57,7 @@
 
                         <div class="mt-3">
                             <div class="fs-5 fw-bold">
-                                @lessonCard.StartTime.ToString(@"HH:mm") - @lessonCard.EndTime.ToString(@"HH:mm")
+                                @lessonCard.StartTime.ToHourMinute() - @lessonCard.EndTime.ToHourMinute()
                             </div>
                             <div class="text-muted small mt-2">
                                 <div>@lessonCard.MainTeacherFullName</div>
@@ -80,8 +80,8 @@
                         <div>
                             <div class="fw-semibold">@_selectedLessonDetails.GroupName</div>
                             <div class="text-muted small">
-                                @_selectedLessonDetails.StartTime.ToString(@"HH:mm") -
-                                @(_selectedLessonDetails.StartTime.Add(_selectedLessonDetails.Duration).ToString(@"HH:mm"))
+                                @_selectedLessonDetails.StartTime.ToHourMinute() -
+                                @(_selectedLessonDetails.StartTime.Add(_selectedLessonDetails.Duration).ToHourMinute())
                                 · @_selectedLessonDetails.RoomName
                             </div>
                             <div class="text-muted small">
@@ -233,7 +233,7 @@
 @code {
     private Guid _teacherId;
     private bool _isLoadingLessons;
-    private DateOnly _selectedDate = DateOnly.FromDateTime(DateTime.Today);
+    private DateOnly _selectedDate = BakuTimeConverter.Today;
     private TeacherLessonCardModel[] _lessons = [];
 
     private Guid? _selectedLessonId;

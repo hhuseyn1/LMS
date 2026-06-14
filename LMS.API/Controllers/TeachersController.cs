@@ -34,7 +34,7 @@ public class TeachersController(ITeacherService teacherService) : BaseApiControl
     }
 
     [HttpPut("{teacherId}")]
-    [Authorize(Roles = "Admin,Manager,Teacher")]
+    [Authorize(Roles = "Admin,Manager")]
     public async Task UpdateTeacherAsync(Guid teacherId, UpdateTeacherRequest request)
     {
         await _teacherService.UpdateTeacherAsync(teacherId, request);

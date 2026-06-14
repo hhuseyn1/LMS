@@ -126,6 +126,20 @@ public class StudentApiClient
             ?? throw new ApiRequestException("Failed to parse response data.");
     }
 
+    public async Task<PointsHistoryItemModel[]> GetMyPointsHistoryAsync()
+    {
+        var response = await _http.GetAsync("/Api/V1.0/Students/Me/PointsHistory");
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions);
+            throw new ApiRequestException(error?.Message);
+        }
+
+        return await response.Content.ReadFromJsonAsync<PointsHistoryItemModel[]>(_serializerOptions)
+            ?? throw new ApiRequestException("Failed to parse response data.");
+    }
+
     public async Task<StudentWatchlistItemModel[]> GetWatchlistAsync(Guid? groupId = null)
     {
         var uri = groupId.HasValue

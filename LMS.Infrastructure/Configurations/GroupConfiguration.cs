@@ -24,6 +24,12 @@ public class GroupConfiguration : IEntityTypeConfiguration<Group>
                .IsRequired()
                .HasDefaultValue(30);
 
+        builder.Property(group => group.IsDeleted)
+               .IsRequired()
+               .HasDefaultValue(false);
+
+        builder.HasQueryFilter(group => !group.IsDeleted);
+
         builder.HasIndex(group => group.IsDefault)
                .IsUnique()
                .HasFilter("\"IsDefault\" = TRUE");

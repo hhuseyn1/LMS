@@ -1,3 +1,4 @@
+using LMS.Application.Helpers;
 using LMS.Application.Interfaces;
 using LMS.Domain.Entities;
 using LMS.Domain.Exceptions;
@@ -180,8 +181,9 @@ public class GroupScheduleService(ApplicationDbContext context, IGroupService gr
         rule.ValidFrom = newValidFrom;
         rule.ValidTo = newValidTo;
 
-        // Regenerate from today forward; past lessons are untouched.
-        await RegenerateFutureLessonsAsync(rule, DateOnly.FromDateTime(DateTime.UtcNow));
+        // Regenerate from today forward; past lessons are untouched. Use Baku
+        // "today" so the boundary matches the local academic day, not UTC.
+        await RegenerateFutureLessonsAsync(rule, BakuTimeConverter.Today);
 
         await _context.SaveChangesAsync();
     }
@@ -275,7 +277,7 @@ public class GroupScheduleService(ApplicationDbContext context, IGroupService gr
 
         // Remove future unattended lessons; attended ones survive and become manual
         // (ScheduleRuleId set to null by the FK SetNull behavior when the rule is removed).
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = BakuTimeConverter.Today;
         var futureLessons = await _context.Lessons
             .Include(lesson => lesson.Attendances)
             .Where(lesson => lesson.ScheduleRuleId == rule.Id && lesson.Date >= today)

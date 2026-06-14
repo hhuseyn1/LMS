@@ -1,31 +1,12 @@
 @typeparam TItem
 
-<div class="sort">
-    @switch (_state)
-    {
-        case SortState.Disabled:
-        {
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="sort-icon" viewBox="0 0 16 16" @onclick="ToggleSortState">
-                <path d="M3.5 13.5a.5.5 0 0 1-1 0V4.707L1.354 5.854a.5.5 0 1 1-.708-.708l2-1.999.007-.007a.5.5 0 0 1 .7.006l2 2a.5.5 0 1 1-.707.708L3.5 4.707zm4-9.5a.5.5 0 0 1 0-1h1a.5.5 0 0 1 0 1zm0 3a.5.5 0 0 1 0-1h3a.5.5 0 0 1 0 1zm0 3a.5.5 0 0 1 0-1h5a.5.5 0 0 1 0 1zM7 12.5a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 0-1h-7a.5.5 0 0 0-.5.5"/>
-            </svg>
-            break;
-        }
-        case SortState.Ascending:
-        {
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="sort-icon active" viewBox="0 0 16 16" @onclick="ToggleSortState">
-                <path d="M3.5 13.5a.5.5 0 0 1-1 0V4.707L1.354 5.854a.5.5 0 1 1-.708-.708l2-1.999.007-.007a.5.5 0 0 1 .7.006l2 2a.5.5 0 1 1-.707.708L3.5 4.707zm4-9.5a.5.5 0 0 1 0-1h1a.5.5 0 0 1 0 1zm0 3a.5.5 0 0 1 0-1h3a.5.5 0 0 1 0 1zm0 3a.5.5 0 0 1 0-1h5a.5.5 0 0 1 0 1zM7 12.5a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 0-1h-7a.5.5 0 0 0-.5.5"/>
-            </svg>
-            break;
-        }
-        case SortState.Descending:
-        {
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="sort-icon active" viewBox="0 0 16 16" @onclick="ToggleSortState">
-                <path d="M3.5 12.5a.5.5 0 0 1-1 0V3.707L1.354 4.854a.5.5 0 1 1-.708-.708l2-1.999.007-.007a.5.5 0 0 1 .7.006l2 2a.5.5 0 1 1-.707.708L3.5 3.707zm3.5-9a.5.5 0 0 1 .5-.5h7a.5.5 0 0 1 0 1h-7a.5.5 0 0 1-.5-.5M7.5 6a.5.5 0 0 0 0 1h5a.5.5 0 0 0 0-1zm0 3a.5.5 0 0 0 0 1h3a.5.5 0 0 0 0-1zm0 3a.5.5 0 0 0 0 1h1a.5.5 0 0 0 0-1z"/>
-            </svg>
-            break;
-        }
-    }
-</div>
+<span class="sort @(_state != SortState.Disabled ? "sort--active" : null)"
+      role="button"
+      tabindex="0"
+      title="@Hint"
+      @onclick="ToggleSortState">
+    <span class="bi @Icon" aria-hidden="true"></span>
+</span>
 
 @code {
     [Parameter]
@@ -45,6 +26,21 @@
         Ascending = 1,
         Descending = 2
     }
+
+    // Distinct glyph per state: neutral up/down when inactive, single arrow when active.
+    private string Icon => _state switch
+    {
+        SortState.Ascending => "bi-sort-up",
+        SortState.Descending => "bi-sort-down",
+        _ => "bi-arrow-down-up"
+    };
+
+    private string Hint => _state switch
+    {
+        SortState.Ascending => "Sorted ascending — click to sort descending",
+        SortState.Descending => "Sorted descending — click to clear sorting",
+        _ => "Not sorted — click to sort ascending"
+    };
 
     protected override void OnParametersSet()
     {

@@ -163,10 +163,10 @@
 
     private Guid? SelectedGroupId { get; set; }
 
-    private DateOnly From { get; set; } = DateOnly.FromDateTime(DateTime.Today);
-    private DateOnly To { get; set; } = DateOnly.FromDateTime(DateTime.Today.AddDays(30));
-    private DateOnly MinCalendarDate => DateOnly.FromDateTime(DateTime.Today.AddMonths(-3));
-    private DateOnly MaxCalendarDate => DateOnly.FromDateTime(DateTime.Today.AddMonths(6));
+    private DateOnly From { get; set; } = BakuTimeConverter.Today;
+    private DateOnly To { get; set; } = BakuTimeConverter.Today.AddDays(30);
+    private DateOnly MinCalendarDate => BakuTimeConverter.Today.AddMonths(-3);
+    private DateOnly MaxCalendarDate => BakuTimeConverter.Today.AddMonths(6);
 
     private bool CanLoad => SelectedGroupId.HasValue && SelectedGroupId.Value != Guid.Empty;
 

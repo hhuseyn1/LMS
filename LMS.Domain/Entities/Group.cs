@@ -25,6 +25,9 @@ public class Group : BaseEntity
     public int MaxStudent { get; set; }
     public Guid? FacultyId { get; set; }
 
+    public bool IsDeleted { get; set; }
+    public DateTime? DeletedAt { get; set; }
+
     public Faculty? Faculty { get; set; }
     public ICollection<Student> Students { get; set; }
     public ICollection<Teacher> Teachers { get; set; }

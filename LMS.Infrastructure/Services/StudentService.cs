@@ -203,7 +203,8 @@ public class StudentService(
         var student = await _context.Students.FirstOrDefaultAsync(student => student.Id == studentId)
             ?? throw new StudentNotFoundException(studentId);
 
-        _context.Students.Remove(student);
+        student.IsDeleted = true;
+        student.DeletedAt = DateTime.UtcNow;
         await _context.SaveChangesAsync();
     }
 
@@ -595,6 +596,53 @@ public class StudentService(
         var avg = allGrades.Length > 0 ? allGrades.Average() : 0.0;
 
         return (total, avg);
+    }
+
+    public async Task<PointsHistoryItemModel[]> GetPointsHistoryAsync(Guid studentId)
+    {
+        var homeworkEvents = await _context.HomeworkSubmissions
+            .Where(h => h.StudentId == studentId && h.Point != null)
+            .Select(h => new PointsHistoryItemModel
+            {
+                Source = "Homework",
+                Label = h.Homework!.Title,
+                Points = h.Point!.Value,
+                Date = h.GradedAt ?? h.Created
+            })
+            .ToListAsync();
+
+        var examEvents = await _context.ExamSubmissions
+            .Where(e => e.StudentId == studentId && e.Grade != null)
+            .Select(e => new PointsHistoryItemModel
+            {
+                Source = "Exam",
+                Label = e.Exam!.Title,
+                Points = e.Grade!.Value,
+                Date = e.GradedAt ?? e.SubmittedAt
+            })
+            .ToListAsync();
+
+        // Lessons carry only a DateOnly and a nullable Topic. Pull the raw fields
+        // first, then build the label and DateOnly→DateTime conversion in memory
+        // (EF can't translate DateOnly.ToDateTime).
+        var lessonRows = await _context.LessonAttendances
+            .Where(la => la.StudentId == studentId && la.Mark != null)
+            .Select(la => new { la.Lesson.Topic, la.Lesson.Date, Mark = la.Mark!.Value })
+            .ToListAsync();
+
+        var lessonEvents = lessonRows.Select(row => new PointsHistoryItemModel
+        {
+            Source = "Lesson",
+            Label = row.Topic ?? $"Lesson — {row.Date:dd.MM.yyyy}",
+            Points = row.Mark,
+            Date = row.Date.ToDateTime(TimeOnly.MinValue)
+        });
+
+        return homeworkEvents
+            .Concat(examEvents)
+            .Concat(lessonEvents)
+            .OrderByDescending(item => item.Date)
+            .ToArray();
     }
 
     private static string GetGradeCategory(double avgGrade) => avgGrade switch

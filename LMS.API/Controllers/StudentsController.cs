@@ -62,6 +62,13 @@ public class StudentsController(IStudentService studentService, ITranscriptPdfSe
         return await _studentService.GetMyFacultyRankingAsync(GetUserId());
     }
 
+    [HttpGet("Me/PointsHistory")]
+    [Authorize(Roles = "Student")]
+    public async Task<PointsHistoryItemModel[]> GetMyPointsHistoryAsync()
+    {
+        return await _studentService.GetPointsHistoryAsync(GetUserId());
+    }
+
     [HttpGet("Watchlist")]
     [Authorize(Roles = "Admin,Manager")]
     public async Task<StudentWatchlistItemModel[]> GetWatchlistAsync([FromQuery] Guid? groupId = null)

@@ -71,7 +71,7 @@
                                 else
                                 {
                                     var dayLessons = GetLessonsForDay(day);
-                                    var isToday = day.Date == DateTime.Today;
+                                    var isToday = day.Date == BakuTimeConverter.Now.Date;
                                     var isCurrentMonth = day.Month == _currentMonth.Month;
                                     
                                     <div class="border rounded p-2 calendar-day-cell @(isToday ? "border-primary border-2" : "") @(!isCurrentMonth ? "bg-light" : "")"
@@ -246,7 +246,7 @@
 
 @code {
     private LessonModel[] _lessons = Array.Empty<LessonModel>();
-    private DateTime _currentMonth = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+    private DateTime _currentMonth = new(BakuTimeConverter.Now.Year, BakuTimeConverter.Now.Month, 1);
     private Guid _studentId;
     private bool _isLoading;
 
@@ -303,8 +303,8 @@
         }
     }
 
-    private DateTime EarliestAllowedMonth => new(DateTime.Today.AddMonths(-3).Year, DateTime.Today.AddMonths(-3).Month, 1);
-    private DateTime LatestAllowedMonth => new(DateTime.Today.AddMonths(6).Year, DateTime.Today.AddMonths(6).Month, 1);
+    private DateTime EarliestAllowedMonth => new(BakuTimeConverter.Now.AddMonths(-3).Year, BakuTimeConverter.Now.AddMonths(-3).Month, 1);
+    private DateTime LatestAllowedMonth => new(BakuTimeConverter.Now.AddMonths(6).Year, BakuTimeConverter.Now.AddMonths(6).Month, 1);
 
     private bool CanGoToPreviousMonth => _currentMonth > EarliestAllowedMonth;
     private bool CanGoToNextMonth => _currentMonth < LatestAllowedMonth;

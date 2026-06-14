@@ -41,9 +41,13 @@
                 </div>
                 <div class="col-md-4">
                     <label class="form-label" for="groupMaxStudent">Max students</label>
-                    <input id="groupMaxStudent" type="number" class="form-control" min="1"
-                           @bind:get="SettingsMaxStudent"
-                           @bind:set="SettingsMaxStudentChanged.InvokeAsync" />
+                    <input id="groupMaxStudent" type="number" class="form-control" min="1" max="@AppConstants.MaxGroupCapacity"
+                           value="@SettingsMaxStudent"
+                           @onchange="OnMaxStudentChanged" />
+                    @if (_maxStudentError is not null)
+                    {
+                        <div class="text-danger small mt-1">@_maxStudentError</div>
+                    }
                 </div>
                 <div class="col-md-4">
                     <label class="form-label" for="groupFaculty">Faculty</label>
@@ -60,7 +64,7 @@
                 <div class="col-md-4">
                     <button type="button" class="btn btn-primary"
                             @onclick="OnSaveGroupSettings"
-                            disabled="@IsSavingSettings">
+                            disabled="@(IsSavingSettings || _maxStudentError is not null)">
                         @if (IsSavingSettings) { <span class="spinner-border spinner-border-sm me-1"></span> }
                         Save settings
                     </button>
@@ -90,4 +94,24 @@
     [Parameter] public EventCallback OnSaveName { get; set; }
     [Parameter] public EventCallback OnDeleteGroup { get; set; }
     [Parameter] public EventCallback OnSaveGroupSettings { get; set; }
+
+    private string? _maxStudentError;
+
+    private async Task OnMaxStudentChanged(ChangeEventArgs e)
+    {
+        if (!int.TryParse(e.Value?.ToString(), out var value))
+        {
+            _maxStudentError = "Enter a whole number.";
+            return;
+        }
+
+        if (value < 1 || value > AppConstants.MaxGroupCapacity)
+        {
+            _maxStudentError = $"Max students must be between 1 and {AppConstants.MaxGroupCapacity}.";
+            return;
+        }
+
+        _maxStudentError = null;
+        await SettingsMaxStudentChanged.InvokeAsync(value);
+    }
 }

@@ -95,7 +95,10 @@ else
     </table>
 }
 
+<ConfirmDialog @ref="_confirm" />
+
 @code {
+    private ConfirmDialog _confirm = default!;
     private List<FacultyModel> _faculties = [];
     private bool _isLoading = true;
     private bool _isCreating;
@@ -187,6 +190,10 @@ else
 
     private async Task DeleteFacultyAsync(Guid facultyId)
     {
+        if (!await _confirm.ShowAsync("Delete faculty",
+                "Are you sure you want to delete this faculty? This cannot be undone."))
+            return;
+
         try
         {
             await FacultyApiClient.DeleteFacultyAsync(facultyId);

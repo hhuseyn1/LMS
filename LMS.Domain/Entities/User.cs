@@ -32,5 +32,9 @@ public abstract class User : BaseEntity
     public string Password { get; set; }
     public Roles Role { get; protected set; }
     public DateTime? Disabled { get; set; }
+
+    public bool IsDeleted { get; set; }
+    public DateTime? DeletedAt { get; set; }
+
     public ICollection<Session> Sessions { get; set; }
 }

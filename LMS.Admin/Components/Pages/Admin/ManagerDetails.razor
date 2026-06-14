@@ -145,7 +145,11 @@ else
                     OnClose="CloseResetPasswordModal"
                     OnSuccess="HandleResetPasswordAsync" />
 
+<ConfirmDialog @ref="_confirm" />
+
 @code {
+    private ConfirmDialog _confirm = default!;
+
     [Parameter]
     public Guid ManagerId { get; set; }
 
@@ -260,8 +264,9 @@ else
     {
         if (manager is null) return;
 
-        var confirmed = await JS.InvokeAsync<bool>("confirm", "Are you sure you want to delete this manager's account? This operation cannot be revoke.");
-        if (!confirmed) return;
+        if (!await _confirm.ShowEmphasisAsync("Delete manager",
+                "Delete manager ", $"{manager.Name} {manager.Surname}", "? This cannot be undone."))
+            return;
 
         _isDeleting = true;
 

@@ -94,7 +94,11 @@ else
     </div>
 }
 
+<ConfirmDialog @ref="_confirm" />
+
 @code {
+    private ConfirmDialog _confirm = default!;
+
     [Parameter]
     public Guid GroupId { get; set; }
 
@@ -272,6 +276,11 @@ else
         if (group is null)
             return;
 
+        if (!await _confirm.ShowEmphasisAsync("Delete group",
+                "Delete group ", group.Name ?? string.Empty,
+                "? This cannot be undone. This is only allowed when the group has no lessons or academic history."))
+            return;
+
         _isDeleting = true;
 
         try
@@ -300,6 +309,11 @@ else
         if (group is null)
             return;
 
+        if (!await _confirm.ShowAsync("Remove teacher",
+                "Remove this teacher from the group?",
+                confirmText: "Remove", confirmClass: "btn-warning"))
+            return;
+
         _removingTeacherId = teacherId;
 
         try
@@ -323,9 +337,9 @@ else
         if (group is null)
             return;
 
-        if (_settingsMaxStudent < 1)
+        if (_settingsMaxStudent < 1 || _settingsMaxStudent > AppConstants.MaxGroupCapacity)
         {
-            Toast.ShowWarning("Max students must be at least 1.");
+            Toast.ShowWarning($"Max students must be between 1 and {AppConstants.MaxGroupCapacity}.");
             return;
         }
 

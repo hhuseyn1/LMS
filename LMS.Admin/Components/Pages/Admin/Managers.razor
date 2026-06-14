@@ -56,7 +56,13 @@
 
             <div class="mb-2">
                 <label class="form-label">Email <span class="text-danger">*</span></label>
-                <input class="form-control" @bind="createEmail" type="email" />
+                <div class="input-group">
+                    <input class="form-control" @bind="createEmail" type="email" />
+                    <button type="button" class="btn btn-outline-secondary" @onclick="GenerateEmail" title="Auto-generate email">
+                        <span class="bi bi-at"></span>
+                    </button>
+                </div>
+                <div class="form-text text-muted">Auto-generate based on name/surname/patronymic.</div>
             </div>
 
             <div class="mb-2">
@@ -66,7 +72,11 @@
                     <button type="button" class="btn btn-outline-secondary" @onclick="() => _showCreatePassword = !_showCreatePassword" tabindex="-1">
                         <span class="bi @(_showCreatePassword ? "bi-eye-slash" : "bi-eye")"></span>
                     </button>
+                    <button type="button" class="btn btn-outline-secondary" @onclick="GeneratePassword" title="Generate password">
+                        <span class="bi bi-shuffle"></span>
+                    </button>
                 </div>
+                <div class="form-text text-muted">Auto-generate a random password.</div>
             </div>
 
             <div>
@@ -153,6 +163,19 @@
     {
         createName = createSurname = createPatronymic = createPhone = createEmail = createPassword = null;
         _showCreatePassword = false;
+    }
+
+    private void GenerateEmail()
+    {
+        var email = CredentialGenerator.GenerateEmail(createName, createSurname, createPatronymic);
+        if (email is null) return;
+        createEmail = email;
+    }
+
+    private void GeneratePassword()
+    {
+        createPassword = CredentialGenerator.GeneratePassword();
+        _showCreatePassword = true;
     }
 
     private async Task CreateManagerAsync()

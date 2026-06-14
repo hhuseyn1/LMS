@@ -2,7 +2,7 @@
 @inject ToastService Toast
 
 <div class="row g-4 align-items-start">
-    <div class="col-12 col-xl-8 order-2 order-xl-1 mb-3 mb-xl-0">
+    <div class="col-12 col-xl-7 order-2 order-xl-1 mb-3 mb-xl-0">
         <div class="card shadow-sm h-100">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <h5 class="mb-0">Schedule rules (weekly template)</h5>
@@ -83,7 +83,7 @@
         </div>
     </div>
 
-    <div class="col-12 col-xl-4 order-1 order-xl-2 mb-3 mb-xl-0">
+    <div class="col-12 col-xl-5 order-1 order-xl-2 mb-3 mb-xl-0 rule-create-panel">
         <div class="card shadow-sm">
             <div class="card-header">
                 <h5 class="mb-0">Add weekly rule</h5>
@@ -405,7 +405,7 @@
 
     private static bool IsRuleActive(GroupScheduleRuleModel rule)
     {
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var today = BakuTimeConverter.Today;
         return rule.ValidFrom <= today && today <= rule.ValidTo;
     }
 
@@ -425,8 +425,8 @@
         new()
         {
             Duration = TimeSpan.FromHours(2),
-            ValidFrom = DateOnly.FromDateTime(DateTime.Today),
-            ValidTo = DateOnly.FromDateTime(DateTime.Today.AddDays(7)),
+            ValidFrom = BakuTimeConverter.Today,
+            ValidTo = BakuTimeConverter.Today.AddDays(7),
             RoomId = 0
         };
 
@@ -510,7 +510,7 @@
         _changeFromDateDurationPlaceholder = $"e.g. 01:30 (keep {rule.Duration:hh\\:mm})";
         _changeFromDateModel = new ChangeFromDateModel
         {
-            EffectiveFrom = DateOnly.FromDateTime(DateTime.Today),
+            EffectiveFrom = BakuTimeConverter.Today,
             StartTime = null,
             Duration = null,
             RoomId = 0,

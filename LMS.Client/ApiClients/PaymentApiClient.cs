@@ -91,6 +91,21 @@ public class PaymentApiClient
         return result?.Url ?? throw new ApiRequestException("Checkout URL was not received.");
     }
 
+    public async Task<string> CreateCheckoutSessionAsync(IEnumerable<Guid> installmentIds)
+    {
+        var request = new CheckoutInstallmentsRequest { InstallmentIds = installmentIds.ToList() };
+        var response = await _http.PostAsJsonAsync("/Api/V1.0/Payments/Checkout", request, _serializerOptions);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions);
+            throw new ApiRequestException(error?.Message);
+        }
+
+        var result = await response.Content.ReadFromJsonAsync<CheckoutUrlResponse>(_serializerOptions);
+        return result?.Url ?? throw new ApiRequestException("Checkout URL was not received.");
+    }
+
     public async Task FreezeStudentAsync(Guid studentId)
     {
         var response = await _http.PostAsync($"/Api/V1.0/Payments/Students/{studentId}/Freeze", null);

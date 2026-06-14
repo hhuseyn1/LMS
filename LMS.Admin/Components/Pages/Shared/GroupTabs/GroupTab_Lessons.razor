@@ -24,6 +24,11 @@
             Load
         </button>
     </div>
+    <div class="col-md-2">
+        <button class="btn btn-success w-100" @onclick="OpenNewLessonModal">
+            <span class="bi bi-plus-lg me-1"></span>Add lesson
+        </button>
+    </div>
 </div>
 
 @if (_isLoadingLessons)
@@ -148,20 +153,100 @@ else
     </div>
 }
 
+@* Add one-off lesson modal *@
+@if (_showNewLessonModal)
+{
+    <div class="modal fade show d-block modal-overlay" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><span class="bi bi-calendar-plus me-2"></span>Add one-off lesson</h5>
+                    <button type="button" class="btn-close" @onclick="CloseNewLessonModal" disabled="@_isCreatingLesson"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Date</label>
+                            <input type="date" class="form-control" @bind="_newLessonDate" @bind:format="yyyy-MM-dd" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Start (HH:mm)</label>
+                            <input class="form-control" @bind="_newLessonStartText" placeholder="09:00" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Duration (HH:mm)</label>
+                            <input class="form-control" @bind="_newLessonDurationText" placeholder="01:30" />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Room</label>
+                            <select class="form-select" value="@_newLessonRoomId"
+                                    @onchange="e => _newLessonRoomId = int.TryParse(e.Value?.ToString(), out var r) ? r : 0">
+                                <option value="0">-- Select room --</option>
+                                @foreach (var room in Rooms.Where(r => r.IsAvailable))
+                                {
+                                    <option value="@room.Id">@room.Name</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Main teacher</label>
+                            <select class="form-select" value="@_newLessonMainTeacherId"
+                                    @onchange="e => _newLessonMainTeacherId = Guid.TryParse(e.Value?.ToString(), out var g) ? g : Guid.Empty">
+                                <option value="@Guid.Empty">-- Select teacher --</option>
+                                @foreach (var teacher in TeachersForSubstitute)
+                                {
+                                    <option value="@teacher.Id">@teacher.Name @teacher.Surname</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Substitute teacher (optional)</label>
+                            <select class="form-select" value="@(_newLessonSubstituteId?.ToString() ?? "")"
+                                    @onchange="OnNewLessonSubstituteChanged">
+                                <option value="">— None —</option>
+                                @foreach (var teacher in TeachersForSubstitute)
+                                {
+                                    <option value="@teacher.Id" disabled="@(teacher.Id == _newLessonMainTeacherId)">@teacher.Name @teacher.Surname</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @onclick="CloseNewLessonModal" disabled="@_isCreatingLesson">Cancel</button>
+                    <button type="button" class="btn btn-success" @onclick="CreateLessonAsync" disabled="@_isCreatingLesson">
+                        @if (_isCreatingLesson) { <span class="spinner-border spinner-border-sm me-1"></span> }
+                        Create
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
 @code {
     [Parameter] public Guid GroupId { get; set; }
     [Parameter] public TeacherModel[] TeachersForSubstitute { get; set; } = [];
     [Parameter] public List<RoomModel> Rooms { get; set; } = [];
 
     private LessonModel[]? _lessons;
-    private DateTime _fromDate = DateTime.Today.AddDays(-7);
-    private DateTime _toDate = DateTime.Today.AddDays(7);
+    private DateTime _fromDate = BakuTimeConverter.Now.Date.AddDays(-7);
+    private DateTime _toDate = BakuTimeConverter.Now.Date.AddDays(7);
     private bool _isLoadingLessons;
     private readonly Dictionary<Guid, Guid?> _substitutePicks = new();
     private Guid? _assigningLessonId;
     private Guid? _processingLessonId;
     private Guid? _changingRoomLessonId;
     private int? _changeRoomId;
+
+    private bool _showNewLessonModal;
+    private DateTime _newLessonDate = BakuTimeConverter.Now.Date;
+    private string _newLessonStartText = "09:00";
+    private string _newLessonDurationText = "01:30";
+    private int _newLessonRoomId;
+    private Guid _newLessonMainTeacherId;
+    private Guid? _newLessonSubstituteId;
+    private bool _isCreatingLesson;
 
     private bool CanLoadLessons => _fromDate <= _toDate;
 
@@ -309,5 +394,63 @@ else
         }
         catch (Exception ex) { Toast.ShowError(ex.Message); }
         finally { _processingLessonId = null; }
+    }
+
+    private void OpenNewLessonModal()
+    {
+        _newLessonDate = BakuTimeConverter.Now.Date;
+        _newLessonStartText = "09:00";
+        _newLessonDurationText = "01:30";
+        _newLessonRoomId = 0;
+        _newLessonMainTeacherId = Guid.Empty;
+        _newLessonSubstituteId = null;
+        _showNewLessonModal = true;
+    }
+
+    private void CloseNewLessonModal() => _showNewLessonModal = false;
+
+    private void OnNewLessonSubstituteChanged(ChangeEventArgs e)
+    {
+        var raw = e.Value?.ToString();
+        _newLessonSubstituteId = string.IsNullOrEmpty(raw) ? null : Guid.Parse(raw);
+    }
+
+    private async Task CreateLessonAsync()
+    {
+        if (!TimeSpan.TryParse(_newLessonStartText, out var start))
+        { Toast.ShowWarning("Start time format is invalid (use HH:mm)."); return; }
+        if (!TimeSpan.TryParse(_newLessonDurationText, out var duration) || duration <= TimeSpan.Zero)
+        { Toast.ShowWarning("Duration is invalid (use HH:mm, must be > 0)."); return; }
+        if (_newLessonRoomId <= 0)
+        { Toast.ShowWarning("Please select a room."); return; }
+        if (_newLessonMainTeacherId == Guid.Empty)
+        { Toast.ShowWarning("Please select a main teacher."); return; }
+        if (_newLessonSubstituteId == _newLessonMainTeacherId)
+        { Toast.ShowWarning("Substitute cannot be the same as the main teacher."); return; }
+
+        _isCreatingLesson = true;
+        try
+        {
+            // LessonId = null → OverrideLessonAsync creates a new lesson and runs the
+            // same room/teacher/group conflict validation; conflicts surface as a toast.
+            await LessonApiClient.OverrideLessonAsync(new OverrideLessonRequest
+            {
+                LessonId = null,
+                GroupId = GroupId,
+                Date = DateOnly.FromDateTime(_newLessonDate),
+                StartTime = start,
+                Duration = duration,
+                RoomId = _newLessonRoomId,
+                MainTeacherId = _newLessonMainTeacherId,
+                SubstituteTeacherId = _newLessonSubstituteId,
+                IsCancelled = false,
+                Note = null
+            });
+            Toast.ShowSuccess("Lesson created.");
+            _showNewLessonModal = false;
+            await LoadLessonsAsync();
+        }
+        catch (Exception ex) { Toast.ShowError(ex.Message); }
+        finally { _isCreatingLesson = false; }
     }
 }

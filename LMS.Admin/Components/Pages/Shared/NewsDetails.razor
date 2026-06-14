@@ -163,7 +163,11 @@ else
     </div>
 }
 
+<ConfirmDialog @ref="_confirm" />
+
 @code {
+    private ConfirmDialog _confirm = default!;
+
     [Parameter]
     public Guid NewsId { get; set; }
 
@@ -306,6 +310,10 @@ else
     private async Task DeleteNewsAsync()
     {
         if (news is null) return;
+
+        if (!await _confirm.ShowEmphasisAsync("Delete news item",
+                "Delete news item ", news.Title ?? string.Empty, "? This cannot be undone."))
+            return;
 
         _isDeleting = true;
 

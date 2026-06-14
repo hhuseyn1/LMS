@@ -43,7 +43,13 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(user => user.Disabled)
                .IsRequired(false);
 
+        builder.Property(user => user.IsDeleted)
+               .IsRequired()
+               .HasDefaultValue(false);
+
         builder.Property(user => user.Created)
                .HasDefaultValueSql("now()");
+
+        builder.HasQueryFilter(user => !user.IsDeleted);
     }
 }

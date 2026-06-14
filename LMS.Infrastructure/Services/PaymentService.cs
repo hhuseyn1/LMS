@@ -259,42 +259,143 @@ public class PaymentService(
         await _context.SaveChangesAsync();
     }
 
-    public async Task<string> CreateCheckoutSessionAsync(Guid installmentId, Guid studentId)
+    public Task<string> CreateCheckoutSessionAsync(Guid installmentId, Guid studentId)
+        => CreateCheckoutSessionAsync(new[] { installmentId }, studentId);
+
+    public async Task<string> CreateCheckoutSessionAsync(IReadOnlyList<Guid> installmentIds, Guid studentId)
     {
-        var installment = await _context.PaymentInstallments
+        var ids = installmentIds?.Distinct().ToArray() ?? [];
+        if (ids.Length == 0)
+            throw new ParameterValidationException("installmentIds", "Select at least one installment to pay.");
+
+        var installments = await _context.PaymentInstallments
             .Include(installment => installment.PaymentSchedule)
-            .FirstOrDefaultAsync(installment => installment.Id == installmentId)
-            ?? throw new PaymentInstallmentNotFoundException(installmentId);
+            .Where(installment => ids.Contains(installment.Id))
+            .ToListAsync();
 
-        if (installment.PaymentSchedule.StudentId != studentId)
-            throw new ForbiddenException();
+        if (installments.Count != ids.Length)
+            throw new PaymentInstallmentNotFoundException(ids.First(id => installments.All(i => i.Id != id)));
 
-        if (installment.PaidAt.HasValue)
-            throw new ParameterValidationException("installmentId", "This installment has already been paid.");
+        foreach (var installment in installments)
+        {
+            if (installment.PaymentSchedule.StudentId != studentId)
+                throw new ForbiddenException();
+
+            if (installment.PaidAt.HasValue)
+                throw new ParameterValidationException("installmentIds", "One or more selected installments are already paid.");
+        }
+
+        // ── Sequential-payment guard ──────────────────────────────────────────
+        // Payments must be made in chronological order. For each schedule touched
+        // by this checkout, the selected installments must be EXACTLY the earliest
+        // k unpaid installments ordered by DueDate (a prefix u1..uk — no gaps, no
+        // out-of-order picks, starting from the oldest unpaid). This blocks paying
+        // a future installment while earlier ones are still outstanding.
+        var scheduleIds = installments
+            .Select(installment => installment.PaymentScheduleId)
+            .Distinct()
+            .ToArray();
+
+        foreach (var scheduleId in scheduleIds)
+        {
+            var unpaidOrdered = await _context.PaymentInstallments
+                .Where(installment => installment.PaymentScheduleId == scheduleId && installment.PaidAt == null)
+                .OrderBy(installment => installment.DueDate)
+                .ToListAsync();
+
+            var selectedForSchedule = installments
+                .Where(installment => installment.PaymentScheduleId == scheduleId)
+                .Select(installment => installment.Id)
+                .ToHashSet();
+
+            // Walk the ordered unpaid list from the oldest while each one is selected.
+            // A valid selection is exactly this leading run: prefixCount must equal
+            // the number selected, otherwise there is a gap or an out-of-order pick.
+            var prefixCount = 0;
+            while (prefixCount < unpaidOrdered.Count && selectedForSchedule.Contains(unpaidOrdered[prefixCount].Id))
+                prefixCount++;
+
+            if (prefixCount != selectedForSchedule.Count)
+            {
+                var earliestUnpaid = unpaidOrdered[prefixCount];
+                var earlierLabel = earliestUnpaid.Label is { Length: > 0 }
+                    ? $"{earliestUnpaid.Label} (due {earliestUnpaid.DueDate:dd.MM.yyyy})"
+                    : $"the installment due {earliestUnpaid.DueDate:dd.MM.yyyy}";
+
+                throw new ParameterValidationException(
+                    "installmentIds",
+                    $"Please pay {earlierLabel} before this one.");
+            }
+        }
 
         StripeConfiguration.ApiKey = _stripe.SecretKey;
+        var sessionService = new SessionService();
 
-        // Reuse an already-open session instead of creating a duplicate (double-payment guard).
-        if (installment.StripeSessionId is not null)
+        // ── Double-payment guard ──────────────────────────────────────────────
+        // An installment can be linked to at most one *payable* Stripe session at
+        // a time (via StripeSessionId). For a multi-installment checkout:
+        //   (1) Reuse: if every selected installment already shares ONE existing
+        //       session, that session covers EXACTLY this selection, and it is
+        //       still "open", return its URL (the student reopened the same combo).
+        //   (2) Otherwise: expire every stale open session referenced by any
+        //       selected installment and clear StripeSessionId from ALL installments
+        //       that carried it — including ones NOT in the current selection. This
+        //       handles the abandon-then-different-combo case (e.g. {A,B} started,
+        //       now {A,C}: the {A,B} session is expired and cleared from both A and
+        //       B before the new {A,C} session is created), so no installment is
+        //       ever reachable through two payable sessions at once.
+        var distinctSessionIds = installments
+            .Where(installment => installment.StripeSessionId is not null)
+            .Select(installment => installment.StripeSessionId!)
+            .Distinct()
+            .ToArray();
+
+        if (distinctSessionIds.Length == 1)
+        {
+            var sessionId = distinctSessionIds[0];
+
+            var carrierIds = await _context.PaymentInstallments
+                .Where(installment => installment.StripeSessionId == sessionId)
+                .Select(installment => installment.Id)
+                .ToListAsync();
+
+            var coversExactly = carrierIds.Count == ids.Length && carrierIds.All(ids.Contains);
+            if (coversExactly)
+            {
+                try
+                {
+                    var existing = await sessionService.GetAsync(sessionId);
+                    if (existing.Status == "open")
+                        return existing.Url;
+                }
+                catch (StripeException)
+                {
+                    // Session expired or not found — fall through and recreate.
+                }
+            }
+        }
+
+        foreach (var sessionId in distinctSessionIds)
         {
             try
             {
-                var existing = await new SessionService().GetAsync(installment.StripeSessionId);
-                if (existing.Status == "open")
-                    return existing.Url;
+                await sessionService.ExpireAsync(sessionId);
             }
             catch (StripeException)
             {
-                // Session expired or not found — fall through and create a new one.
+                // Already expired/closed — ignore.
             }
+
+            await _context.PaymentInstallments
+                .Where(installment => installment.StripeSessionId == sessionId)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(installment => installment.StripeSessionId, (string?)null));
         }
 
         var options = new SessionCreateOptions
         {
             PaymentMethodTypes = ["card"],
-            LineItems =
-            [
-                new SessionLineItemOptions
+            LineItems = installments
+                .Select(installment => new SessionLineItemOptions
                 {
                     PriceData = new SessionLineItemPriceDataOptions
                     {
@@ -306,21 +407,23 @@ public class PaymentService(
                         }
                     },
                     Quantity = 1
-                }
-            ],
+                })
+                .ToList(),
             Mode = "payment",
             SuccessUrl = _stripe.SuccessUrl,
             CancelUrl = _stripe.CancelUrl,
             Metadata = new Dictionary<string, string>
             {
-                { "installment_id", installmentId.ToString() }
+                // Audit/debug only — the webhook resolves installments via StripeSessionId.
+                { "installment_ids", string.Join(",", ids) }
             }
         };
 
-        var sessionService = new SessionService();
         var session = await sessionService.CreateAsync(options);
 
-        installment.StripeSessionId = session.Id;
+        foreach (var installment in installments)
+            installment.StripeSessionId = session.Id;
+
         await _context.SaveChangesAsync();
 
         return session.Url;
@@ -330,20 +433,35 @@ public class PaymentService(
     {
         StripeConfiguration.ApiKey = _stripe.SecretKey;
 
-        var stripeEvent = EventUtility.ConstructEvent(payload, stripeSignature, _stripe.WebhookSecret);
+        // throwOnApiVersionMismatch: false — the local Stripe CLI (and the account's
+        // default API version) sends events on an older API version than Stripe.net
+        // 47.3.0 expects, which otherwise throws here. This is safe for THIS handler
+        // because it reads only stable, top-level fields — stripeEvent.Type and
+        // session.Id — and never deserializes nested/reshaped objects (no line_items,
+        // metadata, payment_status, etc.); installments are resolved via our own
+        // StripeSessionId. In production the webhook endpoint's configured API version
+        // should ideally match Stripe.net, but this flag keeps the handler robust either way.
+        var stripeEvent = EventUtility.ConstructEvent(payload, stripeSignature, _stripe.WebhookSecret, throwOnApiVersionMismatch: false);
 
         if (stripeEvent.Type == EventTypes.CheckoutSessionCompleted)
         {
             var session = stripeEvent.Data.Object as StripeCheckoutSession;
-            if (session?.Metadata?.TryGetValue("installment_id", out var idStr) == true
-                && Guid.TryParse(idStr, out var installmentId))
+            if (session is not null)
             {
-                var installment = await _context.PaymentInstallments
-                    .FirstOrDefaultAsync(installment => installment.Id == installmentId);
+                // Resolve installments by the session id stored at checkout creation.
+                // This covers both single- and multi-installment sessions, and is
+                // backward-compatible with sessions created by the old single flow
+                // (which also persisted StripeSessionId on the installment).
+                var installments = await _context.PaymentInstallments
+                    .Where(installment => installment.StripeSessionId == session.Id && installment.PaidAt == null)
+                    .ToListAsync();
 
-                if (installment is not null && !installment.PaidAt.HasValue)
+                if (installments.Count > 0)
                 {
-                    installment.PaidAt = DateTime.UtcNow;
+                    var paidAt = DateTime.UtcNow;
+                    foreach (var installment in installments)
+                        installment.PaidAt = paidAt;
+
                     await _context.SaveChangesAsync();
                 }
             }

@@ -925,17 +925,29 @@ code {
    Column sort
 ═══════════════════════════════════════════════════════════ */
 .sort {
-    display: inline;
-}
-
-.sort-icon {
     float: right;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
     cursor: pointer;
     border-radius: 0.375rem;
+    color: var(--color-ink-subtle);
     background: var(--surface0);
+    transition: background-color .15s ease, color .15s ease;
 }
 
-.sort-icon.active {
+/* Inactive but clearly clickable on hover/focus */
+.sort:hover,
+.sort:focus-visible {
+    color: var(--lavender);
+    background: var(--color-surface-hover);
+    outline: none;
+}
+
+/* Active column: high-contrast highlight vs inactive ones */
+.sort.sort--active {
     color: var(--crust);
     background: var(--lavender);
 }

@@ -192,7 +192,10 @@
     }
 </div>
 
+<ConfirmDialog @ref="_confirm" />
+
 @code {
+    private ConfirmDialog _confirm = default!;
     private bool _isLoading = true;
     private bool _noGroup;
     private Guid? _downloadingGuideExamId;
@@ -295,6 +298,10 @@
 
     private async Task DeleteSubmissionAsync(Guid submissionId)
     {
+        if (!await _confirm.ShowAsync("Delete submission",
+                "Delete your submission for this exam? This cannot be undone."))
+            return;
+
         _deletingSubmissionId = submissionId;
         StateHasChanged();
 

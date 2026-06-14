@@ -234,7 +234,10 @@
     }
 </div>
 
+<ConfirmDialog @ref="_confirm" />
+
 @code {
+    private ConfirmDialog _confirm = default!;
     private UserProfileModel? _user;
     private bool _isLoading = true;
     private bool _isUploading;
@@ -308,6 +311,11 @@
 
     private async Task HandlePhotoDeleteAsync()
     {
+        if (!await _confirm.ShowAsync("Remove photo",
+                "Remove your profile photo?",
+                confirmText: "Remove", confirmClass: "btn-warning"))
+            return;
+
         _isDeleting = true;
         StateHasChanged();
 

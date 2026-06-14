@@ -9,9 +9,10 @@ namespace LMS.API.Controllers;
 
 [Route("Api/V1.0/Payments")]
 [Authorize]
-public class PaymentsController(IPaymentService paymentService) : BaseApiController
+public class PaymentsController(IPaymentService paymentService, ILogger<PaymentsController> logger) : BaseApiController
 {
     private readonly IPaymentService _paymentService = paymentService;
+    private readonly ILogger<PaymentsController> _logger = logger;
 
     [HttpGet("Students/{studentId:guid}/Schedules")]
     [Authorize(Roles = "Admin,Manager,Student")]
@@ -41,19 +42,36 @@ public class PaymentsController(IPaymentService paymentService) : BaseApiControl
         return Ok(new { url });
     }
 
+    [HttpPost("Checkout")]
+    [Authorize(Roles = "Student")]
+    public async Task<IActionResult> CreateCheckoutSessionAsync([FromBody] CheckoutInstallmentsRequest request)
+    {
+        var url = await _paymentService.CreateCheckoutSessionAsync(request.InstallmentIds, GetUserId());
+        return Ok(new { url });
+    }
+
     [HttpPost("Stripe/Webhook")]
     [AllowAnonymous]
     public async Task<IActionResult> StripeWebhookAsync()
     {
         var payload = await new StreamReader(Request.Body).ReadToEndAsync();
         var sig = Request.Headers["Stripe-Signature"].ToString();
+
+        // Diagnostic: logs that the request reached us, before any signature check.
+        _logger.LogInformation(
+            "Stripe webhook received: payload length {PayloadLength}, signature header {SignatureState}.",
+            payload.Length,
+            string.IsNullOrEmpty(sig) ? "MISSING" : "present");
+
         try
         {
             await _paymentService.HandleStripeWebhookAsync(payload, sig);
             return Ok();
         }
-        catch (StripeException)
+        catch (StripeException ex)
         {
+            // Previously swallowed silently — log so signature/secret mismatches are visible.
+            _logger.LogWarning(ex, "Stripe webhook rejected (signature verification or processing failed).");
             return BadRequest();
         }
     }
