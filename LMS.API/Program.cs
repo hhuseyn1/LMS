@@ -22,6 +22,7 @@ builder.Services.Configure<ApiSettings>(builder.Configuration.GetSection(nameof(
 builder.Services.Configure<OpenAISettings>(builder.Configuration.GetSection(nameof(OpenAISettings)));
 builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection(nameof(EmailSettings)));
 builder.Services.Configure<StripeSettings>(builder.Configuration.GetSection(nameof(StripeSettings)));
+builder.Services.Configure<BlobStorageSettings>(builder.Configuration.GetSection(nameof(BlobStorageSettings)));
 
 var authSettings = builder.Configuration.GetSection(nameof(AuthenticationSettings)).Get<AuthenticationSettings>();
 
@@ -36,8 +37,11 @@ builder.Services.AddControllers()
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddMemoryCache();
 
-// Application services
-builder.Services.AddScoped<IFileStorageService, LocalDiskFileStorageService>();
+if (builder.Environment.IsProduction())
+    builder.Services.AddScoped<IFileStorageService, AzureBlobFileStorageService>();
+else
+    builder.Services.AddScoped<IFileStorageService, LocalDiskFileStorageService>();
+
 builder.Services.AddInfrastructureServices();
 builder.Services.AddValidatorsFromAssembly(typeof(AppConstants).Assembly);
 builder.Services.AddFluentValidationAutoValidation();
