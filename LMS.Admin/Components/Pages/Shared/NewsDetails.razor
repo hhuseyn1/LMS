@@ -130,7 +130,7 @@ else
                     @if (!string.IsNullOrEmpty(news.Banner))
                     {
                         <img src="@PhotoHelper.GetFullUrl(news.Banner)"
-                             class="img-fluid rounded banner-display"
+                             class="img-fluid rounded d-block banner-display"
                              alt="@news.Title" />
                     }
                     else
@@ -273,6 +273,12 @@ else
             var bannerUrl = editBanner;
             if (_editBannerMode == "file" && _editBannerFile is not null)
             {
+                if (_editBannerFile.Size > AppConstants.MaxPhotoBytes)
+                {
+                    Toast.ShowError($"File size must be less than {AppConstants.MaxPhotoBytes / 1024 / 1024} MB.");
+                    return;
+                }
+
                 await using var stream = _editBannerFile.OpenReadStream(AppConstants.MaxPhotoBytes);
                 bannerUrl = await NewsApiClient.UploadNewsBannerAsync(stream, _editBannerFile.Name);
                 bannerUrl = bannerUrl.Trim('"');

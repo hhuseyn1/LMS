@@ -239,7 +239,7 @@ public class LessonService(ApplicationDbContext context, IGroupService groupServ
             .AnyAsync();
 
         if (roomConflict)
-            throw new RoomScheduleConflictException(roomId);
+            throw new RoomScheduleConflictException();
 
         bool groupConflict = await _context.Lessons
             .Where(lesson => lesson.Id != lessonId && lesson.Date == date && !lesson.IsCancelled && lesson.GroupId == groupId)

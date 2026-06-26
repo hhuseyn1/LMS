@@ -1,3 +1,4 @@
+using LMS.Application.Helpers;
 using LMS.Application.Interfaces;
 using LMS.Domain.Entities;
 using LMS.Domain.Exceptions;
@@ -29,7 +30,7 @@ public class StudentCommentService(ApplicationDbContext context) : IStudentComme
                 TeacherId = c.TeacherId,
                 TeacherFullName = c.Teacher.Name + " " + c.Teacher.Surname,
                 Content = c.Content,
-                CreatedAt = c.Created
+                CreatedAt = BakuTimeConverter.ToBaku(c.Created)
             })
             .ToArrayAsync();
     }
@@ -66,7 +67,7 @@ public class StudentCommentService(ApplicationDbContext context) : IStudentComme
             TeacherId = comment.TeacherId,
             TeacherFullName = $"{teacher.Name} {teacher.Surname}",
             Content = comment.Content,
-            CreatedAt = comment.Created
+            CreatedAt = BakuTimeConverter.ToBaku(comment.Created)
         };
     }
 }

@@ -1,3 +1,4 @@
+using LMS.Application.Helpers;
 using LMS.Application.Interfaces;
 using LMS.Domain.Entities;
 using LMS.Domain.Exceptions;
@@ -23,7 +24,7 @@ public class FacultyService(ApplicationDbContext context) : IFacultyService
                 Name = f.Name,
                 BasePrice = f.BasePrice,
                 GroupCount = f.Groups.Count,
-                Created = f.Created
+                Created = BakuTimeConverter.ToBaku(f.Created)
             })
             .ToArrayAsync();
     }
@@ -39,7 +40,7 @@ public class FacultyService(ApplicationDbContext context) : IFacultyService
                 Name = f.Name,
                 BasePrice = f.BasePrice,
                 GroupCount = f.Groups.Count,
-                Created = f.Created
+                Created = BakuTimeConverter.ToBaku(f.Created)
             })
             .FirstOrDefaultAsync()
             ?? throw new FacultyNotFoundException(facultyId);

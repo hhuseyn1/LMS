@@ -17,7 +17,6 @@ public class StudentCommentApiClient
     {
         _http = http;
         _jsonOptions = new JsonSerializerOptions();
-        _jsonOptions.Converters.Add(new LocalDateTimeConverter());
     }
 
     public async Task<StudentCommentModel[]> GetCommentsAsync(Guid studentId)

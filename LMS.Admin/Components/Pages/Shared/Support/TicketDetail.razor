@@ -40,7 +40,7 @@ else if (_ticket is not null)
                             <div class="p-2 rounded chat-bubble @(m.IsFromStaff ? "bg-primary text-white" : "bg-light border")">
                                 <div class="small fw-bold">@m.SenderName</div>
                                 <div>@m.Content</div>
-                                <div class="small opacity-75 text-end">@m.SentAt.ToLocalTime().ToString("HH:mm")</div>
+                                <div class="small opacity-75 text-end">@m.SentAt.ToString("HH:mm")</div>
                             </div>
                         </div>
                     }
@@ -74,10 +74,10 @@ else if (_ticket is not null)
                         <tr><th>Creator</th><td>@_ticket.CreatorName <span class="badge @(_ticket.CreatorRole == LMS.Domain.Enums.Roles.Teacher ? "bg-info text-dark" : "bg-light text-dark")">@(_ticket.CreatorRole == LMS.Domain.Enums.Roles.Teacher ? "Teacher" : "Student")</span></td></tr>
                         <tr><th>Category</th><td>@CategoryLabel(_ticket.Category)</td></tr>
                         <tr><th>Status</th><td><span class="badge @StatusBadge(_ticket.Status)">@StatusLabel(_ticket.Status)</span></td></tr>
-                        <tr><th>Created</th><td>@_ticket.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td></tr>
+                        <tr><th>Created</th><td>@_ticket.CreatedAt.ToString("dd.MM.yyyy HH:mm")</td></tr>
                         @if (_ticket.ResolvedAt.HasValue)
                         {
-                            <tr><th>Closed</th><td>@_ticket.ResolvedAt.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td></tr>
+                            <tr><th>Closed</th><td>@_ticket.ResolvedAt.Value.ToString("dd.MM.yyyy HH:mm")</td></tr>
                         }
                     </table>
 

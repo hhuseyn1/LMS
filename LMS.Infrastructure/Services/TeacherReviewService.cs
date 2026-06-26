@@ -125,7 +125,7 @@ public class TeacherReviewService(ApplicationDbContext context, IEmailService em
                 TeacherName = r.Teacher.Name + " " + r.Teacher.Surname,
                 Stars = r.Stars,
                 Comment = r.Comment,
-                CreatedAt = r.Created
+                CreatedAt = BakuTimeConverter.ToBaku(r.Created)
             })
             .ToArrayAsync();
     }

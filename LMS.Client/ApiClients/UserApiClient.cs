@@ -17,7 +17,6 @@ public class UserApiClient
     {
         _http = http;
         _serializerOptions = new JsonSerializerOptions();
-        _serializerOptions.Converters.Add(new LocalDateTimeConverter());
     }
 
     public async Task<UserInfoResponse> GetSelfAsync()

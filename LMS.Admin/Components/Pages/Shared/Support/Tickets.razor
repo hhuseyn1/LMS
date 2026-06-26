@@ -62,7 +62,7 @@ else
                     <td>@t.Title</td>
                     <td><span class="badge bg-secondary">@CategoryLabel(t.Category)</span></td>
                     <td><span class="badge @StatusBadge(t.Status)">@StatusLabel(t.Status)</span></td>
-                    <td>@t.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+                    <td>@t.CreatedAt.ToString("dd.MM.yyyy HH:mm")</td>
                     <td>@t.MessageCount</td>
                     <td>
                         <button class="btn btn-sm btn-outline-primary"

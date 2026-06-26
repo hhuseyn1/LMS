@@ -1,3 +1,4 @@
+using LMS.Application.Helpers;
 using LMS.Application.Interfaces;
 using LMS.Application.Models.Requests;
 using LMS.Domain.Entities;
@@ -83,7 +84,7 @@ public class SupportService(ApplicationDbContext context, IAiCategorizationServi
                 Title = t.Title,
                 Category = t.Category,
                 Status = t.Status,
-                CreatedAt = t.CreatedAt,
+                CreatedAt = BakuTimeConverter.ToBaku(t.CreatedAt),
                 MessageCount = t.Messages.Count,
             })
             .ToListAsync();
@@ -111,8 +112,8 @@ public class SupportService(ApplicationDbContext context, IAiCategorizationServi
             InitialMessage = ticket.InitialMessage,
             Category = ticket.Category,
             Status = ticket.Status,
-            CreatedAt = ticket.CreatedAt,
-            ResolvedAt = ticket.ResolvedAt,
+            CreatedAt = BakuTimeConverter.ToBaku(ticket.CreatedAt),
+            ResolvedAt = BakuTimeConverter.ToBaku(ticket.ResolvedAt),
             Messages = ticket.Messages.Select(m => new SupportMessageModel
             {
                 Id = m.Id,
@@ -120,7 +121,7 @@ public class SupportService(ApplicationDbContext context, IAiCategorizationServi
                 SenderId = m.SenderId,
                 SenderName = m.SenderName,
                 Content = m.Content,
-                SentAt = m.SentAt,
+                SentAt = BakuTimeConverter.ToBaku(m.SentAt),
                 IsFromStaff = m.IsFromStaff,
             }).ToList(),
         };
@@ -173,7 +174,7 @@ public class SupportService(ApplicationDbContext context, IAiCategorizationServi
             SenderId = msg.SenderId,
             SenderName = msg.SenderName,
             Content = msg.Content,
-            SentAt = msg.SentAt,
+            SentAt = BakuTimeConverter.ToBaku(msg.SentAt),
             IsFromStaff = msg.IsFromStaff,
         };
     }

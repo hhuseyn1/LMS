@@ -1,4 +1,5 @@
 using LMS.Application.Constants;
+using LMS.Application.Helpers;
 using LMS.Application.Interfaces;
 using LMS.Domain.Entities;
 using LMS.Domain.Enums;
@@ -607,7 +608,7 @@ public class StudentService(
                 Source = "Homework",
                 Label = h.Homework!.Title,
                 Points = h.Point!.Value,
-                Date = h.GradedAt ?? h.Created
+                Date = BakuTimeConverter.ToBaku(h.GradedAt ?? h.Created)
             })
             .ToListAsync();
 
@@ -618,7 +619,7 @@ public class StudentService(
                 Source = "Exam",
                 Label = e.Exam!.Title,
                 Points = e.Grade!.Value,
-                Date = e.GradedAt ?? e.SubmittedAt
+                Date = BakuTimeConverter.ToBaku(e.GradedAt ?? e.SubmittedAt)
             })
             .ToListAsync();
 

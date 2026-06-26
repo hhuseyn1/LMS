@@ -8,8 +8,11 @@ public class TeacherScheduleConflictException : ScheduleConflictException
 
 public class RoomScheduleConflictException : ScheduleConflictException
 {
-    public RoomScheduleConflictException(int roomId)
-        : base($"Room '{roomId}' has a schedule conflict") { }
+    public RoomScheduleConflictException()
+    : base($"Room has a schedule conflict") { }
+    
+    public RoomScheduleConflictException(string roomName)
+        : base($"Room '{roomName}' has a schedule conflict") { }
 }
 
 public class GroupScheduleConflictException : ScheduleConflictException

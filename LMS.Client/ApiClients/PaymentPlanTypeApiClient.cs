@@ -17,7 +17,6 @@ public class PaymentPlanTypeApiClient
     {
         _http = http;
         _serializerOptions = new JsonSerializerOptions();
-        _serializerOptions.Converters.Add(new LocalDateTimeConverter());
     }
 
     public async Task<PaymentPlanTypeModel[]> GetAllAsync()

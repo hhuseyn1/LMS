@@ -1,3 +1,4 @@
+using LMS.Application.Helpers;
 using LMS.Application.Interfaces;
 using LMS.Domain.Entities;
 using LMS.Domain.Enums;
@@ -38,7 +39,7 @@ public class PaymentService(
         {
             Id = schedule.Id,
             Description = schedule.Description,
-            CreatedAt = schedule.Created,
+            CreatedAt = BakuTimeConverter.ToBaku(schedule.Created),
             Installments = schedule.Installments
                 .OrderBy(installment => installment.DueDate)
                 .Select(installment => new PaymentInstallmentModel
@@ -48,7 +49,7 @@ public class PaymentService(
                     Amount = installment.Amount,
                     Label = installment.Label,
                     IsPaid = installment.PaidAt.HasValue,
-                    PaidAt = installment.PaidAt,
+                    PaidAt = BakuTimeConverter.ToBaku(installment.PaidAt),
                     DaysOverdue = installment.PaidAt.HasValue ? 0 : Math.Max(0, today.DayNumber - installment.DueDate.DayNumber)
                 })
                 .ToArray()
@@ -86,7 +87,7 @@ public class PaymentService(
         {
             Id = schedule.Id,
             Description = schedule.Description,
-            CreatedAt = schedule.Created,
+            CreatedAt = BakuTimeConverter.ToBaku(schedule.Created),
             Installments = schedule.Installments.Select(installment => new PaymentInstallmentModel
             {
                 Id = installment.Id,
@@ -174,7 +175,7 @@ public class PaymentService(
         {
             Id = schedule.Id,
             Description = schedule.Description,
-            CreatedAt = schedule.Created,
+            CreatedAt = BakuTimeConverter.ToBaku(schedule.Created),
             Installments = schedule.Installments.Select(i => new PaymentInstallmentModel
             {
                 Id = i.Id,

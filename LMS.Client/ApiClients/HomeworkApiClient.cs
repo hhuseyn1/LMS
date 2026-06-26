@@ -19,7 +19,6 @@ public class HomeworkApiClient
     {
         _http = http;
         _serializerOptions = new JsonSerializerOptions();
-        _serializerOptions.Converters.Add(new LocalDateTimeConverter());
     }
 
     public async Task<Page<HomeworkModel>> GetAllHomeworksAsync(int skip = 0, int take = 15, Guid? groupId = null, Guid? lessonId = null, bool? activeOnly = null)

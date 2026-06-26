@@ -17,7 +17,6 @@ public class AttendanceApiClient
     {
         _http = http;
         _serializerOptions = new JsonSerializerOptions();
-        _serializerOptions.Converters.Add(new LocalDateTimeConverter());
     }
 
     public async Task<TeacherLessonCardModel[]> GetLessonsByDateAsync(Guid teacherId, DateOnly date)

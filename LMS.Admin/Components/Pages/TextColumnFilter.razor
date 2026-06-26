@@ -40,8 +40,6 @@
 
     private async Task ApplyFilterAsync()
     {
-        ToggleFilterModal();
-
         ColumnFilter? filter = string.IsNullOrWhiteSpace(_textFilterValue)
             ? null
             : new TextColumnFilter(Key, _textFilterValue);
@@ -49,16 +47,22 @@
         _active = filter is not null;
 
         await OnFilterChanged.InvokeAsync(filter);
+
+        // Close explicitly AFTER the parent callback completes, so the modal
+        // can't be left open by the re-render that callback triggers.
+        _hidden = true;
+        StateHasChanged();
     }
 
     private async Task ResetFilterAsync()
     {
-        ToggleFilterModal();
-
         ColumnFilter? filter = null;
 
         _active = false;
 
         await OnFilterChanged.InvokeAsync(filter);
+
+        _hidden = true;
+        StateHasChanged();
     }
 }

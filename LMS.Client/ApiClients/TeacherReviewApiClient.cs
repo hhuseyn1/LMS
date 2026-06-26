@@ -17,7 +17,6 @@ public class TeacherReviewApiClient
     {
         _http = http;
         _jsonOptions = new JsonSerializerOptions();
-        _jsonOptions.Converters.Add(new LocalDateTimeConverter());
     }
 
     public async Task<PendingReviewModel[]> GetPendingAsync()

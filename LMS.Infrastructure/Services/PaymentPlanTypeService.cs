@@ -1,3 +1,4 @@
+using LMS.Application.Helpers;
 using LMS.Application.Interfaces;
 using LMS.Domain.Entities;
 using LMS.Domain.Exceptions;
@@ -25,7 +26,7 @@ public class PaymentPlanTypeService(ApplicationDbContext context) : IPaymentPlan
                 DiscountPercentage = p.DiscountPercentage,
                 Description = p.Description,
                 IsActive = p.IsActive,
-                CreatedAt = p.Created
+                CreatedAt = BakuTimeConverter.ToBaku(p.Created)
             })
             .ToArrayAsync();
     }
@@ -98,6 +99,6 @@ public class PaymentPlanTypeService(ApplicationDbContext context) : IPaymentPlan
         DiscountPercentage = p.DiscountPercentage,
         Description = p.Description,
         IsActive = p.IsActive,
-        CreatedAt = p.Created
+        CreatedAt = BakuTimeConverter.ToBaku(p.Created)
     };
 }

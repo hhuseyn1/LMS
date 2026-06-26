@@ -19,7 +19,6 @@ public class NewsApiClient
     {
         _http = http;
         _serializerOptions = new JsonSerializerOptions();
-        _serializerOptions.Converters.Add(new LocalDateTimeConverter());
     }
 
     public async Task<Page<NewsModel>> GetNewsAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool? isDescending = null)

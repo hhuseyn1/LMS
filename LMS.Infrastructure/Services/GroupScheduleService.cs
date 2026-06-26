@@ -368,7 +368,7 @@ public class GroupScheduleService(ApplicationDbContext context, IGroupService gr
             .AnyAsync();
 
         if (roomConflict)
-            throw new RoomScheduleConflictException(roomId);
+            throw new RoomScheduleConflictException();
 
         bool groupConflict = await _context.GroupScheduleRules
             .Where(rule => rule.Id != ruleId &&

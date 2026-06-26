@@ -21,7 +21,6 @@ public class PaymentApiClient
         {
             PropertyNameCaseInsensitive = true
         };
-        _serializerOptions.Converters.Add(new LocalDateTimeConverter());
     }
 
     public async Task<PaymentScheduleModel[]> GetSchedulesAsync(Guid studentId)

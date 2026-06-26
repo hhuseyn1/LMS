@@ -162,6 +162,12 @@
 
             if (_bannerMode == "file" && _bannerFile is not null)
             {
+                if (_bannerFile.Size > AppConstants.MaxPhotoBytes)
+                {
+                    Toast.ShowError($"File size must be less than {AppConstants.MaxPhotoBytes / 1024 / 1024} MB.");
+                    return;
+                }
+
                 await using var stream = _bannerFile.OpenReadStream(AppConstants.MaxPhotoBytes);
                 bannerUrl = await NewsApiClient.UploadNewsBannerAsync(stream, _bannerFile.Name);
                 bannerUrl = bannerUrl.Trim('"');
