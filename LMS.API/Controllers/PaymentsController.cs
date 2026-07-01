@@ -85,4 +85,9 @@ public class PaymentsController(IPaymentService paymentService, ILogger<Payments
     [Authorize(Roles = "Admin,Manager")]
     public async Task UnfreezeStudentAsync(Guid studentId)
         => await _paymentService.UnfreezeStudentAsync(studentId);
+
+    [HttpGet("Overdue")]
+    [Authorize(Roles = "Admin,Manager")]
+    public async Task<Page<OverdueStudentModel>> GetOverdueStudentsAsync(int skip = 0, int take = 15, string? orderBy = null, bool isDescending = true)
+        => await _paymentService.GetOverdueStudentsAsync(skip, take, orderBy, isDescending);
 }

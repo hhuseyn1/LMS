@@ -12,4 +12,5 @@ public class StudentTableItem(StudentModel student)
     public string? Group { get; set; } = student.GroupName;
     public string? Email { get; set; } = student.Email;
     public DateTime Created { get; set; } = student.Created;
+    public bool IsFrozen { get; set; } = student.IsFrozen;
 }

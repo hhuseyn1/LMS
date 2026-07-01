@@ -1,3 +1,4 @@
+using LMS.Application.Constants;
 using LMS.Application.Interfaces;
 using LMS.Application.Models;
 using LMS.Infrastructure.Settings;
@@ -58,9 +59,19 @@ public class EmailService(IOptions<EmailSettings> options, ILogger<EmailService>
         decimal amount,
         int daysLeft)
     {
-        var subject = daysLeft == 1
-            ? "Payment Due Tomorrow!"
-            : $"Payment Due in {daysLeft} Days";
+        var subject = daysLeft switch
+        {
+            0 => "Payment Due Today!",
+            1 => "Payment Due Tomorrow!",
+            _ => $"Payment Due in {daysLeft} Days"
+        };
+
+        var daysRemainingText = daysLeft switch
+        {
+            0 => "Due today",
+            1 => "1 day",
+            _ => $"{daysLeft} days"
+        };
 
         var body = $"""
             <html><body style="font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:24px;">
@@ -78,7 +89,7 @@ public class EmailService(IOptions<EmailSettings> options, ILogger<EmailService>
                 </tr>
                 <tr>
                   <td style="padding:10px;border:1px solid #e5e7eb;font-weight:bold;">Days Remaining</td>
-                  <td style="padding:10px;border:1px solid #e5e7eb;">{daysLeft} days</td>
+                  <td style="padding:10px;border:1px solid #e5e7eb;">{daysRemainingText}</td>
                 </tr>
               </table>
               <p>Please make your payment on time.</p>
@@ -96,6 +107,10 @@ public class EmailService(IOptions<EmailSettings> options, ILogger<EmailService>
         decimal amount,
         int daysOverdue)
     {
+        var freezeWarning = daysOverdue >= 7
+            ? $"<p style=\"color:#dc2626;font-weight:bold;\">Your account will be frozen if this payment is more than {AppConstants.FreezeOverdueDays} days overdue, which will block access until it is settled.</p>"
+            : "";
+
         var body = $"""
             <html><body style="font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:24px;">
               <h2 style="color:#dc2626;">Overdue Payment Notice</h2>
@@ -116,11 +131,28 @@ public class EmailService(IOptions<EmailSettings> options, ILogger<EmailService>
                 </tr>
               </table>
               <p>Please complete the payment as soon as possible to avoid account suspension.</p>
+              {freezeWarning}
               <p style="color:#6b7280;font-size:0.875rem;">This email was sent automatically.</p>
             </body></html>
             """;
 
         return new EmailMessage(toEmail, $"Overdue Payment — {daysOverdue} Days", body);
+    }
+
+    public EmailMessage BuildAccountFrozen(string toEmail, string studentName)
+    {
+        var body = $"""
+            <html><body style="font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:24px;">
+              <h2 style="color:#dc2626;">Account Frozen</h2>
+              <p>Hello, <strong>{studentName}</strong>!</p>
+              <p>Your account has been <strong>frozen</strong> because a payment is more than {AppConstants.FreezeOverdueDays} days overdue.</p>
+              <p>While frozen, you will not be able to sign in and your attendance cannot be recorded normally. Your account is unfrozen automatically once the overdue balance is paid.</p>
+              <p>Please settle your outstanding balance or contact the office for assistance.</p>
+              <p style="color:#6b7280;font-size:0.875rem;">This email was sent automatically.</p>
+            </body></html>
+            """;
+
+        return new EmailMessage(toEmail, "Your account has been frozen", body);
     }
 
     public async Task SendBatchAsync(IEnumerable<EmailMessage> messages, CancellationToken ct = default)

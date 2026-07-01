@@ -29,6 +29,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<SupportMessage> SupportMessages { get; set; } = null!;
     public DbSet<PaymentSchedule> PaymentSchedules { get; set; } = null!;
     public DbSet<PaymentInstallment> PaymentInstallments { get; set; } = null!;
+    public DbSet<PaymentReminderLog> PaymentReminderLogs { get; set; } = null!;
     public DbSet<PaymentPlanType> PaymentPlanTypes { get; set; } = null!;
     public DbSet<Coupon> Coupons { get; set; } = null!;
     public DbSet<AcademicLeave> AcademicLeaves { get; set; } = null!;

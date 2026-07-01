@@ -25,6 +25,8 @@ public interface IEmailService
         decimal amount,
         int daysOverdue);
 
+    EmailMessage BuildAccountFrozen(string toEmail, string studentName);
+
     Task SendBatchAsync(IEnumerable<EmailMessage> messages, CancellationToken ct = default);
 
     Task SendLowRatingNotificationAsync(string toEmail, string teacherName, int stars);

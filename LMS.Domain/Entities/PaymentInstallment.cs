@@ -10,9 +10,6 @@ public class PaymentInstallment : BaseEntity
     public string? Label { get; set; }
     public DateTime? PaidAt { get; set; }
     public string? StripeSessionId { get; set; }
-    public bool ReminderSentWeek { get; set; }
-    public bool ReminderSentDay { get; set; }
-    public DateTime? OverdueReminderSentAt { get; set; }
 
     // Set when an unpaid installment is cancelled as part of an Admin/Manager override
     // (e.g. deleting a student with outstanding payments). Audit-only fields.

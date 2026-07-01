@@ -16,6 +16,11 @@
     [Parameter]
     public bool IsSortable { get; set; }
 
+    // Optional custom cell renderer. When set, the Table renders this instead of the
+    // reflected property value. Purely additive: self-closing <Column/> usages leave it null.
+    [Parameter]
+    public RenderFragment<TItem>? Template { get; set; }
+
     public PropertyInfo? PropertyInfo { get; set; }
 
     public TypeCode? TypeCode { get; set; }
@@ -27,10 +32,13 @@
 
         PropertyInfo = typeof(TItem).GetProperty(Key);
 
-        if(PropertyInfo is null)
-            return;
+        if (PropertyInfo is not null)
+            TypeCode = Type.GetTypeCode(PropertyInfo.PropertyType);
 
-        TypeCode = Type.GetTypeCode(PropertyInfo.PropertyType);
+        // Register when backed by a property (existing behavior) OR when a custom Template
+        // is supplied (template-only column). Misconfigured columns with neither are skipped.
+        if (PropertyInfo is null && Template is null)
+            return;
 
         Table.AddColumn(this);
     }

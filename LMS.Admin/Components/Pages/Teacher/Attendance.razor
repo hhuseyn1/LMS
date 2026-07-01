@@ -171,32 +171,43 @@
                                                         </div>
                                                     }
                                                     <span class="fw-semibold">@student.StudentFullName</span>
+                                                    @if (student.IsFrozen)
+                                                    {
+                                                        <span class="badge bg-danger ms-1"
+                                                              title="Account frozen due to overdue payments — attendance can't be recorded until it is settled.">
+                                                            <span class="bi bi-lock-fill me-1"></span>Frozen
+                                                        </span>
+                                                    }
                                                 </div>
                                             </td>
                                             <td>
-                                                <div class="btn-group btn-group-sm" role="group">
+                                                <div class="btn-group btn-group-sm" role="group"
+                                                     title="@(student.IsFrozen ? "Account frozen due to overdue payments — attendance can't be recorded until it is settled." : null)">
                                                     <button type="button"
                                                             class="btn @(currentStatus == AttendanceStatus.Present ? "btn-success" : "btn-outline-success")"
+                                                            disabled="@student.IsFrozen"
                                                             @onclick="async () => await UpdateAttendanceAsync(student.StudentId, AttendanceStatus.Present, student.Mark)">
                                                         Present
                                                     </button>
                                                     <button type="button"
                                                             class="btn @(currentStatus == AttendanceStatus.Late ? "btn-warning" : "btn-outline-warning")"
+                                                            disabled="@student.IsFrozen"
                                                             @onclick="async () => await UpdateAttendanceAsync(student.StudentId, AttendanceStatus.Late, student.Mark)">
                                                         Late
                                                     </button>
                                                     <button type="button"
                                                             class="btn @(currentStatus == AttendanceStatus.Absent ? "btn-danger" : "btn-outline-danger")"
+                                                            disabled="@student.IsFrozen"
                                                             @onclick="async () => await UpdateAttendanceAsync(student.StudentId, AttendanceStatus.Absent, student.Mark)">
                                                         Absent
                                                     </button>
                                                 </div>
                                             </td>
                                             <td>
-                                                <select class="form-select form-select-sm @(currentStatus == AttendanceStatus.Absent ? "select-disabled" : "")"
+                                                <select class="form-select form-select-sm @(currentStatus == AttendanceStatus.Absent || student.IsFrozen ? "select-disabled" : "")"
                                                         value="@(student.Mark?.ToString() ?? "")"
                                                         @onchange="async e => await UpdateMarkAsync(student.StudentId, e)"
-                                                        disabled="@(currentStatus == AttendanceStatus.Absent)">
+                                                        disabled="@(currentStatus == AttendanceStatus.Absent || student.IsFrozen)">
                                                     <option value="">No Mark</option>
                                                     @for (var i = 1; i <= 12; i++)
                                                     {

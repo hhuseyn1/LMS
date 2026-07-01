@@ -156,6 +156,14 @@
        OnClick="OpenStudent">
     <Columns>
         <Column TItem="StudentTableItem" Key="FullName" Title="Full Name" IsSortable="true" />
+        <Column TItem="StudentTableItem" Key="IsFrozen" Title="Status">
+            <Template>
+                @if (context.IsFrozen)
+                {
+                    <span class="badge bg-danger">Frozen</span>
+                }
+            </Template>
+        </Column>
         <Column TItem="StudentTableItem" Key="Group" Title="Group"/>
         <Column TItem="StudentTableItem" Key="Name" Title="Name" IsSortable="true" />
         <Column TItem="StudentTableItem" Key="Surname" Title="Surname" IsSortable="true" />

@@ -127,5 +127,28 @@ public class PaymentApiClient
         }
     }
 
+    public async Task<Page<OverdueStudentModel>> GetOverdueStudentsAsync(int skip = 0, int take = 15, string? orderBy = null, bool? isDescending = null)
+    {
+        var sb = new StringBuilder("/Api/V1.0/Payments/Overdue");
+        sb.Append($"?skip={skip}&take={take}");
+
+        if (!string.IsNullOrWhiteSpace(orderBy))
+            sb.Append($"&orderBy={Uri.EscapeDataString(orderBy)}");
+
+        if (isDescending.HasValue)
+            sb.Append($"&isDescending={isDescending.Value}");
+
+        var response = await _http.GetAsync(sb.ToString());
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions);
+            throw new ApiRequestException(error?.Message);
+        }
+
+        return await response.Content.ReadFromJsonAsync<Page<OverdueStudentModel>>(_serializerOptions)
+            ?? throw new ApiRequestException("Failed to parse response data.");
+    }
+
     private sealed record CheckoutUrlResponse(string Url);
 }

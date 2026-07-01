@@ -1,0 +1,38 @@
+@page "/Admin/Payments/Overdue"
+@page "/Manager/Payments/Overdue"
+@attribute [Authorize(Roles = "Admin,Manager")]
+@inject NavigationManager Navigation
+@inject PaymentApiClient PaymentApiClient
+
+<h3>Overdue payments</h3>
+<p class="text-muted">Students with at least one unpaid installment past its due date. Accounts freeze automatically at @AppConstants.FreezeOverdueDays+ days overdue.</p>
+
+<Table TItem="OverdueStudentTableItem"
+       DataSource="_dataSource"
+       OnClick="OpenStudent">
+    <Columns>
+        <Column TItem="OverdueStudentTableItem" Key="FullName" Title="Student" />
+        <Column TItem="OverdueStudentTableItem" Key="GroupName" Title="Group" />
+        <Column TItem="OverdueStudentTableItem" Key="DaysOverdue" Title="Days overdue" IsSortable="true" />
+        <Column TItem="OverdueStudentTableItem" Key="OverdueInstallments" Title="Installments" />
+        <Column TItem="OverdueStudentTableItem" Key="OverdueAmount" Title="Overdue amount" />
+        <Column TItem="OverdueStudentTableItem" Key="Status" Title="Status" />
+    </Columns>
+</Table>
+
+@code {
+    private OverdueStudentTableDataSource? _dataSource;
+
+    protected override void OnInitialized()
+    {
+        _dataSource = new OverdueStudentTableDataSource(PaymentApiClient);
+    }
+
+    private void OpenStudent(OverdueStudentTableItem student)
+    {
+        var relativeUri = Navigation.ToBaseRelativePath(Navigation.Uri);
+        var isManager = relativeUri.StartsWith("Manager", StringComparison.OrdinalIgnoreCase);
+        var basePrefix = isManager ? "/Manager" : "/Admin";
+        Navigation.NavigateTo($"{basePrefix}/Students/{student.StudentId}");
+    }
+}

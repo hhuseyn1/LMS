@@ -12,6 +12,7 @@ public static class AppConstants
     public const int DashboardMaxMonths = 12;
     public const int RefreshWindowMinutes = 2;
     public const int MinPasswordLength = 6;
+    public const int FreezeOverdueDays = 10;
     public const string DefaultNewsBannerPath = "/uploads/defaults/news-banner.png";
 
     public static readonly TimeSpan SessionCacheTtl = TimeSpan.FromMinutes(3);

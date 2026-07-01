@@ -1,5 +1,7 @@
+using LMS.Application.Constants;
 using LMS.Application.Helpers;
 using LMS.Application.Interfaces;
+using LMS.Application.Models;
 using LMS.Domain.Entities;
 using LMS.Domain.Enums;
 using LMS.Domain.Exceptions;
@@ -8,6 +10,7 @@ using LMS.Domain.Models.Requests;
 using LMS.Infrastructure.Context;
 using LMS.Infrastructure.Settings;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Stripe;
 using Stripe.Checkout;
@@ -17,10 +20,14 @@ namespace LMS.Infrastructure.Services;
 
 public class PaymentService(
     ApplicationDbContext context,
-    IOptions<StripeSettings> stripeOptions) : IPaymentService
+    IOptions<StripeSettings> stripeOptions,
+    IEmailService emailService,
+    ILogger<PaymentService> logger) : IPaymentService
 {
     private readonly ApplicationDbContext _context = context;
     private readonly StripeSettings _stripe = stripeOptions.Value;
+    private readonly IEmailService _email = emailService;
+    private readonly ILogger<PaymentService> _logger = logger;
 
     public async Task<PaymentScheduleModel[]> GetSchedulesAsync(Guid studentId, Guid currentUserId, Roles currentUserRole)
     {
@@ -454,6 +461,7 @@ public class PaymentService(
                 // backward-compatible with sessions created by the old single flow
                 // (which also persisted StripeSessionId on the installment).
                 var installments = await _context.PaymentInstallments
+                    .Include(installment => installment.PaymentSchedule)
                     .Where(installment => installment.StripeSessionId == session.Id && installment.PaidAt == null)
                     .ToListAsync();
 
@@ -464,6 +472,14 @@ public class PaymentService(
                         installment.PaidAt = paidAt;
 
                     await _context.SaveChangesAsync();
+
+                    // Payment may have cleared the overdue balance — auto-unfreeze affected students.
+                    var studentIds = installments
+                        .Select(installment => installment.PaymentSchedule.StudentId)
+                        .Distinct()
+                        .ToList();
+
+                    await AutoUnfreezeResolvedStudentsAsync(studentIds);
                 }
             }
         }
@@ -477,13 +493,14 @@ public class PaymentService(
             .FirstOrDefaultAsync(student => student.Id == studentId)
             ?? throw new StudentNotFoundException(studentId);
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = BakuTimeConverter.Today;
         var hasLongOverdue = student.PaymentSchedules
             .SelectMany(schedule => schedule.Installments)
-            .Any(installment => !installment.PaidAt.HasValue && today.DayNumber - installment.DueDate.DayNumber > 30);
+            .Any(installment => !installment.PaidAt.HasValue && installment.CancelledAt == null
+                && today.DayNumber - installment.DueDate.DayNumber >= AppConstants.FreezeOverdueDays);
 
         if (!hasLongOverdue)
-            throw new ParameterValidationException("studentId", "No unpaid installments are overdue by more than 30 days.");
+            throw new ParameterValidationException("studentId", $"No unpaid installments are overdue by {AppConstants.FreezeOverdueDays} or more days.");
 
         student.IsFrozen = true;
         await _context.SaveChangesAsync();
@@ -495,6 +512,140 @@ public class PaymentService(
             ?? throw new StudentNotFoundException(studentId);
 
         student.IsFrozen = false;
+        await _context.SaveChangesAsync();
+    }
+
+    public async Task<Page<OverdueStudentModel>> GetOverdueStudentsAsync(int skip = 0, int take = 15, string? orderBy = null, bool isDescending = true)
+    {
+        take = Math.Clamp(take, 0, AppConstants.MaxPageSize);
+
+        if (take == 0)
+            return new Page<OverdueStudentModel>();
+
+        var today = BakuTimeConverter.Today;
+
+        var grouped = _context.PaymentInstallments
+            .Where(i => i.PaidAt == null && i.CancelledAt == null && i.DueDate < today)
+            .GroupBy(i => i.PaymentSchedule.StudentId)
+            .Select(g => new
+            {
+                StudentId = g.Key,
+                MinDueDate = g.Min(x => x.DueDate),
+                OverdueAmount = g.Sum(x => x.Amount),
+                OverdueInstallments = g.Count()
+            });
+
+        // Join to (soft-delete-filtered) students for name/group/status.
+        var joined = from o in grouped
+                     join s in _context.Students on o.StudentId equals s.Id
+                     select new
+                     {
+                         o.StudentId,
+                         o.MinDueDate,
+                         o.OverdueAmount,
+                         o.OverdueInstallments,
+                         s.Name,
+                         s.Surname,
+                         s.Email,
+                         s.IsFrozen,
+                         GroupName = s.Group != null ? s.Group.Name : null
+                     };
+
+        var count = await joined.CountAsync();
+
+        // The only sortable column is "days overdue", which is the inverse of MinDueDate
+        // (oldest due date = most overdue). Default (isDescending) shows most overdue first.
+        joined = isDescending
+            ? joined.OrderBy(x => x.MinDueDate)
+            : joined.OrderByDescending(x => x.MinDueDate);
+
+        var rows = await joined.Skip(skip).Take(take).ToListAsync();
+
+        var items = rows.Select(x => new OverdueStudentModel
+        {
+            StudentId = x.StudentId,
+            FullName = $"{x.Name} {x.Surname}",
+            GroupName = x.GroupName,
+            Email = x.Email,
+            DaysOverdue = today.DayNumber - x.MinDueDate.DayNumber,
+            OverdueInstallments = x.OverdueInstallments,
+            OverdueAmount = x.OverdueAmount,
+            IsFrozen = x.IsFrozen
+        }).ToArray();
+
+        return new Page<OverdueStudentModel>
+        {
+            Count = count,
+            Items = items
+        };
+    }
+
+    public async Task ApplyOverdueFreezePolicyAsync(CancellationToken ct = default)
+    {
+        var today = BakuTimeConverter.Today;
+        // DueDate <= cutoff  <=>  overdue by >= FreezeOverdueDays.
+        var freezeCutoff = today.AddDays(-AppConstants.FreezeOverdueDays);
+
+        // Auto-freeze: not yet frozen, but has an unpaid, non-cancelled installment far enough overdue.
+        var toFreeze = await _context.Students
+            .Where(s => !s.IsFrozen && s.PaymentSchedules.Any(ps => ps.Installments.Any(i =>
+                i.PaidAt == null && i.CancelledAt == null && i.DueDate <= freezeCutoff)))
+            .ToListAsync(ct);
+
+        var emails = new List<EmailMessage>(toFreeze.Count);
+        foreach (var student in toFreeze)
+        {
+            student.IsFrozen = true;
+            emails.Add(_email.BuildAccountFrozen(student.Email, $"{student.Name} {student.Surname}"));
+        }
+
+        // Auto-unfreeze safety net: frozen students who no longer have any overdue installment
+        // (covers cash/manual payments recorded outside the Stripe webhook).
+        var toUnfreeze = await _context.Students
+            .Where(s => s.IsFrozen && !s.PaymentSchedules.Any(ps => ps.Installments.Any(i =>
+                i.PaidAt == null && i.CancelledAt == null && i.DueDate < today)))
+            .ToListAsync(ct);
+
+        foreach (var student in toUnfreeze)
+            student.IsFrozen = false;
+
+        if (toFreeze.Count > 0 || toUnfreeze.Count > 0)
+            await _context.SaveChangesAsync(ct);
+
+        // Freeze/unfreeze state is already persisted above; a frozen-notification email
+        // failure must not throw (it would surface as a job error even though the policy
+        // succeeded).
+        if (emails.Count > 0)
+        {
+            try
+            {
+                await _email.SendBatchAsync(emails, ct);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to send account-frozen notification emails; freeze policy already applied.");
+            }
+        }
+    }
+
+    private async Task AutoUnfreezeResolvedStudentsAsync(IReadOnlyCollection<Guid> studentIds)
+    {
+        if (studentIds.Count == 0)
+            return;
+
+        var today = BakuTimeConverter.Today;
+
+        var resolved = await _context.Students
+            .Where(s => studentIds.Contains(s.Id) && s.IsFrozen && !s.PaymentSchedules.Any(ps => ps.Installments.Any(i =>
+                i.PaidAt == null && i.CancelledAt == null && i.DueDate < today)))
+            .ToListAsync();
+
+        if (resolved.Count == 0)
+            return;
+
+        foreach (var student in resolved)
+            student.IsFrozen = false;
+
         await _context.SaveChangesAsync();
     }
 }

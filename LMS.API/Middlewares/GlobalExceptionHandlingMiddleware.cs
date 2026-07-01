@@ -36,6 +36,11 @@ public class GlobalExceptionHandlingMiddleware(
             LogWarning(_logger, ex);
             await WriteErrorAsync(context, StatusCodes.Status403Forbidden, ex.Message);
         }
+        catch (AccountFrozenException ex)
+        {
+            LogWarning(_logger, ex);
+            await WriteErrorAsync(context, StatusCodes.Status403Forbidden, ex.Message);
+        }
         catch (NotFoundException ex)
         {
             LogWarning(_logger, ex);

@@ -113,6 +113,14 @@
                 ShowError("Invalid email or password.");
             }
         }
+        catch (AccountFrozenException ex)
+        {
+            ShowError(ex.Message);
+        }
+        catch (ApiRequestException)
+        {
+            ShowError("Invalid email or password.");
+        }
         catch (HttpRequestException)
         {
             ShowError("Could not reach the server. Please try again.");

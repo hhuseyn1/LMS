@@ -80,7 +80,8 @@ public class AttendanceService(ApplicationDbContext context) : IAttendanceServic
                     PhotoUrl = student.PhotoUrl,
                     Status = attendance?.Status,
                     Mark = attendance?.Mark,
-                    Note = attendance?.Note
+                    Note = attendance?.Note,
+                    IsFrozen = student.IsFrozen
                 };
             })
             .ToArray();

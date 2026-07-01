@@ -22,5 +22,8 @@ public class LessonAttendanceStudentModel
 
     [JsonPropertyName("Note")]
     public string? Note { get; set; }
+
+    [JsonPropertyName("IsFrozen")]
+    public bool IsFrozen { get; set; }
 }
 

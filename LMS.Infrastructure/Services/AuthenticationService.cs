@@ -58,6 +58,10 @@ public class AuthenticationService(
 
         await _cache.RemoveAsync(lockoutKey);
 
+        // Credentials are valid; a frozen student is locked out with a clear message.
+        if (user is Student { IsFrozen: true })
+            throw new AccountFrozenException();
+
         // Opportunistically upgrade legacy password hashes to the current format.
         if (_passwordService.NeedsRehash(user.Password))
         {
@@ -167,6 +171,10 @@ public class AuthenticationService(
 
         if (user is null || user.Disabled.HasValue)
             throw new UnauthorizedAccessException();
+
+        // End active sessions for a student frozen after they logged in.
+        if (user is Student { IsFrozen: true })
+            throw new AccountFrozenException();
 
         session.AccessTokenId = Guid.NewGuid();
         session.RefreshTokenId = Guid.NewGuid();

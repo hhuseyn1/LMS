@@ -60,7 +60,16 @@
         <tr class="@(OnClick.HasDelegate ? "clickable" : string.Empty)" @onclick="@((args) => HandleItemClick(itemReference))">
         @foreach (Column<TItem> col in _columns)
         {
-            <td>@(col.PropertyInfo?.GetValue(item)?.ToString() ?? string.Empty)</td>
+            <td>
+                @if (col.Template is not null)
+                {
+                    @col.Template(item)
+                }
+                else
+                {
+                    @(col.PropertyInfo?.GetValue(item)?.ToString() ?? string.Empty)
+                }
+            </td>
         }
         @if(Actions is not null)
         {

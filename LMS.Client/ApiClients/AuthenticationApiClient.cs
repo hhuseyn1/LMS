@@ -21,6 +21,12 @@ public class AuthenticationApiClient(HttpClient http, ITokenProvider tokenProvid
         if (!response.IsSuccessStatusCode)
         {
             var error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+
+            // 403 on login means the (valid-credentials) student is frozen — surface a typed
+            // signal so the login page can show the explanatory message.
+            if (response.StatusCode == System.Net.HttpStatusCode.Forbidden)
+                throw new AccountFrozenException();
+
             throw new ApiRequestException(error?.Message);
         }
 

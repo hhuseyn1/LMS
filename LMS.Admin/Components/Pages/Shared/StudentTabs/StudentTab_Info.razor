@@ -37,7 +37,7 @@
         else
         {
             <button class="btn btn-sm btn-danger" @onclick="OnFreeze" disabled="@IsFreezingOrThawing"
-                    title="Only available when an installment is overdue by more than 30 days">
+                    title="Only available when an installment is overdue by 10 or more days">
                 @if (IsFreezingOrThawing) { <span class="spinner-border spinner-border-sm me-1"></span> }
                 <span class="bi bi-lock me-1"></span>Freeze account
             </button>
@@ -87,7 +87,7 @@
         <label class="form-label">Phone</label>
         @if (IsEditingInfo)
         {
-            <input class="form-control" @bind:get="EditPhoneNumber" @bind:set="EditPhoneNumberChanged.InvokeAsync" />
+            <PhoneInput Value="EditPhoneNumber" ValueChanged="EditPhoneNumberChanged" />
         }
         else
         {
