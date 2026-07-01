@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
@@ -212,6 +213,24 @@ public class StudentApiClient
         if (!response.IsSuccessStatusCode)
         {
             var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions);
+
+            // 410 Gone => the email belongs to a soft-deleted student; offer reactivation.
+            if (response.StatusCode == HttpStatusCode.Gone)
+                throw new StudentDeletedException(error?.Message ?? "This email belongs to a deleted student.");
+
+            throw new ApiRequestException(error?.Message);
+        }
+    }
+
+    public async Task ReactivateStudentAsync(string email)
+    {
+        var uri = "/Api/V1.0/Students:Reactivate";
+
+        var response = await _http.PostAsJsonAsync(uri, new ReactivateStudentRequest { Email = email }, _serializerOptions);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions);
             throw new ApiRequestException(error?.Message);
         }
     }
@@ -229,15 +248,28 @@ public class StudentApiClient
         }
     }
 
-    public async Task DeleteStudentAsync(Guid studentId)
+    public async Task DeleteStudentAsync(Guid studentId, bool cancelPendingPayments = false, string? reason = null)
     {
-        var uri = $"/Api/V1.0/Students/{studentId}";
+        var sb = new StringBuilder($"/Api/V1.0/Students/{studentId}");
 
-        var response = await _http.DeleteAsync(uri);
+        if (cancelPendingPayments)
+        {
+            sb.Append($"?cancelPendingPayments=true");
+            if (!string.IsNullOrWhiteSpace(reason))
+                sb.Append($"&reason={HttpUtility.UrlEncode(reason)}");
+        }
+
+        var response = await _http.DeleteAsync(sb.ToString());
 
         if (!response.IsSuccessStatusCode)
         {
             var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions);
+
+            // 409 Conflict on delete => student has pending (unpaid) payments and no override
+            // was supplied; surface a typed signal so the UI can prompt for a reason.
+            if (response.StatusCode == HttpStatusCode.Conflict)
+                throw new PendingPaymentsException(error?.Message ?? "This student has pending payments.");
+
             throw new ApiRequestException(error?.Message);
         }
     }

@@ -58,7 +58,7 @@ else
                     <tr class="@(lesson.IsCancelled ? "table-danger" : "")">
                         <td>@lesson.Date</td>
                         <td>@lesson.StartTime.ToHourMinute() - @((lesson.StartTime + lesson.Duration).ToHourMinute())</td>
-                        <td>@lesson.GroupId</td>
+                        <td>@(string.IsNullOrWhiteSpace(lesson.GroupName) ? lesson.GroupId.ToString() : lesson.GroupName)</td>
                         <td>@(string.IsNullOrWhiteSpace(lesson.RoomName) ? $"Room {lesson.RoomId}" : lesson.RoomName)</td>
                         <td>
                             @if (lesson.MainTeacherId == _teacherId)

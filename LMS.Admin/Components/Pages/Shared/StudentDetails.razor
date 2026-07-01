@@ -179,8 +179,46 @@ else
 
 <ConfirmDialog @ref="_confirm" />
 
+@if (_showCancelPaymentsModal)
+{
+    <div class="modal fade show d-block modal-overlay" tabindex="-1" @onclick="CloseCancelPaymentsModal">
+        <div class="modal-dialog modal-dialog-centered" @onclick:stopPropagation="true">
+            <div class="modal-content">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title">
+                        <span class="bi bi-exclamation-triangle me-2"></span>Pending payments
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="CloseCancelPaymentsModal"></button>
+                </div>
+                <div class="modal-body">
+                    <p>@_pendingPaymentsMessage</p>
+                    <p class="mb-2">To delete this student anyway, the outstanding installments will be cancelled. Provide a reason (required, logged):</p>
+                    <textarea class="form-control" rows="3" @bind="_cancelPaymentsReason" @bind:event="oninput"
+                              placeholder="Reason for cancelling pending payments..."></textarea>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @onclick="CloseCancelPaymentsModal" disabled="@_isDeleting">Cancel</button>
+                    <button type="button" class="btn btn-danger"
+                            @onclick="ConfirmDeleteWithPaymentCancellationAsync"
+                            disabled="@(_isDeleting || string.IsNullOrWhiteSpace(_cancelPaymentsReason))">
+                        @if (_isDeleting)
+                        {
+                            <span class="spinner-border spinner-border-sm me-1"></span>
+                        }
+                        Cancel payments &amp; delete
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
 @code {
     private ConfirmDialog _confirm = default!;
+
+    private bool _showCancelPaymentsModal;
+    private string? _pendingPaymentsMessage;
+    private string? _cancelPaymentsReason;
 
     [Parameter]
     public Guid StudentId { get; set; }
@@ -417,6 +455,44 @@ else
         {
             await StudentApiClient.DeleteStudentAsync(student.Id);
             Toast.ShowSuccess("Student deleted.");
+            GoBack();
+        }
+        catch (PendingPaymentsException ex)
+        {
+            // Student has outstanding payments — surface the override modal that captures a reason.
+            _pendingPaymentsMessage = ex.Message;
+            _cancelPaymentsReason = null;
+            _showCancelPaymentsModal = true;
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isDeleting = false;
+        }
+    }
+
+    private void CloseCancelPaymentsModal()
+    {
+        if (_isDeleting) return;
+        _showCancelPaymentsModal = false;
+        _cancelPaymentsReason = null;
+    }
+
+    private async Task ConfirmDeleteWithPaymentCancellationAsync()
+    {
+        if (student is null || string.IsNullOrWhiteSpace(_cancelPaymentsReason))
+            return;
+
+        _isDeleting = true;
+
+        try
+        {
+            await StudentApiClient.DeleteStudentAsync(student.Id, cancelPendingPayments: true, reason: _cancelPaymentsReason);
+            _showCancelPaymentsModal = false;
+            Toast.ShowSuccess("Pending payments cancelled and student deleted.");
             GoBack();
         }
         catch (Exception ex)

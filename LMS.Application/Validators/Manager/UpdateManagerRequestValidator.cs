@@ -1,4 +1,5 @@
 using FluentValidation;
+using LMS.Domain.Constants;
 using LMS.Domain.Models.Requests;
 
 namespace LMS.Application.Validators.Manager;
@@ -21,6 +22,8 @@ public class UpdateManagerRequestValidator : AbstractValidator<UpdateManagerRequ
 
         RuleFor(request => request.PhoneNumber!)
             .MaximumLength(50)
+            .Matches(ValidationConstants.AzerbaijaniMobilePhone)
+            .WithMessage(ValidationConstants.AzerbaijaniMobilePhoneMessage)
             .When(request => !string.IsNullOrWhiteSpace(request.PhoneNumber));
     }
 }

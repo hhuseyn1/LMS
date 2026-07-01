@@ -71,73 +71,52 @@
 
         <!-- All reviews -->
         <div class="card shadow-sm">
-            <div class="card-header bg-white">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <h5 class="mb-0">
                     <span class="bi bi-list-ul me-2"></span>All Reviews
-                    @if (_reviews.Length > 0)
-                    {
-                        <span class="badge bg-secondary ms-2">@_reviews.Length</span>
-                    }
                 </h5>
+                <div class="input-group" style="max-width: 320px;">
+                    <span class="input-group-text">Search</span>
+                    <input class="form-control"
+                           @bind="reviewSearch"
+                           @bind:event="oninput"
+                           placeholder="Search by teacher..." />
+                    <button class="btn btn-outline-secondary" @onclick="ApplySearch">Go</button>
+                    <button class="btn btn-outline-secondary"
+                            @onclick="ClearSearch"
+                            disabled="@string.IsNullOrWhiteSpace(reviewSearch)">
+                        X
+                    </button>
+                </div>
             </div>
             <div class="card-body">
-                @if (_reviews.Length == 0)
-                {
-                    <div class="alert alert-info mb-0">
-                        <span class="bi bi-info-circle me-2"></span>No reviews yet.
-                    </div>
-                }
-                else
-                {
-                    <div class="d-flex flex-column gap-3">
-                        @foreach (var review in _reviews)
-                        {
-                            var borderColor = review.Stars >= 4 ? "#198754" : review.Stars >= 3 ? "#ffc107" : "#dc3545";
-                            <div class="card border-0 review-card" style="--review-border:@borderColor">
-                                <div class="card-body py-2 px-3">
-                                    <div class="d-flex justify-content-between align-items-start">
-                                        <div>
-                                            <span class="fw-semibold">@review.TeacherName</span>
-                                            <span class="ms-2">
-                                                @for (int i = 1; i <= 5; i++)
-                                                {
-                                                    <span class="@(i <= review.Stars ? "star-filled" : "star-empty")">★</span>
-                                                }
-                                            </span>
-                                            <span class="badge @(review.Stars >= 4 ? "bg-success" : review.Stars >= 3 ? "bg-warning text-dark" : "bg-danger") ms-2">
-                                                @review.Stars/5
-                                            </span>
-                                        </div>
-                                        <small class="text-muted">@review.CreatedAt.ToString("dd MMM yyyy, HH:mm")</small>
-                                    </div>
-                                    @if (!string.IsNullOrWhiteSpace(review.Comment))
-                                    {
-                                        <p class="mb-0 mt-1 small text-muted fst-italic">"@review.Comment"</p>
-                                    }
-                                </div>
-                            </div>
-                        }
-                    </div>
-                }
+                <Table TItem="TeacherReviewTableItem" DataSource="_reviewsDataSource">
+                    <Columns>
+                        <Column TItem="TeacherReviewTableItem" Key="TeacherName" Title="Teacher" IsSortable="true" />
+                        <Column TItem="TeacherReviewTableItem" Key="Stars" Title="Rating" IsSortable="true" />
+                        <Column TItem="TeacherReviewTableItem" Key="CreatedAt" Title="Date" IsSortable="true" />
+                        <Column TItem="TeacherReviewTableItem" Key="Comment" Title="Comment" />
+                    </Columns>
+                </Table>
             </div>
         </div>
     }
 </div>
 
 @code {
-    private TeacherReviewModel[] _reviews = [];
     private TeacherRatingModel[] _ratings = [];
+    private TeacherReviewTableDataSource? _reviewsDataSource;
+    private string? reviewSearch;
     private bool _isLoading = true;
 
     protected override async Task OnInitializedAsync()
     {
         try
         {
-            var reviewsTask = ReviewClient.GetAllAsync();
-            var ratingsTask = ReviewClient.GetRatingsAsync();
-            await Task.WhenAll(reviewsTask, ratingsTask);
-            _reviews = await reviewsTask;
-            _ratings = await ratingsTask;
+            // Reviews are loaded server-side by the Table via _reviewsDataSource;
+            // only the per-teacher ratings summary is fetched here.
+            _ratings = await ReviewClient.GetRatingsAsync();
+            _reviewsDataSource = new TeacherReviewTableDataSource(ReviewClient, reviewSearch);
         }
         catch (Exception ex)
         {
@@ -147,5 +126,16 @@
         {
             _isLoading = false;
         }
+    }
+
+    private void ApplySearch()
+    {
+        _reviewsDataSource = new TeacherReviewTableDataSource(ReviewClient, reviewSearch);
+    }
+
+    private void ClearSearch()
+    {
+        reviewSearch = null;
+        _reviewsDataSource = new TeacherReviewTableDataSource(ReviewClient, reviewSearch);
     }
 }

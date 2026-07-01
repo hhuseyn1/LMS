@@ -165,7 +165,7 @@ public class HomeworksController(IHomeworkService homeworkService) : BaseApiCont
     }
 
     [HttpDelete("Submissions/{submissionId}")]
-    [Authorize(Roles = "Admin,Manager,Teacher")]
+    [Authorize(Roles = "Admin,Manager")]
     public async Task DeleteSubmissionAsync(Guid submissionId)
     {
         await _homeworkService.DeleteSubmissionAsync(submissionId);

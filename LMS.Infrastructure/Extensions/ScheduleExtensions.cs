@@ -15,7 +15,8 @@ public static class ScheduleExtensions
         RoomId = r.RoomId,
         RoomName = r.Room?.Name,
         MainTeacherId = r.MainTeacherId,
-        MainTeacherName = $"{r.MainTeacher?.Name ?? ""} {r.MainTeacher?.Surname ?? ""}".Trim(),
+        MainTeacherName = string.Join(" ", new[] { r.MainTeacher?.Name, r.MainTeacher?.Surname, r.MainTeacher?.Patronymic }
+            .Where(part => !string.IsNullOrWhiteSpace(part))),
         ValidFrom = r.ValidFrom,
         ValidTo = r.ValidTo
     };

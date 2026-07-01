@@ -106,9 +106,16 @@ public class StudentsController(IStudentService studentService, ITranscriptPdfSe
 
     [HttpDelete("{studentId}")]
     [Authorize(Roles = "Admin,Manager")]
-    public async Task DeleteStudentAsync(Guid studentId)
+    public async Task DeleteStudentAsync(Guid studentId, [FromQuery] bool cancelPendingPayments = false, [FromQuery] string? reason = null)
     {
-        await _studentService.DeleteStudentAsync(studentId);
+        await _studentService.DeleteStudentAsync(studentId, GetUserId(), cancelPendingPayments, reason);
+    }
+
+    [HttpPost(":Reactivate")]
+    [Authorize(Roles = "Admin,Manager")]
+    public async Task ReactivateStudentAsync([FromBody] ReactivateStudentRequest request)
+    {
+        await _studentService.ReactivateStudentAsync(request.Email!);
     }
 
     [HttpPost("{studentId}/Groups/{groupId}:Assign")]

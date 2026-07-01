@@ -1,5 +1,6 @@
 using LMS.Domain.Exceptions;
 using LMS.Domain.Models.Responses;
+using Microsoft.EntityFrameworkCore;
 using System.Net.Mime;
 
 namespace LMS.API.Middlewares;
@@ -50,6 +51,16 @@ public class GlobalExceptionHandlingMiddleware(
             LogWarning(_logger, ex);
             await WriteErrorAsync(context, StatusCodes.Status409Conflict, ex.Message);
         }
+        catch (StudentDeletedException ex)
+        {
+            LogWarning(_logger, ex);
+            await WriteErrorAsync(context, StatusCodes.Status410Gone, ex.Message);
+        }
+        catch (PendingPaymentsException ex)
+        {
+            LogWarning(_logger, ex);
+            await WriteErrorAsync(context, StatusCodes.Status409Conflict, ex.Message);
+        }
         catch (ScheduleConflictException ex)
         {
             LogWarning(_logger, ex);
@@ -76,6 +87,14 @@ public class GlobalExceptionHandlingMiddleware(
             LogWarning(_logger, ex);
             await WriteErrorAsync(context, StatusCodes.Status400BadRequest, ex.Message);
         }
+        catch (DbUpdateException ex) when (IsUniqueViolation(ex))
+        {
+            // Backstop: a unique-constraint violation (e.g. duplicate email that slipped past
+            // the service-level guard) should surface as a clean 409, never a raw 500.
+            LogWarning(_logger, ex);
+            await WriteErrorAsync(context, StatusCodes.Status409Conflict,
+                "A record with the same unique value already exists.");
+        }
         catch (Exception ex)
         {
             LogError(_logger, ex);
@@ -83,6 +102,10 @@ public class GlobalExceptionHandlingMiddleware(
             await WriteErrorAsync(context, StatusCodes.Status500InternalServerError, message);
         }
     }
+
+    // PostgreSQL "unique_violation" SQLSTATE.
+    private static bool IsUniqueViolation(DbUpdateException ex) =>
+        ex.InnerException is Npgsql.PostgresException { SqlState: "23505" };
 
     private static Task WriteErrorAsync(HttpContext context, int statusCode, string message)
     {

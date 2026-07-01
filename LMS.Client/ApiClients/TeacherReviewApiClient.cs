@@ -1,5 +1,7 @@
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
+using System.Web;
 using LMS.Client.Services;
 using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
@@ -44,9 +46,24 @@ public class TeacherReviewApiClient
         }
     }
 
-    public async Task<TeacherReviewModel[]> GetAllAsync()
+    public async Task<Page<TeacherReviewModel>> GetAllAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool? isDescending = null)
     {
-        var response = await _http.GetAsync("/Api/V1.0/TeacherReviews");
+        var sb = new StringBuilder("/Api/V1.0/TeacherReviews");
+        sb.Append($"?skip={skip}&take={take}");
+
+        if (!string.IsNullOrWhiteSpace(filterBy))
+            sb.Append($"&filterBy={HttpUtility.UrlEncode(filterBy)}");
+
+        if (!string.IsNullOrWhiteSpace(filterValue))
+            sb.Append($"&filterValue={HttpUtility.UrlEncode(filterValue)}");
+
+        if (!string.IsNullOrWhiteSpace(orderBy))
+            sb.Append($"&orderBy={HttpUtility.UrlEncode(orderBy)}");
+
+        if (isDescending.HasValue)
+            sb.Append($"&isDescending={isDescending}");
+
+        var response = await _http.GetAsync(sb.ToString());
 
         if (!response.IsSuccessStatusCode)
         {
@@ -54,7 +71,7 @@ public class TeacherReviewApiClient
             throw new ApiRequestException(error?.Message);
         }
 
-        return await response.Content.ReadFromJsonAsync<TeacherReviewModel[]>(_jsonOptions)
+        return await response.Content.ReadFromJsonAsync<Page<TeacherReviewModel>>(_jsonOptions)
             ?? throw new ApiRequestException("Failed to parse response data.");
     }
 

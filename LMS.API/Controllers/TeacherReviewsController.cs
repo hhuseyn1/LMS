@@ -27,9 +27,9 @@ public class TeacherReviewsController(ITeacherReviewService reviewService) : Bas
 
     [HttpGet]
     [Authorize(Roles = "Manager,Admin")]
-    public async Task<TeacherReviewModel[]> GetAllAsync()
+    public async Task<Page<TeacherReviewModel>> GetAllAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false)
     {
-        return await _reviewService.GetAllAsync();
+        return await _reviewService.GetAllAsync(skip, take, filterBy, filterValue, orderBy, isDescending);
     }
 
     [HttpGet("Ratings")]

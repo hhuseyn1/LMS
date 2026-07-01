@@ -10,7 +10,11 @@ public class TeacherConfiguration : IEntityTypeConfiguration<Teacher>
     {
         builder.ToTable("Teachers");
 
-        builder.HasIndex(teacher => teacher.Email).IsUnique();
+        // Unique email scoped to non-deleted rows (symmetry with Student soft-delete;
+        // protects re-use of an email if soft-delete is ever extended to Teachers).
+        builder.HasIndex(teacher => teacher.Email)
+               .IsUnique()
+               .HasFilter("\"IsDeleted\" = false");
 
         builder.HasIndex(teacher => teacher.Created)
                .HasDatabaseName("IX_Teachers_Created");

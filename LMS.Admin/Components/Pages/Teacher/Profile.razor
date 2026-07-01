@@ -54,10 +54,7 @@
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label text-muted small">Phone number</label>
-                                <input class="form-control"
-                                       @bind="_phoneEdit"
-                                       placeholder="Phone number"
-                                       disabled="@_isSaving" />
+                                <PhoneInput @bind-Value="_phoneEdit" Disabled="_isSaving" />
                             </div>
                         </div>
 

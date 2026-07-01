@@ -27,4 +27,9 @@ public class TeacherModel
 
     [JsonPropertyName("Created")]
     public DateTime Created { get; set; }
+
+    // Display name "{Name} {Surname} {Patronymic}", skipping any null/empty parts.
+    [JsonIgnore]
+    public string FullName =>
+        string.Join(" ", new[] { Name, Surname, Patronymic }.Where(part => !string.IsNullOrWhiteSpace(part)));
 }

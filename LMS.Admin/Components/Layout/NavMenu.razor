@@ -54,13 +54,13 @@
                             <span class="bi bi-speedometer2 sidebar-icon"></span>
                             <span class="nav-label">Dashboard</span>
                         </NavLink>
+                        <NavLink class="sidebar-nav-link" href="/Admin/Calendar">
+                            <span class="bi bi-calendar3 sidebar-icon"></span>
+                            <span class="nav-label">Calendar</span>
+                        </NavLink>
                         <NavLink class="sidebar-nav-link" href="/Admin/Groups">
                             <span class="bi bi-collection sidebar-icon"></span>
                             <span class="nav-label">Groups</span>
-                        </NavLink>
-                        <NavLink class="sidebar-nav-link" href="/Admin/Exams">
-                            <span class="bi bi-journal-text sidebar-icon"></span>
-                            <span class="nav-label">Exams</span>
                         </NavLink>
                         <NavLink class="sidebar-nav-link" href="/Admin/Students">
                             <span class="bi bi-mortarboard sidebar-icon"></span>
@@ -78,33 +78,33 @@
                             <span class="bi bi-building sidebar-icon"></span>
                             <span class="nav-label">Faculties</span>
                         </NavLink>
-                        <NavLink class="sidebar-nav-link" href="/Admin/FacultyScoreboard">
-                            <span class="bi bi-trophy sidebar-icon"></span>
-                            <span class="nav-label">Scoreboard</span>
+                        <NavLink class="sidebar-nav-link" href="/Admin/Rooms">
+                            <span class="bi bi-door-closed sidebar-icon"></span>
+                            <span class="nav-label">Rooms</span>
+                        </NavLink>
+                        <NavLink class="sidebar-nav-link" href="/Admin/Exams">
+                            <span class="bi bi-journal-text sidebar-icon"></span>
+                            <span class="nav-label">Exams</span>
                         </NavLink>
                         <NavLink class="sidebar-nav-link" href="/Admin/Watchlist">
                             <span class="bi bi-exclamation-triangle sidebar-icon"></span>
                             <span class="nav-label">Watchlist</span>
                         </NavLink>
-                        <NavLink class="sidebar-nav-link" href="/Admin/Calendar">
-                            <span class="bi bi-calendar3 sidebar-icon"></span>
-                            <span class="nav-label">Calendar</span>
+                        <NavLink class="sidebar-nav-link" href="/Admin/FacultyScoreboard">
+                            <span class="bi bi-trophy sidebar-icon"></span>
+                            <span class="nav-label">Scoreboard</span>
                         </NavLink>
                         <NavLink class="sidebar-nav-link" href="/Admin/News">
                             <span class="bi bi-newspaper sidebar-icon"></span>
                             <span class="nav-label">News</span>
                         </NavLink>
-                        <NavLink class="sidebar-nav-link" href="/Admin/Profile">
-                            <span class="bi bi-person-circle sidebar-icon"></span>
-                            <span class="nav-label">Profile</span>
-                        </NavLink>
-                        <NavLink class="sidebar-nav-link" href="/Admin/Rooms">
-                            <span class="bi bi-door-closed sidebar-icon"></span>
-                            <span class="nav-label">Rooms</span>
-                        </NavLink>
                         <NavLink class="sidebar-nav-link" href="/Admin/PaymentPlanTypes">
                             <span class="bi bi-credit-card sidebar-icon"></span>
                             <span class="nav-label">Payment Plans</span>
+                        </NavLink>
+                        <NavLink class="sidebar-nav-link" href="/Admin/TeacherReviews">
+                            <span class="bi bi-star sidebar-icon"></span>
+                            <span class="nav-label">Teacher Reviews</span>
                         </NavLink>
                         <NavLink class="sidebar-nav-link" href="/Admin/Coupons">
                             <span class="bi bi-ticket-perforated sidebar-icon"></span>
@@ -114,9 +114,9 @@
                             <span class="bi bi-headset sidebar-icon"></span>
                             <span class="nav-label">Support</span>
                         </NavLink>
-                        <NavLink class="sidebar-nav-link" href="/Manager/TeacherReviews">
-                            <span class="bi bi-star sidebar-icon"></span>
-                            <span class="nav-label">Teacher Reviews</span>
+                        <NavLink class="sidebar-nav-link" href="/Admin/Profile">
+                            <span class="bi bi-person-circle sidebar-icon"></span>
+                            <span class="nav-label">Profile</span>
                         </NavLink>
                     }
                     else if (user.IsInRole("Manager"))
@@ -125,13 +125,13 @@
                             <span class="bi bi-speedometer2 sidebar-icon"></span>
                             <span class="nav-label">Dashboard</span>
                         </NavLink>
+                        <NavLink class="sidebar-nav-link" href="/Manager/Calendar">
+                            <span class="bi bi-calendar3 sidebar-icon"></span>
+                            <span class="nav-label">Calendar</span>
+                        </NavLink>
                         <NavLink class="sidebar-nav-link" href="/Manager/Groups">
                             <span class="bi bi-collection sidebar-icon"></span>
                             <span class="nav-label">Groups</span>
-                        </NavLink>
-                        <NavLink class="sidebar-nav-link" href="/Manager/Exams">
-                            <span class="bi bi-journal-text sidebar-icon"></span>
-                            <span class="nav-label">Exams</span>
                         </NavLink>
                         <NavLink class="sidebar-nav-link" href="/Manager/Students">
                             <span class="bi bi-mortarboard sidebar-icon"></span>
@@ -141,52 +141,48 @@
                             <span class="bi bi-person-workspace sidebar-icon"></span>
                             <span class="nav-label">Teachers</span>
                         </NavLink>
-                        <NavLink class="sidebar-nav-link" href="/Manager/FacultyScoreboard">
-                            <span class="bi bi-trophy sidebar-icon"></span>
-                            <span class="nav-label">Scoreboard</span>
+                        <NavLink class="sidebar-nav-link" href="/Manager/Rooms">
+                            <span class="bi bi-door-closed sidebar-icon"></span>
+                            <span class="nav-label">Rooms</span>
+                        </NavLink>
+                        <NavLink class="sidebar-nav-link" href="/Manager/Exams">
+                            <span class="bi bi-journal-text sidebar-icon"></span>
+                            <span class="nav-label">Exams</span>
                         </NavLink>
                         <NavLink class="sidebar-nav-link" href="/Manager/Watchlist">
                             <span class="bi bi-exclamation-triangle sidebar-icon"></span>
                             <span class="nav-label">Watchlist</span>
                         </NavLink>
-                        <NavLink class="sidebar-nav-link" href="/Manager/Calendar">
-                            <span class="bi bi-calendar3 sidebar-icon"></span>
-                            <span class="nav-label">Calendar</span>
+                        <NavLink class="sidebar-nav-link" href="/Manager/FacultyScoreboard">
+                            <span class="bi bi-trophy sidebar-icon"></span>
+                            <span class="nav-label">Scoreboard</span>
                         </NavLink>
                         <NavLink class="sidebar-nav-link" href="/Manager/News">
                             <span class="bi bi-newspaper sidebar-icon"></span>
                             <span class="nav-label">News</span>
                         </NavLink>
-                        <NavLink class="sidebar-nav-link" href="/Manager/Profile">
-                            <span class="bi bi-person-circle sidebar-icon"></span>
-                            <span class="nav-label">Profile</span>
-                        </NavLink>
-                        <NavLink class="sidebar-nav-link" href="/Manager/Rooms">
-                            <span class="bi bi-door-closed sidebar-icon"></span>
-                            <span class="nav-label">Rooms</span>
+                        <NavLink class="sidebar-nav-link" href="/Manager/TeacherReviews">
+                            <span class="bi bi-star sidebar-icon"></span>
+                            <span class="nav-label">Teacher Reviews</span>
                         </NavLink>
                         <NavLink class="sidebar-nav-link" href="/Manager/Support">
                             <span class="bi bi-headset sidebar-icon"></span>
                             <span class="nav-label">Support</span>
                         </NavLink>
-                        <NavLink class="sidebar-nav-link" href="/Manager/TeacherReviews">
-                            <span class="bi bi-star sidebar-icon"></span>
-                            <span class="nav-label">Teacher Reviews</span>
+                        <NavLink class="sidebar-nav-link" href="/Manager/Profile">
+                            <span class="bi bi-person-circle sidebar-icon"></span>
+                            <span class="nav-label">Profile</span>
                         </NavLink>
                     }
                     else if (user.IsInRole("Teacher"))
                     {
-                        <NavLink class="sidebar-nav-link" href="/Teacher/Attendance">
-                            <span class="bi bi-clipboard-check sidebar-icon"></span>
-                            <span class="nav-label">Attendance</span>
-                        </NavLink>
-                        <NavLink class="sidebar-nav-link" href="/Teacher/Watchlist">
-                            <span class="bi bi-exclamation-triangle sidebar-icon"></span>
-                            <span class="nav-label">Watchlist</span>
-                        </NavLink>
                         <NavLink class="sidebar-nav-link" href="/Teacher/Calendar">
                             <span class="bi bi-calendar3 sidebar-icon"></span>
                             <span class="nav-label">Calendar</span>
+                        </NavLink>
+                        <NavLink class="sidebar-nav-link" href="/Teacher/Attendance">
+                            <span class="bi bi-clipboard-check sidebar-icon"></span>
+                            <span class="nav-label">Attendance</span>
                         </NavLink>
                         <NavLink class="sidebar-nav-link" href="/Teacher/Groups">
                             <span class="bi bi-collection sidebar-icon"></span>
@@ -204,17 +200,21 @@
                             <span class="bi bi-journal-text sidebar-icon"></span>
                             <span class="nav-label">Exams</span>
                         </NavLink>
+                        <NavLink class="sidebar-nav-link" href="/Teacher/Watchlist">
+                            <span class="bi bi-exclamation-triangle sidebar-icon"></span>
+                            <span class="nav-label">Watchlist</span>
+                        </NavLink>
                         <NavLink class="sidebar-nav-link" href="/Teacher/News">
                             <span class="bi bi-newspaper sidebar-icon"></span>
                             <span class="nav-label">News</span>
                         </NavLink>
-                        <NavLink class="sidebar-nav-link" href="/Teacher/Profile">
-                            <span class="bi bi-person-circle sidebar-icon"></span>
-                            <span class="nav-label">Profile</span>
-                        </NavLink>
                         <NavLink class="sidebar-nav-link" href="/Teacher/Support">
                             <span class="bi bi-headset sidebar-icon"></span>
                             <span class="nav-label">Support</span>
+                        </NavLink>
+                        <NavLink class="sidebar-nav-link" href="/Teacher/Profile">
+                            <span class="bi bi-person-circle sidebar-icon"></span>
+                            <span class="nav-label">Profile</span>
                         </NavLink>
                     }
                     else if (user.IsInRole("Student"))
@@ -223,13 +223,13 @@
                             <span class="bi bi-speedometer2 sidebar-icon"></span>
                             <span class="nav-label">Dashboard</span>
                         </NavLink>
-                        <NavLink class="sidebar-nav-link" href="/Student/Attendance">
-                            <span class="bi bi-clipboard-check sidebar-icon"></span>
-                            <span class="nav-label">Attendance</span>
-                        </NavLink>
                         <NavLink class="sidebar-nav-link" href="/Student/Calendar">
                             <span class="bi bi-calendar3 sidebar-icon"></span>
                             <span class="nav-label">Calendar</span>
+                        </NavLink>
+                        <NavLink class="sidebar-nav-link" href="/Student/Attendance">
+                            <span class="bi bi-clipboard-check sidebar-icon"></span>
+                            <span class="nav-label">Attendance</span>
                         </NavLink>
                         <NavLink class="sidebar-nav-link" href="/Student/Homeworks">
                             <span class="bi bi-journal-check sidebar-icon"></span>
@@ -243,21 +243,21 @@
                             <span class="bi bi-newspaper sidebar-icon"></span>
                             <span class="nav-label">News</span>
                         </NavLink>
-                        <NavLink class="sidebar-nav-link" href="/Student/Profile">
-                            <span class="bi bi-person-circle sidebar-icon"></span>
-                            <span class="nav-label">Profile</span>
-                        </NavLink>
                         <NavLink class="sidebar-nav-link" href="/Student/Payments">
                             <span class="bi bi-credit-card sidebar-icon"></span>
                             <span class="nav-label">Payments</span>
+                        </NavLink>
+                        <NavLink class="sidebar-nav-link" href="/Student/Comments">
+                            <span class="bi bi-chat-left-text sidebar-icon"></span>
+                            <span class="nav-label">My Comments</span>
                         </NavLink>
                         <NavLink class="sidebar-nav-link" href="/Student/Support">
                             <span class="bi bi-headset sidebar-icon"></span>
                             <span class="nav-label">Support</span>
                         </NavLink>
-                        <NavLink class="sidebar-nav-link" href="/Student/Comments">
-                            <span class="bi bi-chat-left-text sidebar-icon"></span>
-                            <span class="nav-label">My Comments</span>
+                        <NavLink class="sidebar-nav-link" href="/Student/Profile">
+                            <span class="bi bi-person-circle sidebar-icon"></span>
+                            <span class="nav-label">Profile</span>
                         </NavLink>
                     }
                 </nav>

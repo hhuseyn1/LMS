@@ -7,6 +7,6 @@ public interface ITeacherReviewService
 {
     Task<PendingReviewModel[]> GetPendingAsync(Guid studentId);
     Task SubmitAsync(SubmitTeacherReviewRequest request, Guid studentId);
-    Task<TeacherReviewModel[]> GetAllAsync();
+    Task<Page<TeacherReviewModel>> GetAllAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false);
     Task<TeacherRatingModel[]> GetRatingsAsync();
 }

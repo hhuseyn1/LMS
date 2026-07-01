@@ -206,9 +206,13 @@ else
                                                     <button class="btn btn-outline-warning" title="Reject" @onclick="() => OpenRejectModal(submission)">
                                                         <span class="bi bi-x-circle"></span>
                                                     </button>
-                                                    <button class="btn btn-outline-danger" title="Delete" @onclick="() => ConfirmDeleteSubmission(submission)">
-                                                        <span class="bi bi-trash"></span>
-                                                    </button>
+                                                    <AuthorizeView Roles="Admin,Manager" Context="deleteAuth">
+                                                        <Authorized>
+                                                            <button class="btn btn-outline-danger" title="Delete" @onclick="() => ConfirmDeleteSubmission(submission)">
+                                                                <span class="bi bi-trash"></span>
+                                                            </button>
+                                                        </Authorized>
+                                                    </AuthorizeView>
                                                 </div>
                                             </td>
                                         </tr>

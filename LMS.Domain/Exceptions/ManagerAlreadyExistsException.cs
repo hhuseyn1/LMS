@@ -7,7 +7,7 @@ public class ManagerAlreadyExistsException : AlreadyExistsException
     }
 
     public ManagerAlreadyExistsException(string email)
-        : base($"Manager '{email}' already exists.")
+        : base($"User '{email}' already exists.")
     {
     }
 }

@@ -10,6 +10,9 @@ public class LessonModel
     [JsonPropertyName("GroupId")]
     public Guid GroupId { get; set; }
 
+    [JsonPropertyName("GroupName")]
+    public string? GroupName { get; set; }
+
     [JsonPropertyName("Date")]
     public DateOnly Date { get; set; }
 

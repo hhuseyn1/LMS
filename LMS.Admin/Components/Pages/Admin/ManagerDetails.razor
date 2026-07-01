@@ -113,7 +113,7 @@ else
                     <label class="form-label">Phone</label>
                     @if (isEditingInfo)
                     {
-                        <input class="form-control" @bind="editPhoneNumber" />
+                        <PhoneInput @bind-Value="editPhoneNumber" />
                     }
                     else
                     {

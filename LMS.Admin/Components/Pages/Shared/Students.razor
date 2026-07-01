@@ -68,7 +68,7 @@
 
             <div class="mb-2">
                 <label class="form-label">Phone</label>
-                <input class="form-control" @bind="createPhone" placeholder="+994..." />
+                <PhoneInput @bind-Value="createPhone" />
             </div>
 
             <div class="mb-2">
@@ -166,8 +166,11 @@
     </Columns>
 </Table>
 
+<ConfirmDialog @ref="_confirm" />
+
 @code {
     private StudentTableDataSource? _dataSource;
+    private ConfirmDialog _confirm = default!;
     private bool _isCreating;
 
     private bool showCreateForm;
@@ -307,6 +310,10 @@
             ResetCreateForm();
             _dataSource = new StudentTableDataSource(StudentApiClient, studentSearch);
         }
+        catch (StudentDeletedException)
+        {
+            await ReactivateDeletedStudentAsync(createEmail!);
+        }
         catch (Exception ex)
         {
             Toast.ShowError(ex.Message);
@@ -314,6 +321,28 @@
         finally
         {
             _isCreating = false;
+        }
+    }
+
+    private async Task ReactivateDeletedStudentAsync(string email)
+    {
+        if (!await _confirm.ShowAsync("Reactivate student",
+                "A deleted student already uses this email. Reactivate that student instead?",
+                confirmText: "Reactivate", confirmClass: "btn-primary"))
+            return;
+
+        try
+        {
+            await StudentApiClient.ReactivateStudentAsync(email);
+            Toast.ShowSuccess("Student reactivated.");
+
+            showCreateForm = false;
+            ResetCreateForm();
+            _dataSource = new StudentTableDataSource(StudentApiClient, studentSearch);
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
         }
     }
 

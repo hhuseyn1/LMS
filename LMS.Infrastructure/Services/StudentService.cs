@@ -9,15 +9,24 @@ using LMS.Domain.Models.Requests;
 using LMS.Infrastructure.Context;
 using LMS.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace LMS.Infrastructure.Services;
 
 public class StudentService(
     ApplicationDbContext context,
-    IPasswordService passwordService) : IStudentService
+    IPasswordService passwordService,
+    ILogger<StudentService> logger) : IStudentService
 {
     private readonly ApplicationDbContext _context = context;
     private readonly IPasswordService _passwordService = passwordService;
+    private readonly ILogger<StudentService> _logger = logger;
+
+    private static readonly Action<ILogger, Guid, Guid, int, string, Exception?> LogPendingPaymentsCancelled =
+        LoggerMessage.Define<Guid, Guid, int, string>(
+            LogLevel.Warning,
+            new EventId(2000, nameof(LogPendingPaymentsCancelled)),
+            "Pending payments cancelled on student delete. StudentId={StudentId}, CallerId={CallerId}, CancelledCount={CancelledCount}, Reason={Reason}");
 
     public async Task<Page<StudentModel>> GetStudentsAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false, Guid? facultyId = null)
     {
@@ -106,12 +115,24 @@ public class StudentService(
             throw new ParameterValidationException("GroupId",
                 "The faculty for this group does not have a base price configured. Please set it in Faculty settings.");
 
-        var emailExists = await _context.Users
+        // Bypass the soft-delete query filter so a soft-deleted student's email is also
+        // considered: an active match is a hard conflict, a deleted match should be
+        // reactivated rather than re-inserted (which would violate the unique email index).
+        var existing = await _context.Users
+            .IgnoreQueryFilters()
             .AsNoTracking()
-            .AnyAsync(user => user.Email == request.Email);
+            .Where(user => user.Email == request.Email)
+            .Select(user => new { user.IsDeleted, user.Role })
+            .FirstOrDefaultAsync();
 
-        if (emailExists)
+        if (existing is not null)
+        {
+            if (existing is { IsDeleted: true, Role: Roles.Student })
+                throw new StudentDeletedException(
+                    $"A deleted student already uses the email '{request.Email}'. Reactivate that student instead of creating a new one.");
+
             throw new StudentAlreadyExistsException(request.Email!);
+        }
 
         var plan = await _context.PaymentPlanTypes
             .FirstOrDefaultAsync(p => p.Id == request.PaymentPlanTypeId && p.IsActive)
@@ -199,13 +220,56 @@ public class StudentService(
         await _context.SaveChangesAsync();
     }
 
-    public async Task DeleteStudentAsync(Guid studentId)
+    public async Task DeleteStudentAsync(Guid studentId, Guid callerId, bool cancelPendingPayments = false, string? cancelReason = null)
     {
         var student = await _context.Students.FirstOrDefaultAsync(student => student.Id == studentId)
             ?? throw new StudentNotFoundException(studentId);
 
+        var pendingInstallments = await _context.PaymentInstallments
+            .Where(i => i.PaymentSchedule.StudentId == studentId && i.PaidAt == null && i.CancelledAt == null)
+            .ToListAsync();
+
+        if (pendingInstallments.Count > 0)
+        {
+            // Block by default. An Admin/Manager may override by explicitly confirming and
+            // supplying a reason, which cancels the outstanding installments (audited) first.
+            if (!cancelPendingPayments)
+                throw new PendingPaymentsException(
+                    $"This student has {pendingInstallments.Count} pending (unpaid) installment(s). " +
+                    "Confirm cancellation of the pending payments with a reason to proceed.");
+
+            if (string.IsNullOrWhiteSpace(cancelReason))
+                throw new ParameterValidationException("cancelReason",
+                    "A reason is required to cancel pending payments when deleting a student.");
+
+            var now = DateTime.UtcNow;
+            foreach (var installment in pendingInstallments)
+            {
+                installment.CancelledAt = now;
+                installment.CancelledById = callerId;
+                installment.CancelReason = cancelReason.Trim();
+            }
+
+            LogPendingPaymentsCancelled(_logger, studentId, callerId, pendingInstallments.Count, cancelReason.Trim(), null);
+        }
+
         student.IsDeleted = true;
         student.DeletedAt = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+    }
+
+    public async Task ReactivateStudentAsync(string email)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+            throw new ParameterValidationException("email", "Email is required to reactivate a student.");
+
+        var student = await _context.Students
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(student => student.Email == email && student.IsDeleted)
+            ?? throw new StudentNotFoundException(Guid.Empty);
+
+        student.IsDeleted = false;
+        student.DeletedAt = null;
         await _context.SaveChangesAsync();
     }
 

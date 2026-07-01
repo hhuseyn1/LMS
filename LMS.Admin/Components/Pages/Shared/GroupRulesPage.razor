@@ -169,7 +169,7 @@
                                 <option value="">-- Select teacher --</option>
                                 @foreach (var teacher in FilteredTeachers)
                                 {
-                                    <option value="@teacher.Id">@teacher.Name @teacher.Surname</option>
+                                    <option value="@teacher.Id">@teacher.FullName</option>
                                 }
                             </select>
                         </div>
@@ -297,7 +297,7 @@
                                     <option value="">-- Select teacher --</option>
                                     @foreach (var teacher in EditFilteredTeachers)
                                     {
-                                        <option value="@teacher.Id">@teacher.Name @teacher.Surname</option>
+                                        <option value="@teacher.Id">@teacher.FullName</option>
                                     }
                                 </select>
                             </div>
@@ -411,7 +411,7 @@
                                     <option value="">-- Keep teacher (@_ruleToChangeFromDate.MainTeacherName) --</option>
                                     @foreach (var teacher in ChangeFromDateFilteredTeachers)
                                     {
-                                        <option value="@teacher.Id">@teacher.Name @teacher.Surname</option>
+                                        <option value="@teacher.Id">@teacher.FullName</option>
                                     }
                                 </select>
                             </div>

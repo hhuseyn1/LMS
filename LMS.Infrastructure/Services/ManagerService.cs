@@ -65,7 +65,11 @@ public class ManagerService(
             throw new ManagerAlreadyExistsException(request.Email!);
 
         var hashedPassword = _passwordService.HashPassword(request.Password!);
-        var newManager = new Manager(request.Name!, request.Surname!, request.Email!, hashedPassword);
+        var newManager = new Manager(request.Name!, request.Surname!, request.Email!, hashedPassword)
+        {
+            Patronymic = string.IsNullOrWhiteSpace(request.Patronymic) ? null : request.Patronymic.Trim(),
+            PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber) ? null : request.PhoneNumber.Trim()
+        };
 
         _context.Managers.Add(newManager);
         await _context.SaveChangesAsync();

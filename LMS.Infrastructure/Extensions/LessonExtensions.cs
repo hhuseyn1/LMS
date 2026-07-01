@@ -11,6 +11,7 @@ public static class LessonExtensions
         {
             Id = lesson.Id,
             GroupId = lesson.GroupId,
+            GroupName = lesson.Group?.Name,
             Date = lesson.Date,
             StartTime = lesson.StartTime,
             Duration = lesson.Duration,

@@ -1,3 +1,4 @@
+using LMS.Application.Constants;
 using LMS.Application.Helpers;
 using LMS.Application.Interfaces;
 using LMS.Domain.Entities;
@@ -113,12 +114,43 @@ public class TeacherReviewService(ApplicationDbContext context, IEmailService em
         }
     }
 
-    public async Task<TeacherReviewModel[]> GetAllAsync()
+    public async Task<Page<TeacherReviewModel>> GetAllAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false)
     {
-        return await _context.TeacherReviews
+        take = Math.Clamp(take, 0, AppConstants.MaxPageSize);
+
+        if (take == 0)
+            return new Page<TeacherReviewModel>();
+
+        var query = _context.TeacherReviews
             .AsNoTracking()
             .Include(r => r.Teacher)
-            .OrderByDescending(r => r.Created)
+            .AsQueryable();
+
+        // TeacherName is a joined value (Teacher.Name + Surname), so it cannot be filtered
+        // via the generic reflection helpers — filter explicitly on the navigation.
+        if (!string.IsNullOrWhiteSpace(filterValue) &&
+            (string.IsNullOrWhiteSpace(filterBy) || string.Equals(filterBy, "TeacherName", StringComparison.OrdinalIgnoreCase)))
+        {
+            var pattern = $"%{filterValue}%";
+            query = query.Where(r => EF.Functions.ILike(r.Teacher.Name + " " + r.Teacher.Surname, pattern));
+        }
+
+        var count = await query.CountAsync();
+
+        // Sort keys map to the table columns; TeacherName again needs explicit handling.
+        query = orderBy switch
+        {
+            "Stars" => isDescending ? query.OrderByDescending(r => r.Stars) : query.OrderBy(r => r.Stars),
+            "TeacherName" => isDescending
+                ? query.OrderByDescending(r => r.Teacher.Name).ThenByDescending(r => r.Teacher.Surname)
+                : query.OrderBy(r => r.Teacher.Name).ThenBy(r => r.Teacher.Surname),
+            "CreatedAt" or "Created" => isDescending ? query.OrderByDescending(r => r.Created) : query.OrderBy(r => r.Created),
+            _ => query.OrderByDescending(r => r.Created)
+        };
+
+        var items = await query
+            .Skip(skip)
+            .Take(take)
             .Select(r => new TeacherReviewModel
             {
                 Id = r.Id,
@@ -128,6 +160,12 @@ public class TeacherReviewService(ApplicationDbContext context, IEmailService em
                 CreatedAt = BakuTimeConverter.ToBaku(r.Created)
             })
             .ToArrayAsync();
+
+        return new Page<TeacherReviewModel>
+        {
+            Count = count,
+            Items = items
+        };
     }
 
     public async Task<TeacherRatingModel[]> GetRatingsAsync()
