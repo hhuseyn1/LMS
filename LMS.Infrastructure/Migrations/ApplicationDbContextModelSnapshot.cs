@@ -108,6 +108,34 @@ namespace LMS.Infrastructure.Migrations
                     b.ToTable("Coupons", (string)null);
                 });
 
+            modelBuilder.Entity("LMS.Domain.Entities.Course", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("Created")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Courses", (string)null);
+                });
+
             modelBuilder.Entity("LMS.Domain.Entities.Exam", b =>
                 {
                     b.Property<Guid>("Id")
@@ -239,6 +267,9 @@ namespace LMS.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("CourseId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("Created")
                         .HasColumnType("timestamp with time zone");
 
@@ -269,6 +300,8 @@ namespace LMS.Infrastructure.Migrations
                         .HasColumnType("character varying(200)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CourseId");
 
                     b.HasIndex("Created")
                         .HasDatabaseName("IX_Groups_Created");
@@ -594,6 +627,16 @@ namespace LMS.Infrastructure.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CancelledById")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("Created")
                         .HasColumnType("timestamp with time zone");
 
@@ -604,33 +647,17 @@ namespace LMS.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
-                    b.Property<DateTime?>("OverdueReminderSentAt")
-                        .HasColumnType("timestamp with time zone");
-
                     b.Property<DateTime?>("PaidAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("PaymentScheduleId")
                         .HasColumnType("uuid");
 
-                    b.Property<bool>("ReminderSentDay")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false);
-
-                    b.Property<bool>("ReminderSentWeek")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false);
-
                     b.Property<string>("StripeSessionId")
                         .HasMaxLength(300)
                         .HasColumnType("character varying(300)");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("OverdueReminderSentAt")
-                        .HasDatabaseName("IX_PaymentInstallments_OverdueReminderSentAt");
 
                     b.HasIndex("PaymentScheduleId");
 
@@ -677,6 +704,33 @@ namespace LMS.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("PaymentPlanTypes", (string)null);
+                });
+
+            modelBuilder.Entity("LMS.Domain.Entities.PaymentReminderLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("Created")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("PaymentInstallmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("ReminderType")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("SentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PaymentInstallmentId", "ReminderType")
+                        .IsUnique()
+                        .HasDatabaseName("IX_PaymentReminderLogs_Installment_Type");
+
+                    b.ToTable("PaymentReminderLogs", (string)null);
                 });
 
             modelBuilder.Entity("LMS.Domain.Entities.PaymentSchedule", b =>
@@ -948,6 +1002,67 @@ namespace LMS.Infrastructure.Migrations
                     b.ToTable("TeacherReviews");
                 });
 
+            modelBuilder.Entity("LMS.Domain.Entities.Track", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("Created")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Tracks", (string)null);
+                });
+
+            modelBuilder.Entity("LMS.Domain.Entities.TrackCourse", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CourseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("Created")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TrackId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CourseId");
+
+                    b.HasIndex("TrackId", "CourseId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_TrackCourses_TrackId_CourseId");
+
+                    b.HasIndex("TrackId", "Order")
+                        .IsUnique()
+                        .HasDatabaseName("UX_TrackCourses_TrackId_Order");
+
+                    b.ToTable("TrackCourses", (string)null);
+                });
+
             modelBuilder.Entity("LMS.Domain.Entities.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1032,7 +1147,8 @@ namespace LMS.Infrastructure.Migrations
                     b.HasBaseType("LMS.Domain.Entities.User");
 
                     b.HasIndex("Email")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false");
 
                     b.ToTable("Admins", (string)null);
                 });
@@ -1045,7 +1161,8 @@ namespace LMS.Infrastructure.Migrations
                         .HasDatabaseName("IX_Managers_Created");
 
                     b.HasIndex("Email")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false");
 
                     b.ToTable("Managers", (string)null);
                 });
@@ -1077,7 +1194,8 @@ namespace LMS.Infrastructure.Migrations
                         .HasDatabaseName("IX_Students_Created");
 
                     b.HasIndex("Email")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false");
 
                     b.HasIndex("GraduatedAt")
                         .HasDatabaseName("IX_Students_GraduatedAt");
@@ -1099,7 +1217,8 @@ namespace LMS.Infrastructure.Migrations
                         .HasDatabaseName("IX_Teachers_Created");
 
                     b.HasIndex("Email")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("\"IsDeleted\" = false");
 
                     b.ToTable("Teachers", (string)null);
                 });
@@ -1162,10 +1281,17 @@ namespace LMS.Infrastructure.Migrations
 
             modelBuilder.Entity("LMS.Domain.Entities.Group", b =>
                 {
+                    b.HasOne("LMS.Domain.Entities.Course", "Course")
+                        .WithMany("Groups")
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("LMS.Domain.Entities.Faculty", "Faculty")
                         .WithMany("Groups")
                         .HasForeignKey("FacultyId")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Course");
 
                     b.Navigation("Faculty");
                 });
@@ -1319,6 +1445,17 @@ namespace LMS.Infrastructure.Migrations
                     b.Navigation("PaymentSchedule");
                 });
 
+            modelBuilder.Entity("LMS.Domain.Entities.PaymentReminderLog", b =>
+                {
+                    b.HasOne("LMS.Domain.Entities.PaymentInstallment", "PaymentInstallment")
+                        .WithMany()
+                        .HasForeignKey("PaymentInstallmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("PaymentInstallment");
+                });
+
             modelBuilder.Entity("LMS.Domain.Entities.PaymentSchedule", b =>
                 {
                     b.HasOne("LMS.Domain.Entities.User", "CreatedBy")
@@ -1413,6 +1550,25 @@ namespace LMS.Infrastructure.Migrations
                     b.Navigation("Teacher");
                 });
 
+            modelBuilder.Entity("LMS.Domain.Entities.TrackCourse", b =>
+                {
+                    b.HasOne("LMS.Domain.Entities.Course", "Course")
+                        .WithMany("TrackCourses")
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LMS.Domain.Entities.Track", "Track")
+                        .WithMany("Courses")
+                        .HasForeignKey("TrackId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Course");
+
+                    b.Navigation("Track");
+                });
+
             modelBuilder.Entity("TeacherGroups", b =>
                 {
                     b.HasOne("LMS.Domain.Entities.Group", null)
@@ -1436,6 +1592,13 @@ namespace LMS.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Group");
+                });
+
+            modelBuilder.Entity("LMS.Domain.Entities.Course", b =>
+                {
+                    b.Navigation("Groups");
+
+                    b.Navigation("TrackCourses");
                 });
 
             modelBuilder.Entity("LMS.Domain.Entities.Exam", b =>
@@ -1489,6 +1652,11 @@ namespace LMS.Infrastructure.Migrations
             modelBuilder.Entity("LMS.Domain.Entities.SupportTicket", b =>
                 {
                     b.Navigation("Messages");
+                });
+
+            modelBuilder.Entity("LMS.Domain.Entities.Track", b =>
+                {
+                    b.Navigation("Courses");
                 });
 
             modelBuilder.Entity("LMS.Domain.Entities.User", b =>

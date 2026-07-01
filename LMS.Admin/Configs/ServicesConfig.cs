@@ -103,6 +103,16 @@ public static class ServicesConfig
             .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
 
         services
+            .AddHttpClient<CourseApiClient>(client => client.BaseAddress = baseUri)
+            .AddHttpMessageHandler<ApiErrorHandlingHandler>()
+            .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
+
+        services
+            .AddHttpClient<TrackApiClient>(client => client.BaseAddress = baseUri)
+            .AddHttpMessageHandler<ApiErrorHandlingHandler>()
+            .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
+
+        services
             .AddHttpClient<PaymentApiClient>(client => client.BaseAddress = baseUri)
             .AddHttpMessageHandler<ApiErrorHandlingHandler>()
             .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();

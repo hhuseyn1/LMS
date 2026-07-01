@@ -24,11 +24,13 @@ public class Group : BaseEntity
     public bool IsDefault { get; set; }
     public int MaxStudent { get; set; }
     public Guid? FacultyId { get; set; }
+    public Guid? CourseId { get; set; }
 
     public bool IsDeleted { get; set; }
     public DateTime? DeletedAt { get; set; }
 
     public Faculty? Faculty { get; set; }
+    public Course? Course { get; set; }
     public ICollection<Student> Students { get; set; }
     public ICollection<Teacher> Teachers { get; set; }
     public ICollection<Homework> Homeworks { get; set; }

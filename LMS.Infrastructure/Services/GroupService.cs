@@ -26,6 +26,7 @@ public class GroupService(
            .Include(group => group.Students)
            .Include(group => group.Teachers)
            .Include(group => group.Faculty)
+           .Include(group => group.Course)
            .AsNoTracking()
            .ApplyILikeFilter(filterBy, filterValue);
 
@@ -54,6 +55,7 @@ public class GroupService(
             .Include(group => group.Students)
             .Include(group => group.Teachers)
             .Include(group => group.Faculty)
+            .Include(group => group.Course)
             .AsNoTracking()
             .Where(group => group.Id == groupId)
             .Select(group => group.MapToModel())
@@ -67,6 +69,10 @@ public class GroupService(
         var student = await _context.Students
             .Include(student => student.Group!)
             .ThenInclude(group => group.Students)
+            .Include(student => student.Group!)
+            .ThenInclude(group => group.Faculty)
+            .Include(student => student.Group!)
+            .ThenInclude(group => group.Course)
             .FirstOrDefaultAsync(student => student.Id == studentId) ?? throw new UserNotFoundException(studentId);
 
         if (student.GroupId is null || student.Group is null)
@@ -86,6 +92,7 @@ public class GroupService(
             .Include(group => group.Students)
             .Include(group => group.Teachers)
             .Include(group => group.Faculty)
+            .Include(group => group.Course)
             .AsNoTracking()
             .Where(group => group.Teachers.Any(teacher => teacher.Id == teacherId));
 
@@ -107,6 +114,7 @@ public class GroupService(
             .Include(group => group.Students)
             .Include(group => group.Teachers)
             .Include(group => group.Faculty)
+            .Include(group => group.Course)
             .AsNoTracking()
             .Where(group => group.Id == groupId && group.Teachers.Any(teacher => teacher.Id == teacherId))
             .Select(group => group.MapToModel())
@@ -309,8 +317,8 @@ public class GroupService(
 
     public async Task UpdateGroupSettingsAsync(Guid groupId, UpdateGroupSettingsRequest request)
     {
-        if (!request.IsDefault.HasValue && !request.MaxStudent.HasValue && !request.FacultyId.HasValue)
-            throw new ParameterValidationException("At least one of IsDefault, MaxStudent, or FacultyId must be provided.");
+        if (!request.IsDefault.HasValue && !request.MaxStudent.HasValue && !request.FacultyId.HasValue && !request.CourseId.HasValue)
+            throw new ParameterValidationException("At least one of IsDefault, MaxStudent, FacultyId, or CourseId must be provided.");
 
         if (request.MaxStudent.HasValue && request.MaxStudent.Value <= 0)
             throw new ParameterValidationException("MaxStudent must be greater than zero.");
@@ -345,8 +353,11 @@ public class GroupService(
         if (request.MaxStudent.HasValue)
             group.MaxStudent = request.MaxStudent.Value;
 
-        if (request.FacultyId.HasValue)
-            group.FacultyId = request.FacultyId.Value;
+        // Set unconditionally (including null) so "-- No faculty --" / "-- No course --"
+        // actually clear the assignment. Safe because the only caller (the group settings
+        // form) always posts every field on each submit.
+        group.FacultyId = request.FacultyId;
+        group.CourseId = request.CourseId;
 
         await _context.SaveChangesAsync();
     }

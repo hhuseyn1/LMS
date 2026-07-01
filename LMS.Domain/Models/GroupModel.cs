@@ -27,4 +27,10 @@ public class GroupModel
 
     [JsonPropertyName("FacultyName")]
     public string? FacultyName { get; set; }
+
+    [JsonPropertyName("CourseId")]
+    public Guid? CourseId { get; set; }
+
+    [JsonPropertyName("CourseName")]
+    public string? CourseName { get; set; }
 }

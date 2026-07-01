@@ -14,6 +14,8 @@ public static class GroupExtensions
         IsDefault = group.IsDefault,
         MaxStudent = group.MaxStudent,
         FacultyId = group.FacultyId,
-        FacultyName = group.Faculty?.Name
+        FacultyName = group.Faculty?.Name,
+        CourseId = group.CourseId,
+        CourseName = group.Course?.Name
     };
 }

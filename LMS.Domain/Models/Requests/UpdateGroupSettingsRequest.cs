@@ -12,4 +12,7 @@ public class UpdateGroupSettingsRequest
 
     [JsonPropertyName("FacultyId")]
     public Guid? FacultyId { get; set; }
+
+    [JsonPropertyName("CourseId")]
+    public Guid? CourseId { get; set; }
 }

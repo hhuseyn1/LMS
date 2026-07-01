@@ -8,6 +8,7 @@
 @inject GroupScheduleRulesApiClient GroupScheduleApiClient
 @inject RoomApiClient RoomApiClient
 @inject FacultyApiClient FacultyApiClient
+@inject CourseApiClient CourseApiClient
 @inject ToastService Toast
 
 <h3>Group details</h3>
@@ -57,6 +58,8 @@ else
                                       @bind-SettingsMaxStudent="_settingsMaxStudent"
                                       @bind-SettingsFacultyId="_settingsFacultyId"
                                       Faculties="_faculties"
+                                      @bind-SettingsCourseId="_settingsCourseId"
+                                      Courses="_courses"
                                       OnStartEditName="StartEditName"
                                       OnCancelEditName="CancelEditName"
                                       OnSaveName="SaveNameAsync"
@@ -124,6 +127,8 @@ else
     private int _settingsMaxStudent;
     private string? _settingsFacultyId;
     private List<FacultyModel> _faculties = [];
+    private string? _settingsCourseId;
+    private List<CourseModel> _courses = [];
 
     private TeacherModel[] _teachersForSubstitute = [];
     private Guid? _removingTeacherId;
@@ -143,6 +148,7 @@ else
         _studentsDataSource = new StudentTableDataSource(StudentApiClient, GroupId);
         await LoadGroupAsync();
         try { _faculties = (await FacultyApiClient.GetFacultiesAsync()).ToList(); } catch { }
+        try { _courses = (await CourseApiClient.GetCoursesAsync()).ToList(); } catch { }
         await Task.WhenAll(LoadTeachersForSubstituteAsync(), LoadRulesDataAsync());
         await LoadScheduleAsync();
     }
@@ -181,6 +187,7 @@ else
             _settingsIsDefault = group.IsDefault;
             _settingsMaxStudent = group.MaxStudent;
             _settingsFacultyId = group.FacultyId?.ToString();
+            _settingsCourseId = group.CourseId?.ToString();
         }
         catch (Exception ex)
         {
@@ -351,7 +358,8 @@ else
             {
                 IsDefault = _settingsIsDefault,
                 MaxStudent = _settingsMaxStudent,
-                FacultyId = Guid.TryParse(_settingsFacultyId, out var fid) ? fid : null
+                FacultyId = Guid.TryParse(_settingsFacultyId, out var fid) ? fid : null,
+                CourseId = Guid.TryParse(_settingsCourseId, out var cid) ? cid : null
             });
 
             Toast.ShowSuccess("Group settings updated.");

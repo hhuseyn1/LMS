@@ -62,6 +62,18 @@
                     </select>
                 </div>
                 <div class="col-md-4">
+                    <label class="form-label" for="groupCourse">Course</label>
+                    <select id="groupCourse" class="form-select"
+                            @bind:get="SettingsCourseId"
+                            @bind:set="SettingsCourseIdChanged.InvokeAsync">
+                        <option value="">-- No course --</option>
+                        @foreach (var c in Courses)
+                        {
+                            <option value="@c.Id">@c.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4">
                     <button type="button" class="btn btn-primary"
                             @onclick="OnSaveGroupSettings"
                             disabled="@(IsSavingSettings || _maxStudentError is not null)">
@@ -89,6 +101,9 @@
     [Parameter] public string? SettingsFacultyId { get; set; }
     [Parameter] public EventCallback<string?> SettingsFacultyIdChanged { get; set; }
     [Parameter] public List<FacultyModel> Faculties { get; set; } = [];
+    [Parameter] public string? SettingsCourseId { get; set; }
+    [Parameter] public EventCallback<string?> SettingsCourseIdChanged { get; set; }
+    [Parameter] public List<CourseModel> Courses { get; set; } = [];
     [Parameter] public EventCallback OnStartEditName { get; set; }
     [Parameter] public EventCallback OnCancelEditName { get; set; }
     [Parameter] public EventCallback OnSaveName { get; set; }

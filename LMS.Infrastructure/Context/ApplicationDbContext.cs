@@ -17,6 +17,9 @@ public class ApplicationDbContext : DbContext
     public DbSet<Homework> Homeworks { get; set; } = null!;
     public DbSet<Group> Groups { get; set; } = null!;
     public DbSet<Faculty> Faculties { get; set; } = null!;
+    public DbSet<Course> Courses { get; set; } = null!;
+    public DbSet<Track> Tracks { get; set; } = null!;
+    public DbSet<TrackCourse> TrackCourses { get; set; } = null!;
     public DbSet<News> News { get; set; } = null!;
     public DbSet<HomeworkSubmission> HomeworkSubmissions { get; set; } = null!;
     public DbSet<GroupScheduleRule> GroupScheduleRules { get; set; } = null!;
