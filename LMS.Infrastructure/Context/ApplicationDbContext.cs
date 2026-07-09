@@ -20,6 +20,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<Course> Courses { get; set; } = null!;
     public DbSet<Track> Tracks { get; set; } = null!;
     public DbSet<TrackCourse> TrackCourses { get; set; } = null!;
+    public DbSet<StudentTrackEnrollment> StudentTrackEnrollments { get; set; } = null!;
     public DbSet<News> News { get; set; } = null!;
     public DbSet<HomeworkSubmission> HomeworkSubmissions { get; set; } = null!;
     public DbSet<GroupScheduleRule> GroupScheduleRules { get; set; } = null!;

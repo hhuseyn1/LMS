@@ -1,0 +1,203 @@
+@using LMS.Domain.Enums
+@inject StudentTrackApiClient StudentTrackClient
+@inject TrackApiClient TrackClient
+@inject ToastService Toast
+
+<h5>Roadmap</h5>
+<p class="text-muted small">Track enrollments and per-course progress. Course status is derived from the student's latest graded exam in each course.</p>
+
+<div class="d-flex gap-2 align-items-center mb-3">
+    <select class="form-select" style="max-width: 320px;" @bind="_selectedTrackId" disabled="@(_isBusy || _enrollableTracks.Count == 0)">
+        <option value="">-- select a track to enroll --</option>
+        @foreach (var track in _enrollableTracks)
+        {
+            <option value="@track.Id">@track.Name</option>
+        }
+    </select>
+    <button class="btn btn-success" @onclick="EnrollAsync"
+            disabled="@(_isBusy || string.IsNullOrEmpty(_selectedTrackId))">
+        <span class="bi bi-plus-lg me-1"></span> Enroll
+    </button>
+</div>
+
+@if (_isLoading)
+{
+    <div class="text-center py-3">
+        <div class="spinner-border spinner-border-sm text-primary"></div>
+    </div>
+}
+else if (_enrollments.Count == 0)
+{
+    <p class="text-muted mb-0">This student is not enrolled in any track.</p>
+}
+else
+{
+    @foreach (var enrollment in _enrollments)
+    {
+        <div class="card mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <div>
+                    <span class="fw-semibold">@enrollment.TrackName</span>
+                    @if (enrollment.CompletedAt.HasValue)
+                    {
+                        <span class="badge bg-success ms-2">Track completed</span>
+                    }
+                    else if (enrollment.AllCoursesCompleted)
+                    {
+                        <span class="badge bg-success ms-2">All courses complete</span>
+                    }
+                </div>
+                <AuthorizeView Roles="Admin">
+                    <button class="btn btn-sm btn-outline-danger" @onclick="() => UnenrollAsync(enrollment.TrackId)" disabled="@_isBusy">
+                        <span class="bi bi-x-lg me-1"></span> Unenroll
+                    </button>
+                </AuthorizeView>
+            </div>
+            <div class="card-body p-0">
+                @if (enrollment.Courses.Length == 0)
+                {
+                    <p class="text-muted p-3 mb-0">This track has no courses configured.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table mb-0 align-middle">
+                            <thead>
+                                <tr>
+                                    <th style="width: 3rem;">#</th>
+                                    <th>Course</th>
+                                    <th>Status</th>
+                                    <th>Latest grade</th>
+                                    <th>Eligibility</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var course in enrollment.Courses)
+                                {
+                                    <tr>
+                                        <td>@course.Order</td>
+                                        <td>@course.CourseName</td>
+                                        <td><span class="badge @StatusCss(course.Status)">@StatusText(course.Status)</span></td>
+                                        <td>@(course.LatestGrade?.ToString() ?? "—")</td>
+                                        <td>
+                                            @if (course.IsUnlocked)
+                                            {
+                                                <span class="text-success"><span class="bi bi-unlock me-1"></span>Unlocked</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="text-muted"><span class="bi bi-lock me-1"></span>Locked</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+}
+
+@code {
+    [Parameter] public Guid StudentId { get; set; }
+
+    private List<StudentTrackEnrollmentModel> _enrollments = [];
+    private List<TrackModel> _enrollableTracks = [];
+    private string? _selectedTrackId;
+    private bool _isLoading;
+    private bool _isBusy;
+    private Guid _loadedStudentId;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (StudentId != Guid.Empty && StudentId != _loadedStudentId)
+        {
+            _loadedStudentId = StudentId;
+            await LoadAsync();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        _isLoading = true;
+        try
+        {
+            _enrollments = (await StudentTrackClient.GetStudentTracksAsync(StudentId)).ToList();
+
+            var enrolledTrackIds = _enrollments.Select(enrollment => enrollment.TrackId).ToHashSet();
+            var allTracks = await TrackClient.GetTracksAsync();
+            _enrollableTracks = allTracks
+                .Where(track => track.IsActive && !enrolledTrackIds.Contains(track.Id))
+                .ToList();
+
+            _selectedTrackId = null;
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task EnrollAsync()
+    {
+        if (string.IsNullOrEmpty(_selectedTrackId) || !Guid.TryParse(_selectedTrackId, out var trackId))
+            return;
+
+        _isBusy = true;
+        try
+        {
+            await StudentTrackClient.EnrollAsync(StudentId, trackId);
+            Toast.ShowSuccess("Student enrolled in track.");
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private async Task UnenrollAsync(Guid trackId)
+    {
+        _isBusy = true;
+        try
+        {
+            await StudentTrackClient.UnenrollAsync(StudentId, trackId);
+            Toast.ShowSuccess("Student unenrolled from track.");
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isBusy = false;
+        }
+    }
+
+    private static string StatusCss(CourseProgressStatus status) => status switch
+    {
+        CourseProgressStatus.Completed => "bg-success",
+        CourseProgressStatus.Failed => "bg-danger",
+        CourseProgressStatus.InProgress => "bg-info text-dark",
+        _ => "bg-secondary"
+    };
+
+    private static string StatusText(CourseProgressStatus status) => status switch
+    {
+        CourseProgressStatus.Completed => "Completed",
+        CourseProgressStatus.Failed => "Failed",
+        CourseProgressStatus.InProgress => "In progress",
+        _ => "Not started"
+    };
+}

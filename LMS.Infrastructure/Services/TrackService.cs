@@ -121,6 +121,14 @@ public class TrackService(ApplicationDbContext context) : ITrackService
         var track = await _context.Tracks.FirstOrDefaultAsync(track => track.Id == trackId)
             ?? throw new TrackNotFoundException(trackId);
 
+        // The StudentTrackEnrollment -> Track FK is Restrict, so deleting a track with active
+        // enrollments would surface as a raw DbUpdateException (HTTP 500). Guard it with a clean
+        // 400, mirroring the course-in-use guard in CourseService.DeleteAsync.
+        var enrolledCount = await _context.StudentTrackEnrollments.CountAsync(enrollment => enrollment.TrackId == trackId);
+        if (enrolledCount > 0)
+            throw new ParameterValidationException("trackId",
+                $"Cannot delete track: {enrolledCount} student(s) are currently enrolled. Unenroll them first.");
+
         _context.Tracks.Remove(track);
         await _context.SaveChangesAsync();
     }

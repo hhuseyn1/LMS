@@ -4,6 +4,10 @@ public static class AppConstants
 {
     public const int MinMark = 1;
     public const int MaxMark = 12;
+
+    // Minimum passing exam grade on the 1-12 scale; used by track progress derivation.
+    public const int PassMark = 6;
+
     public const int MaxPageSize = 30;
     public const int MaxGroupCapacity = 100;
     public const long MaxPhotoBytes = 5 * 1024 * 1024;

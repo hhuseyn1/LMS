@@ -113,6 +113,11 @@ public static class ServicesConfig
             .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
 
         services
+            .AddHttpClient<StudentTrackApiClient>(client => client.BaseAddress = baseUri)
+            .AddHttpMessageHandler<ApiErrorHandlingHandler>()
+            .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
+
+        services
             .AddHttpClient<PaymentApiClient>(client => client.BaseAddress = baseUri)
             .AddHttpMessageHandler<ApiErrorHandlingHandler>()
             .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();

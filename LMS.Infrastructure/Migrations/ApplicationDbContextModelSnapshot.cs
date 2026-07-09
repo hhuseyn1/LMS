@@ -870,6 +870,38 @@ namespace LMS.Infrastructure.Migrations
                     b.ToTable("StudentComments");
                 });
 
+            modelBuilder.Entity("LMS.Domain.Entities.StudentTrackEnrollment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("Created")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("EnrolledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TrackId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TrackId");
+
+                    b.HasIndex("StudentId", "TrackId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_StudentTrackEnrollments_StudentId_TrackId");
+
+                    b.ToTable("StudentTrackEnrollments", (string)null);
+                });
+
             modelBuilder.Entity("LMS.Domain.Entities.SupportMessage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1510,6 +1542,25 @@ namespace LMS.Infrastructure.Migrations
                     b.Navigation("Student");
 
                     b.Navigation("Teacher");
+                });
+
+            modelBuilder.Entity("LMS.Domain.Entities.StudentTrackEnrollment", b =>
+                {
+                    b.HasOne("LMS.Domain.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("LMS.Domain.Entities.Track", "Track")
+                        .WithMany()
+                        .HasForeignKey("TrackId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Student");
+
+                    b.Navigation("Track");
                 });
 
             modelBuilder.Entity("LMS.Domain.Entities.SupportMessage", b =>

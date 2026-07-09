@@ -150,6 +150,10 @@ else
                 }
                 else if (_activeTab == 4)
                 {
+                    <StudentTab_Roadmap StudentId="StudentId" />
+                }
+                else if (_activeTab == 5)
+                {
                     <StudentTab_Other
                         Student="student"
                         IsGraduating="_isGraduating"
@@ -223,7 +227,7 @@ else
     [Parameter]
     public Guid StudentId { get; set; }
 
-    private static readonly string[] _tabs = ["Info", "Group & Lessons", "Payment", "Exams & Tasks", "Other"];
+    private static readonly string[] _tabs = ["Info", "Group & Lessons", "Payment", "Exams & Tasks", "Roadmap", "Other"];
     private int _activeTab;
 
     private StudentModel? student;

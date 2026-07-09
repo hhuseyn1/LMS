@@ -18,11 +18,13 @@ public class ExamService(
     ApplicationDbContext context,
     IFileStorageService fileStorage,
     IEmailService emailService,
+    ITrackEnrollmentService trackEnrollmentService,
     ILogger<ExamService> logger) : IExamService
 {
     private readonly ApplicationDbContext _context = context;
     private readonly IFileStorageService _fileStorage = fileStorage;
     private readonly IEmailService _emailService = emailService;
+    private readonly ITrackEnrollmentService _trackEnrollmentService = trackEnrollmentService;
     private readonly ILogger<ExamService> _logger = logger;
 
     public async Task<Guid> CreateExamAsync(CreateExamRequest request, Guid createdByUserId)
@@ -157,6 +159,17 @@ public class ExamService(
                 _logger.LogError(ex, "Failed to send exam grade email to {Email} for submission {SubmissionId}. Error: {ErrorMessage}",
                     submission.Student?.Email, submissionId, ex.Message);
             }
+        }
+
+        // Re-evaluate track completion for the graded student. Isolated: a failure here must
+        // never fail the grading operation, which has already been persisted above.
+        try
+        {
+            await _trackEnrollmentService.EvaluateGroupCompletionAsync(submission.StudentId, submission.Exam!.GroupId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to re-evaluate track completion after grading submission {SubmissionId}.", submissionId);
         }
     }
 
