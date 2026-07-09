@@ -123,36 +123,11 @@ public class PaymentService(
             ?? throw new ParameterValidationException("BaseCoursePrice",
                 "No base price found. Set a faculty base price or provide it manually.");
 
-        decimal couponDiscount = 0;
-        string? couponCode = null;
-
-        if (!string.IsNullOrWhiteSpace(request.CouponCode))
-        {
-            var now = DateTime.UtcNow;
-            var coupon = await _context.Coupons.FirstOrDefaultAsync(c =>
-                c.Code == request.CouponCode.ToUpperInvariant()
-                && c.IsActive
-                && (c.ValidFrom == null || c.ValidFrom <= now)
-                && (c.ValidTo == null || c.ValidTo >= now)
-                && (c.MaxUsages == null || c.CurrentUsages < c.MaxUsages))
-                ?? throw new CouponNotFoundException(request.CouponCode);
-
-            couponDiscount = coupon.DiscountPercentage;
-            couponCode = coupon.Code;
-
-            // Atomic conditional increment — closes the read-then-increment race.
-            var updated = await _context.Coupons
-                .Where(c => c.Id == coupon.Id
-                         && (c.MaxUsages == null || c.CurrentUsages < c.MaxUsages))
-                .ExecuteUpdateAsync(s => s.SetProperty(c => c.CurrentUsages, c => c.CurrentUsages + 1));
-
-            if (updated == 0)
-                throw new ParameterValidationException("CouponCode", "Coupon has reached its maximum usage limit.");
-        }
+        var discountPct = request.DiscountPercentage ?? 0;
 
         var planDiscountMultiplier = 1m - plan.DiscountPercentage / 100m;
-        var couponDiscountMultiplier = 1m - couponDiscount / 100m;
-        var discountedTotal = basePrice * planDiscountMultiplier * couponDiscountMultiplier;
+        var discountMultiplier = 1m - discountPct / 100m;
+        var discountedTotal = basePrice * planDiscountMultiplier * discountMultiplier;
 
         var effectiveDuration = request.OverrideDurationMonths ?? plan.TotalDurationMonths;
 
@@ -170,8 +145,7 @@ public class PaymentService(
             Created = DateTime.UtcNow,
             PaymentPlanTypeId = plan.Id,
             BaseCoursePrice = basePrice,
-            CouponDiscountPct = couponDiscount > 0 ? couponDiscount : null,
-            CouponCode = couponCode,
+            CouponDiscountPct = discountPct > 0 ? discountPct : null,
             Installments = installments
         };
 

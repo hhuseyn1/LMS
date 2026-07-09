@@ -128,11 +128,6 @@ public static class ServicesConfig
             .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
 
         services
-            .AddHttpClient<CouponApiClient>(client => client.BaseAddress = baseUri)
-            .AddHttpMessageHandler<ApiErrorHandlingHandler>()
-            .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
-
-        services
             .AddHttpClient<AcademicLeaveApiClient>(client => client.BaseAddress = baseUri)
             .AddHttpMessageHandler<ApiErrorHandlingHandler>()
             .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();

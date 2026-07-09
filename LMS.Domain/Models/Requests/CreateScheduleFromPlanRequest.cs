@@ -6,6 +6,6 @@ public class CreateScheduleFromPlanRequest
     public decimal? BaseCoursePrice { get; set; }
     public DateOnly StartDate { get; set; }
     public int? OverrideDurationMonths { get; set; }
-    public string? CouponCode { get; set; }
+    public decimal? DiscountPercentage { get; set; }
     public string? Description { get; set; }
 }

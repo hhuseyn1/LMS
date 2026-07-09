@@ -8,7 +8,6 @@
 @inject AuthenticationApiClient AuthApiClient
 @inject PaymentApiClient PaymentClient
 @inject PaymentPlanTypeApiClient PlanTypeClient
-@inject CouponApiClient CouponClient
 @inject AcademicLeaveApiClient LeaveClient
 @inject StudentCommentApiClient CommentClient
 @inject ToastService Toast
@@ -108,13 +107,9 @@ else
                         PlanStartDate="_planStartDate"
                         PlanStartDateChanged="v => { _planStartDate = v; }"
                         @bind-OverrideDurationMonths="_overrideDurationMonths"
-                        @bind-PlanCouponCode="_planCouponCode"
+                        @bind-PlanDiscountPercentage="_planDiscountPercentage"
                         @bind-PlanDescription="_planDescription"
                         IsSavingPlanSchedule="_isSavingPlanSchedule"
-                        IsValidatingCoupon="_isValidatingCoupon"
-                        CouponValidated="_couponValidated"
-                        CouponError="_couponError"
-                        AppliedCoupon="_appliedCoupon"
                         PlanPreviewInstallments="_planPreviewInstallments"
                         PlanPreviewDiscount="_planPreviewDiscount"
                         ShowPlanSchedule="_showPlanSchedule"
@@ -127,7 +122,6 @@ else
                         PaymentSchedules="_paymentSchedules"
                         OnOpenPlanScheduleForm="OpenPlanScheduleForm"
                         OnToggleManualForm="ToggleManualForm"
-                        OnValidateCoupon="ValidateCouponAsync"
                         OnUpdatePlanPreview="UpdatePlanPreview"
                         OnSavePlanSchedule="SavePlanScheduleAsync"
                         OnCancelPlanSchedule="CancelPlanSchedule"
@@ -716,13 +710,9 @@ else
     private decimal? _planBasePrice;
     private DateTime _planStartDate = DateTime.Today;
     private int? _overrideDurationMonths;
-    private string? _planCouponCode;
+    private decimal? _planDiscountPercentage;
     private string? _planDescription;
     private bool _isSavingPlanSchedule;
-    private bool _isValidatingCoupon;
-    private bool? _couponValidated;
-    private string? _couponError;
-    private CouponModel? _appliedCoupon;
     private List<PreviewInstallment> _planPreviewInstallments = [];
     private decimal _planPreviewDiscount;
 
@@ -782,11 +772,9 @@ else
         if (effectiveDuration <= 0) return;
 
         var planDiscountMultiplier = 1m - plan.DiscountPercentage / 100m;
-        var couponMultiplier = _couponValidated == true && _appliedCoupon is not null
-            ? 1m - _appliedCoupon.DiscountPercentage / 100m
-            : 1m;
+        var discountMultiplier = 1m - (_planDiscountPercentage ?? 0) / 100m;
 
-        var discountedTotal = basePrice.Value * planDiscountMultiplier * couponMultiplier;
+        var discountedTotal = basePrice.Value * planDiscountMultiplier * discountMultiplier;
         _planPreviewDiscount = basePrice.Value - discountedTotal;
 
         var startDate = DateOnly.FromDateTime(_planStartDate);
@@ -816,38 +804,6 @@ else
         return $"{unit} {num}/{total}";
     }
 
-    private async Task ValidateCouponAsync()
-    {
-        if (string.IsNullOrWhiteSpace(_planCouponCode))
-        {
-            _couponValidated = null;
-            _appliedCoupon = null;
-            UpdatePlanPreview();
-            return;
-        }
-
-        _isValidatingCoupon = true;
-        _couponValidated = null;
-        _appliedCoupon = null;
-        _couponError = null;
-
-        try
-        {
-            _appliedCoupon = await CouponClient.ValidateAsync(_planCouponCode.Trim());
-            _couponValidated = true;
-        }
-        catch (Exception ex)
-        {
-            _couponValidated = false;
-            _couponError = ex.Message;
-        }
-        finally
-        {
-            _isValidatingCoupon = false;
-            UpdatePlanPreview();
-        }
-    }
-
     private async Task SavePlanScheduleAsync()
     {
         if (string.IsNullOrEmpty(_planId)) return;
@@ -861,7 +817,7 @@ else
                 BaseCoursePrice = _planBasePrice,
                 StartDate = DateOnly.FromDateTime(_planStartDate),
                 OverrideDurationMonths = _overrideDurationMonths,
-                CouponCode = _couponValidated == true ? _planCouponCode?.Trim() : null,
+                DiscountPercentage = _planDiscountPercentage,
                 Description = _planDescription
             };
 
@@ -873,10 +829,8 @@ else
             _planBasePrice = null;
             _planStartDate = DateTime.Today;
             _overrideDurationMonths = null;
-            _planCouponCode = null;
+            _planDiscountPercentage = null;
             _planDescription = null;
-            _couponValidated = null;
-            _appliedCoupon = null;
             _planPreviewInstallments.Clear();
 
             await LoadSchedulesAsync();

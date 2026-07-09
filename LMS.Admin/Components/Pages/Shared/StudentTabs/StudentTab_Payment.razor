@@ -73,29 +73,11 @@
                            placeholder="@(SelectedPlan?.TotalDurationMonths.ToString() ?? "e.g. 12")" />
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label">Coupon code</label>
-                    <div class="input-group">
-                        <input class="form-control text-uppercase"
-                               @bind:get="PlanCouponCode" @bind:set="PlanCouponCodeChanged.InvokeAsync"
-                               placeholder="SUMMER25" />
-                        <button class="btn btn-outline-secondary" type="button" @onclick="OnValidateCoupon" disabled="@IsValidatingCoupon">
-                            @if (IsValidatingCoupon) { <span class="spinner-border spinner-border-sm"></span> }
-                            else { <span>Validate</span> }
-                        </button>
-                    </div>
-                    @if (CouponValidated is true)
-                    {
-                        <div class="text-success small mt-1">
-                            <span class="bi bi-check-circle me-1"></span>
-                            Coupon applied: @AppliedCoupon?.DiscountPercentage.ToString("0.##")% additional discount
-                        </div>
-                    }
-                    else if (CouponValidated is false)
-                    {
-                        <div class="text-danger small mt-1">
-                            <span class="bi bi-x-circle me-1"></span>@CouponError
-                        </div>
-                    }
+                    <label class="form-label">Discount %</label>
+                    <input type="number" class="form-control"
+                           @bind:get="PlanDiscountPercentage" @bind:set="SetPlanDiscountPercentageAsync"
+                           min="0" max="100" step="0.01"
+                           placeholder="0" />
                 </div>
                 <div class="col-12">
                     <label class="form-label">Description</label>
@@ -284,15 +266,11 @@ else
     [Parameter] public EventCallback<DateTime> PlanStartDateChanged { get; set; }
     [Parameter] public int? OverrideDurationMonths { get; set; }
     [Parameter] public EventCallback<int?> OverrideDurationMonthsChanged { get; set; }
-    [Parameter] public string? PlanCouponCode { get; set; }
-    [Parameter] public EventCallback<string?> PlanCouponCodeChanged { get; set; }
+    [Parameter] public decimal? PlanDiscountPercentage { get; set; }
+    [Parameter] public EventCallback<decimal?> PlanDiscountPercentageChanged { get; set; }
     [Parameter] public string? PlanDescription { get; set; }
     [Parameter] public EventCallback<string?> PlanDescriptionChanged { get; set; }
     [Parameter] public bool IsSavingPlanSchedule { get; set; }
-    [Parameter] public bool IsValidatingCoupon { get; set; }
-    [Parameter] public bool? CouponValidated { get; set; }
-    [Parameter] public string? CouponError { get; set; }
-    [Parameter] public CouponModel? AppliedCoupon { get; set; }
     [Parameter] public List<PreviewInstallment> PlanPreviewInstallments { get; set; } = [];
     [Parameter] public decimal PlanPreviewDiscount { get; set; }
     [Parameter] public bool ShowPlanSchedule { get; set; }
@@ -306,7 +284,6 @@ else
     [Parameter] public List<PaymentScheduleModel> PaymentSchedules { get; set; } = [];
     [Parameter] public EventCallback OnOpenPlanScheduleForm { get; set; }
     [Parameter] public EventCallback OnToggleManualForm { get; set; }
-    [Parameter] public EventCallback OnValidateCoupon { get; set; }
     [Parameter] public EventCallback OnSavePlanSchedule { get; set; }
     [Parameter] public EventCallback OnCancelPlanSchedule { get; set; }
     [Parameter] public EventCallback OnAddInstallmentRow { get; set; }
@@ -336,6 +313,12 @@ else
     private async Task SetOverrideDurationMonthsAsync(int? v)
     {
         await OverrideDurationMonthsChanged.InvokeAsync(v);
+        await OnUpdatePlanPreview.InvokeAsync();
+    }
+
+    private async Task SetPlanDiscountPercentageAsync(decimal? v)
+    {
+        await PlanDiscountPercentageChanged.InvokeAsync(v);
         await OnUpdatePlanPreview.InvokeAsync();
     }
 

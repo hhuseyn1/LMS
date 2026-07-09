@@ -30,7 +30,6 @@ public static class ServicesConfig
         services.AddScoped<IExamService, ExamService>();
         services.AddScoped<IPaymentService, PaymentService>();
         services.AddScoped<IPaymentPlanTypeService, PaymentPlanTypeService>();
-        services.AddScoped<ICouponService, CouponService>();
         services.AddScoped<IAcademicLeaveService, AcademicLeaveService>();
         services.AddScoped<IStudentCommentService, StudentCommentService>();
         services.AddScoped<ITeacherReviewService, TeacherReviewService>();
