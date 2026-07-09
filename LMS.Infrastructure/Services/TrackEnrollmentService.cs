@@ -22,8 +22,28 @@ public class TrackEnrollmentService(
 
     public async Task EnrollAsync(Guid studentId, Guid trackId)
     {
-        if (!await _context.Students.AnyAsync(student => student.Id == studentId))
-            throw new StudentNotFoundException(studentId);
+        // Projection over the status fields. The !IsDeleted global query filter applies, so a
+        // soft-deleted (or nonexistent) student yields null -> 404.
+        var student = await _context.Students
+            .Where(dbStudent => dbStudent.Id == studentId)
+            .Select(dbStudent => new
+            {
+                dbStudent.GraduatedAt,
+                dbStudent.IsFrozen,
+                dbStudent.IsOnAcademicLeave,
+                dbStudent.Disabled
+            })
+            .FirstOrDefaultAsync()
+            ?? throw new StudentNotFoundException(studentId);
+
+        if (student.GraduatedAt is not null)
+            throw new ParameterValidationException("studentId", "Cannot enroll a graduated student.");
+        if (student.IsFrozen)
+            throw new ParameterValidationException("studentId", "Cannot enroll a frozen student.");
+        if (student.IsOnAcademicLeave)
+            throw new ParameterValidationException("studentId", "Cannot enroll a student on academic leave.");
+        if (student.Disabled is not null)
+            throw new ParameterValidationException("studentId", "Cannot enroll a disabled student.");
 
         var track = await _context.Tracks
             .AsNoTracking()
@@ -49,8 +69,19 @@ public class TrackEnrollmentService(
         await _context.SaveChangesAsync();
 
         // A student may already satisfy every course at enroll time (e.g. re-enrolled after
-        // completing the courses elsewhere) — reconcile completion immediately.
-        await EvaluateTrackCompletionAsync(studentId, trackId);
+        // completing the courses elsewhere) — reconcile completion immediately. Isolated: the
+        // enrollment is already committed above and must never fail because of a completion
+        // evaluation error.
+        try
+        {
+            await EvaluateTrackCompletionAsync(studentId, trackId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex,
+                "Enrolled student {StudentId} in track {TrackId}, but completion evaluation failed.",
+                studentId, trackId);
+        }
     }
 
     public async Task UnenrollAsync(Guid studentId, Guid trackId)
@@ -65,6 +96,11 @@ public class TrackEnrollmentService(
 
     public async Task<StudentTrackEnrollmentModel[]> GetStudentTracksAsync(Guid studentId)
     {
+        // Unknown or soft-deleted student -> 404 (default query filter applies) rather than an
+        // empty list. The self endpoint passes a JWT-derived id, so the student always exists.
+        if (!await _context.Students.AnyAsync(student => student.Id == studentId))
+            throw new StudentNotFoundException(studentId);
+
         // Query 1: the student's enrollments with their track names.
         var enrollments = await _context.StudentTrackEnrollments
             .AsNoTracking()
@@ -142,6 +178,10 @@ public class TrackEnrollmentService(
         if (!await IsTrackFullyCompletedAsync(studentId, trackId, cancellationToken))
             return;
 
+        // CompletedAt is an immutable audit stamp: it records WHEN the enrollment first reached
+        // full completion and is intentionally never cleared. A later regrade-below-pass or
+        // submission reset lowers the live-derived AllCoursesCompleted, but does not revoke the
+        // recorded completion (mirroring one-way graduation). See StudentTrackEnrollmentModel.
         enrollment.CompletedAt = DateTime.UtcNow;
         await _context.SaveChangesAsync(cancellationToken);
 
@@ -184,7 +224,19 @@ public class TrackEnrollmentService(
             .ToListAsync(cancellationToken);
 
         foreach (var trackId in trackIds)
-            await EvaluateTrackCompletionAsync(studentId, trackId, cancellationToken);
+        {
+            // Isolate each track: a failure evaluating one enrollment must not skip the others.
+            try
+            {
+                await EvaluateTrackCompletionAsync(studentId, trackId, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex,
+                    "Failed to evaluate completion for student {StudentId} track {TrackId} after grading.",
+                    studentId, trackId);
+            }
+        }
     }
 
     private async Task<bool> IsTrackFullyCompletedAsync(Guid studentId, Guid trackId, CancellationToken cancellationToken)
