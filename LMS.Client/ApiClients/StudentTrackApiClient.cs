@@ -31,6 +31,22 @@ public class StudentTrackApiClient
             ?? throw new ApiRequestException("Failed to parse response data.");
     }
 
+    // Self-scoped roadmap for the logged-in student (student id resolved server-side from
+    // the JWT). Used by the student-facing Roadmap page.
+    public async Task<StudentTrackEnrollmentModel[]> GetMyTracksAsync()
+    {
+        var response = await _http.GetAsync("/Api/V1.0/Students/Me/Tracks");
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions);
+            throw new ApiRequestException(error?.Message);
+        }
+
+        return await response.Content.ReadFromJsonAsync<StudentTrackEnrollmentModel[]>(_serializerOptions)
+            ?? throw new ApiRequestException("Failed to parse response data.");
+    }
+
     public async Task EnrollAsync(Guid studentId, Guid trackId)
     {
         var response = await _http.PostAsync($"/Api/V1.0/Students/{studentId}/Tracks/{trackId}:Enroll", null);
