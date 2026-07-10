@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace LMS.Client.Services;
+namespace LMS.Admin.Services;
 
 // DISABLED — intentionally not registered on any API client.
 //

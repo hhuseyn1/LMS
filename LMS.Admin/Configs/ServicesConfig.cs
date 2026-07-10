@@ -2,7 +2,7 @@ using LMS.Admin.Services;
 using LMS.Admin.Settings;
 using LMS.Domain.Exceptions;
 using LMS.Domain.Interfaces;
-using LMS.Client.ApiClients;
+using LMS.Admin.ApiClients;
 using Microsoft.AspNetCore.Components.Authorization;
 
 namespace LMS.Admin.Configs;

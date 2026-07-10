@@ -1,26 +1,27 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using LMS.Admin.Services;
 using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
 using LMS.Domain.Models.Responses;
 
-namespace LMS.Client.ApiClients;
+namespace LMS.Admin.ApiClients;
 
-public class TrackApiClient
+public class PaymentPlanTypeApiClient
 {
     private readonly HttpClient _http;
     private readonly JsonSerializerOptions _serializerOptions;
 
-    public TrackApiClient(HttpClient http)
+    public PaymentPlanTypeApiClient(HttpClient http)
     {
         _http = http;
         _serializerOptions = new JsonSerializerOptions();
     }
 
-    public async Task<TrackModel[]> GetTracksAsync()
+    public async Task<PaymentPlanTypeModel[]> GetAllAsync()
     {
-        var response = await _http.GetAsync("/Api/V1.0/Tracks");
+        var response = await _http.GetAsync("/Api/V1.0/PaymentPlanTypes");
 
         if (!response.IsSuccessStatusCode)
         {
@@ -28,13 +29,13 @@ public class TrackApiClient
             throw new ApiRequestException(error?.Message);
         }
 
-        return await response.Content.ReadFromJsonAsync<TrackModel[]>(_serializerOptions)
+        return await response.Content.ReadFromJsonAsync<PaymentPlanTypeModel[]>(_serializerOptions)
             ?? throw new ApiRequestException("Failed to parse response data.");
     }
 
-    public async Task<TrackModel> GetTrackByIdAsync(Guid trackId)
+    public async Task<PaymentPlanTypeModel> CreateAsync(CreatePaymentPlanTypeRequest request)
     {
-        var response = await _http.GetAsync($"/Api/V1.0/Tracks/{trackId}");
+        var response = await _http.PostAsJsonAsync("/Api/V1.0/PaymentPlanTypes", request);
 
         if (!response.IsSuccessStatusCode)
         {
@@ -42,35 +43,27 @@ public class TrackApiClient
             throw new ApiRequestException(error?.Message);
         }
 
-        return await response.Content.ReadFromJsonAsync<TrackModel>(_serializerOptions)
+        return await response.Content.ReadFromJsonAsync<PaymentPlanTypeModel>(_serializerOptions)
             ?? throw new ApiRequestException("Failed to parse response data.");
     }
 
-    public async Task CreateTrackAsync(CreateTrackRequest request)
+    public async Task<PaymentPlanTypeModel> UpdateAsync(Guid id, UpdatePaymentPlanTypeRequest request)
     {
-        var response = await _http.PostAsJsonAsync("/Api/V1.0/Tracks", request, _serializerOptions);
+        var response = await _http.PutAsJsonAsync($"/Api/V1.0/PaymentPlanTypes/{id}", request);
 
         if (!response.IsSuccessStatusCode)
         {
             var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions);
             throw new ApiRequestException(error?.Message);
         }
+
+        return await response.Content.ReadFromJsonAsync<PaymentPlanTypeModel>(_serializerOptions)
+            ?? throw new ApiRequestException("Failed to parse response data.");
     }
 
-    public async Task UpdateTrackAsync(Guid trackId, UpdateTrackRequest request)
+    public async Task DeleteAsync(Guid id)
     {
-        var response = await _http.PutAsJsonAsync($"/Api/V1.0/Tracks/{trackId}", request, _serializerOptions);
-
-        if (!response.IsSuccessStatusCode)
-        {
-            var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions);
-            throw new ApiRequestException(error?.Message);
-        }
-    }
-
-    public async Task DeleteTrackAsync(Guid trackId)
-    {
-        var response = await _http.DeleteAsync($"/Api/V1.0/Tracks/{trackId}");
+        var response = await _http.DeleteAsync($"/Api/V1.0/PaymentPlanTypes/{id}");
 
         if (!response.IsSuccessStatusCode)
         {

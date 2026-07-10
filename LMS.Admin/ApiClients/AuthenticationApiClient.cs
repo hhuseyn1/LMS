@@ -5,7 +5,7 @@ using LMS.Domain.Models.Responses;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 
-namespace LMS.Client.ApiClients;
+namespace LMS.Admin.ApiClients;
 
 public class AuthenticationApiClient(HttpClient http, ITokenProvider tokenProvider)
 {

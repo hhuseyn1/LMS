@@ -1,5 +1,5 @@
 using LMS.Domain.Models.Requests;
-using LMS.Client.ApiClients;
+using LMS.Admin.ApiClients;
 using Microsoft.AspNetCore.Components.Authorization;
 using System.Security.Claims;
 

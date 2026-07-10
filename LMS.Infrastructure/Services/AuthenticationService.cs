@@ -20,7 +20,6 @@ namespace LMS.Infrastructure.Services;
 public class AuthenticationService(
     ApplicationDbContext context,
     IOptions<AuthenticationSettings> authOptions,
-    IStudentService studentService,
     IPasswordService passwordService,
     IDistributedCache cache) : IAuthenticationService
 {

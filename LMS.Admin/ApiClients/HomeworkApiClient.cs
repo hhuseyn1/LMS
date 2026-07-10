@@ -1,4 +1,4 @@
-using LMS.Client.Services;
+using LMS.Admin.Services;
 using LMS.Domain.Enums;
 using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
@@ -8,7 +8,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 
-namespace LMS.Client.ApiClients;
+namespace LMS.Admin.ApiClients;
 
 public class HomeworkApiClient
 {

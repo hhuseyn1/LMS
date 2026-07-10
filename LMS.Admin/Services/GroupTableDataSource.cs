@@ -1,5 +1,5 @@
 ﻿using LMS.Admin.Models;
-using LMS.Client.ApiClients;
+using LMS.Admin.ApiClients;
 
 namespace LMS.Admin.Services;
 

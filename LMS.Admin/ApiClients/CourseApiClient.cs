@@ -1,27 +1,26 @@
 using System.Net.Http.Json;
 using System.Text.Json;
-using LMS.Client.Services;
 using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
 using LMS.Domain.Models.Responses;
 
-namespace LMS.Client.ApiClients;
+namespace LMS.Admin.ApiClients;
 
-public class FacultyApiClient
+public class CourseApiClient
 {
     private readonly HttpClient _http;
     private readonly JsonSerializerOptions _serializerOptions;
 
-    public FacultyApiClient(HttpClient http)
+    public CourseApiClient(HttpClient http)
     {
         _http = http;
         _serializerOptions = new JsonSerializerOptions();
     }
 
-    public async Task<FacultyModel[]> GetFacultiesAsync()
+    public async Task<CourseModel[]> GetCoursesAsync()
     {
-        var response = await _http.GetAsync("/Api/V1.0/Faculties");
+        var response = await _http.GetAsync("/Api/V1.0/Courses");
 
         if (!response.IsSuccessStatusCode)
         {
@@ -29,13 +28,13 @@ public class FacultyApiClient
             throw new ApiRequestException(error?.Message);
         }
 
-        return await response.Content.ReadFromJsonAsync<FacultyModel[]>(_serializerOptions)
+        return await response.Content.ReadFromJsonAsync<CourseModel[]>(_serializerOptions)
             ?? throw new ApiRequestException("Failed to parse response data.");
     }
 
-    public async Task<FacultyModel> GetFacultyByIdAsync(Guid facultyId)
+    public async Task<CourseModel> GetCourseByIdAsync(Guid courseId)
     {
-        var response = await _http.GetAsync($"/Api/V1.0/Faculties/{facultyId}");
+        var response = await _http.GetAsync($"/Api/V1.0/Courses/{courseId}");
 
         if (!response.IsSuccessStatusCode)
         {
@@ -43,13 +42,13 @@ public class FacultyApiClient
             throw new ApiRequestException(error?.Message);
         }
 
-        return await response.Content.ReadFromJsonAsync<FacultyModel>(_serializerOptions)
+        return await response.Content.ReadFromJsonAsync<CourseModel>(_serializerOptions)
             ?? throw new ApiRequestException("Failed to parse response data.");
     }
 
-    public async Task CreateFacultyAsync(CreateFacultyRequest request)
+    public async Task CreateCourseAsync(CreateCourseRequest request)
     {
-        var response = await _http.PostAsJsonAsync("/Api/V1.0/Faculties", request, _serializerOptions);
+        var response = await _http.PostAsJsonAsync("/Api/V1.0/Courses", request, _serializerOptions);
 
         if (!response.IsSuccessStatusCode)
         {
@@ -58,9 +57,9 @@ public class FacultyApiClient
         }
     }
 
-    public async Task UpdateFacultyAsync(Guid facultyId, UpdateFacultyRequest request)
+    public async Task UpdateCourseAsync(Guid courseId, UpdateCourseRequest request)
     {
-        var response = await _http.PutAsJsonAsync($"/Api/V1.0/Faculties/{facultyId}", request, _serializerOptions);
+        var response = await _http.PutAsJsonAsync($"/Api/V1.0/Courses/{courseId}", request, _serializerOptions);
 
         if (!response.IsSuccessStatusCode)
         {
@@ -69,9 +68,9 @@ public class FacultyApiClient
         }
     }
 
-    public async Task DeleteFacultyAsync(Guid facultyId)
+    public async Task DeleteCourseAsync(Guid courseId)
     {
-        var response = await _http.DeleteAsync($"/Api/V1.0/Faculties/{facultyId}");
+        var response = await _http.DeleteAsync($"/Api/V1.0/Courses/{courseId}");
 
         if (!response.IsSuccessStatusCode)
         {

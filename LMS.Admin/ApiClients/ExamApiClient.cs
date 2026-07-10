@@ -2,13 +2,13 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
-using LMS.Client.Services;
+using LMS.Admin.Services;
 using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
 using LMS.Domain.Models.Responses;
 
-namespace LMS.Client.ApiClients;
+namespace LMS.Admin.ApiClients;
 
 public class ExamApiClient
 {

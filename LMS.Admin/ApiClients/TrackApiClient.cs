@@ -5,22 +5,22 @@ using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
 using LMS.Domain.Models.Responses;
 
-namespace LMS.Client.ApiClients;
+namespace LMS.Admin.ApiClients;
 
-public class CourseApiClient
+public class TrackApiClient
 {
     private readonly HttpClient _http;
     private readonly JsonSerializerOptions _serializerOptions;
 
-    public CourseApiClient(HttpClient http)
+    public TrackApiClient(HttpClient http)
     {
         _http = http;
         _serializerOptions = new JsonSerializerOptions();
     }
 
-    public async Task<CourseModel[]> GetCoursesAsync()
+    public async Task<TrackModel[]> GetTracksAsync()
     {
-        var response = await _http.GetAsync("/Api/V1.0/Courses");
+        var response = await _http.GetAsync("/Api/V1.0/Tracks");
 
         if (!response.IsSuccessStatusCode)
         {
@@ -28,13 +28,13 @@ public class CourseApiClient
             throw new ApiRequestException(error?.Message);
         }
 
-        return await response.Content.ReadFromJsonAsync<CourseModel[]>(_serializerOptions)
+        return await response.Content.ReadFromJsonAsync<TrackModel[]>(_serializerOptions)
             ?? throw new ApiRequestException("Failed to parse response data.");
     }
 
-    public async Task<CourseModel> GetCourseByIdAsync(Guid courseId)
+    public async Task<TrackModel> GetTrackByIdAsync(Guid trackId)
     {
-        var response = await _http.GetAsync($"/Api/V1.0/Courses/{courseId}");
+        var response = await _http.GetAsync($"/Api/V1.0/Tracks/{trackId}");
 
         if (!response.IsSuccessStatusCode)
         {
@@ -42,13 +42,13 @@ public class CourseApiClient
             throw new ApiRequestException(error?.Message);
         }
 
-        return await response.Content.ReadFromJsonAsync<CourseModel>(_serializerOptions)
+        return await response.Content.ReadFromJsonAsync<TrackModel>(_serializerOptions)
             ?? throw new ApiRequestException("Failed to parse response data.");
     }
 
-    public async Task CreateCourseAsync(CreateCourseRequest request)
+    public async Task CreateTrackAsync(CreateTrackRequest request)
     {
-        var response = await _http.PostAsJsonAsync("/Api/V1.0/Courses", request, _serializerOptions);
+        var response = await _http.PostAsJsonAsync("/Api/V1.0/Tracks", request, _serializerOptions);
 
         if (!response.IsSuccessStatusCode)
         {
@@ -57,9 +57,9 @@ public class CourseApiClient
         }
     }
 
-    public async Task UpdateCourseAsync(Guid courseId, UpdateCourseRequest request)
+    public async Task UpdateTrackAsync(Guid trackId, UpdateTrackRequest request)
     {
-        var response = await _http.PutAsJsonAsync($"/Api/V1.0/Courses/{courseId}", request, _serializerOptions);
+        var response = await _http.PutAsJsonAsync($"/Api/V1.0/Tracks/{trackId}", request, _serializerOptions);
 
         if (!response.IsSuccessStatusCode)
         {
@@ -68,9 +68,9 @@ public class CourseApiClient
         }
     }
 
-    public async Task DeleteCourseAsync(Guid courseId)
+    public async Task DeleteTrackAsync(Guid trackId)
     {
-        var response = await _http.DeleteAsync($"/Api/V1.0/Courses/{courseId}");
+        var response = await _http.DeleteAsync($"/Api/V1.0/Tracks/{trackId}");
 
         if (!response.IsSuccessStatusCode)
         {

@@ -23,7 +23,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\LMS.Application\LMS.Application.csproj" />
-    <ProjectReference Include="..\LMS.Client\LMS.Client.csproj" />
     <ProjectReference Include="..\LMS.Domain\LMS.Domain.csproj" />
   </ItemGroup>
 

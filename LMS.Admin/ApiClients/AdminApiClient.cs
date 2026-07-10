@@ -3,7 +3,7 @@ using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
 using LMS.Domain.Models.Responses;
 
-namespace LMS.Client.ApiClients;
+namespace LMS.Admin.ApiClients;
 
 public class AdminApiClient(HttpClient http)
 {

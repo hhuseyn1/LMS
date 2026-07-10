@@ -6,7 +6,6 @@ on:
       - master
     paths:
       - 'LMS.Admin/**'
-      - 'LMS.Client/**'
       - 'LMS.Application/**'
       - 'LMS.Domain/**'
       - '.github/workflows/deploy-frontend.yml'
