@@ -29,6 +29,11 @@ public class PaymentsController(IPaymentService paymentService, ILogger<Payments
     public async Task<PaymentScheduleModel> CreateScheduleFromPlanAsync(Guid studentId, [FromBody] CreateScheduleFromPlanRequest request)
         => await _paymentService.CreateScheduleFromPlanAsync(studentId, request, GetUserId());
 
+    [HttpPost("Students/{studentId:guid}/Schedules/{scheduleId:guid}:SwitchPlan")]
+    [Authorize(Roles = "Admin")]
+    public async Task<PaymentScheduleModel> SwitchPaymentPlanAsync(Guid studentId, Guid scheduleId, [FromBody] SwitchPaymentPlanRequest request)
+        => await _paymentService.SwitchPaymentPlanAsync(studentId, scheduleId, request, GetUserId());
+
     [HttpDelete("Schedules/{scheduleId:guid}")]
     [Authorize(Roles = "Admin,Manager")]
     public async Task DeleteScheduleAsync(Guid scheduleId)

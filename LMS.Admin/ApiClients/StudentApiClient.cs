@@ -313,6 +313,52 @@ public class StudentApiClient
         }
     }
 
+    public async Task<GroupHistoryItemModel[]> GetGroupHistoryAsync(Guid studentId)
+    {
+        var uri = $"/Api/V1.0/Students/{studentId}/GroupHistory";
+
+        var response = await _http.GetAsync(uri);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions);
+            throw new ApiRequestException(error?.Message);
+        }
+
+        return await response.Content.ReadFromJsonAsync<GroupHistoryItemModel[]>(_serializerOptions)
+            ?? throw new ApiRequestException("Failed to parse response data.");
+    }
+
+    public async Task<GraduationSnapshotModel?> GetGraduationSnapshotAsync(Guid studentId)
+    {
+        var uri = $"/Api/V1.0/Students/{studentId}/GraduationSnapshot";
+        return await GetGraduationSnapshotCoreAsync(uri);
+    }
+
+    public async Task<GraduationSnapshotModel?> GetMyGraduationSnapshotAsync()
+    {
+        return await GetGraduationSnapshotCoreAsync("/Api/V1.0/Students/Me/GraduationSnapshot");
+    }
+
+    // A 404 means the student has not graduated yet — a normal "no certificate" state, so it is
+    // surfaced as null rather than an exception.
+    private async Task<GraduationSnapshotModel?> GetGraduationSnapshotCoreAsync(string uri)
+    {
+        var response = await _http.GetAsync(uri);
+
+        if (response.StatusCode == HttpStatusCode.NotFound)
+            return null;
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions);
+            throw new ApiRequestException(error?.Message);
+        }
+
+        return await response.Content.ReadFromJsonAsync<GraduationSnapshotModel>(_serializerOptions)
+            ?? throw new ApiRequestException("Failed to parse response data.");
+    }
+
     public async Task<byte[]> DownloadTranscriptAsync(Guid studentId)
     {
         var uri = $"/Api/V1.0/Students/{studentId}/Transcript.pdf";

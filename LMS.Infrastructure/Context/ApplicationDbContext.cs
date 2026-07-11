@@ -37,6 +37,9 @@ public class ApplicationDbContext : DbContext
     public DbSet<PaymentPlanType> PaymentPlanTypes { get; set; } = null!;
     public DbSet<AcademicLeave> AcademicLeaves { get; set; } = null!;
     public DbSet<StudentComment> StudentComments { get; set; } = null!;
+    public DbSet<StudentGroupHistory> StudentGroupHistories { get; set; } = null!;
+    public DbSet<GraduationSnapshot> GraduationSnapshots { get; set; } = null!;
+    public DbSet<GraduationSnapshotCourse> GraduationSnapshotCourses { get; set; } = null!;
     public DbSet<TeacherReview> TeacherReviews { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

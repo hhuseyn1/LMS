@@ -8,10 +8,14 @@ namespace LMS.API.Controllers;
 
 [Route("Api/V1.0/Students")]
 [Authorize]
-public class StudentsController(IStudentService studentService, ITranscriptPdfService transcriptPdfService) : BaseApiController
+public class StudentsController(
+    IStudentService studentService,
+    ITranscriptPdfService transcriptPdfService,
+    ITrackEnrollmentService trackEnrollmentService) : BaseApiController
 {
     private readonly IStudentService _studentService = studentService;
     private readonly ITranscriptPdfService _transcriptPdfService = transcriptPdfService;
+    private readonly ITrackEnrollmentService _trackEnrollmentService = trackEnrollmentService;
 
     [HttpGet("MyStudents")]
     [Authorize(Roles = "Teacher")]
@@ -134,9 +138,35 @@ public class StudentsController(IStudentService studentService, ITranscriptPdfSe
 
     [HttpPost("{studentId}/Graduation")]
     [Authorize(Roles = "Admin,Manager")]
-    public Task RecordGraduationAsync(Guid studentId)
+    public async Task RecordGraduationAsync(Guid studentId)
     {
-        return _studentService.RecordGraduationAsync(studentId);
+        await _studentService.RecordGraduationAsync(studentId);
+
+        // Manual graduation carries no track context — snapshot the student's completed track.
+        await _trackEnrollmentService.CreateGraduationSnapshotAsync(studentId);
+    }
+
+    [HttpGet("{studentId}/GroupHistory")]
+    [Authorize(Roles = "Admin,Manager")]
+    public Task<GroupHistoryItemModel[]> GetGroupHistoryAsync(Guid studentId)
+    {
+        return _studentService.GetGroupHistoryAsync(studentId);
+    }
+
+    [HttpGet("{studentId}/GraduationSnapshot")]
+    [Authorize(Roles = "Admin,Manager")]
+    public Task<GraduationSnapshotModel> GetGraduationSnapshotAsync(Guid studentId)
+    {
+        return _studentService.GetGraduationSnapshotAsync(studentId);
+    }
+
+    // Self-scoped: the student id comes from the JWT, never the route, so a student can only
+    // ever read their own certificate. Returns 404 until they have graduated.
+    [HttpGet("Me/GraduationSnapshot")]
+    [Authorize(Roles = "Student")]
+    public Task<GraduationSnapshotModel> GetMyGraduationSnapshotAsync()
+    {
+        return _studentService.GetGraduationSnapshotAsync(GetUserId());
     }
 
     [HttpGet("{studentId}/Transcript.pdf")]

@@ -101,8 +101,82 @@
     <p class="form-control-plaintext">@Student.Email</p>
 </div>
 
+<!-- Group history timeline -->
+<div class="mb-3">
+    <label class="form-label">Group History</label>
+    @if (GroupHistory is null || GroupHistory.Length == 0)
+    {
+        <p class="form-control-plaintext text-muted">No group history recorded.</p>
+    }
+    else
+    {
+        <ul class="list-group list-group-flush">
+            @foreach (var item in GroupHistory)
+            {
+                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                    <span>
+                        <span class="bi bi-people me-2 text-secondary"></span>
+                        @(string.IsNullOrWhiteSpace(item.GroupName) ? "(deleted group)" : item.GroupName)
+                    </span>
+                    <span class="text-muted small">
+                        @item.JoinedAt.ToString("dd MMM yyyy") &ndash;
+                        @if (item.LeftAt.HasValue)
+                        {
+                            @item.LeftAt.Value.ToString("dd MMM yyyy")
+                        }
+                        else
+                        {
+                            <span class="badge bg-success">Present</span>
+                        }
+                    </span>
+                </li>
+            }
+        </ul>
+    }
+</div>
+
+<!-- Graduation certificate -->
+@if (GraduationSnapshot is not null)
+{
+    <div class="mb-3">
+        <label class="form-label">Graduation Certificate</label>
+        <div class="card border-success">
+            <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
+                <span>
+                    <span class="bi bi-mortarboard-fill me-2"></span>
+                    @(string.IsNullOrWhiteSpace(GraduationSnapshot.TrackName) ? "Track" : GraduationSnapshot.TrackName)
+                </span>
+                <span class="small">Graduated @GraduationSnapshot.GraduatedAt.ToString("dd MMM yyyy")</span>
+            </div>
+            <div class="card-body p-0">
+                <table class="table table-sm mb-0">
+                    <thead>
+                        <tr>
+                            <th>Course</th>
+                            <th class="text-center">Grade</th>
+                            <th class="text-end">Completed</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var course in GraduationSnapshot.Courses)
+                        {
+                            <tr>
+                                <td>@course.CourseName</td>
+                                <td class="text-center">@course.Grade</td>
+                                <td class="text-end text-muted small">@course.GradedAt.ToString("dd MMM yyyy")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+}
+
 @code {
     [Parameter] public StudentModel Student { get; set; } = null!;
+    [Parameter] public GroupHistoryItemModel[]? GroupHistory { get; set; }
+    [Parameter] public GraduationSnapshotModel? GraduationSnapshot { get; set; }
     [Parameter] public bool IsEditingInfo { get; set; }
     [Parameter] public string? EditName { get; set; }
     [Parameter] public EventCallback<string?> EditNameChanged { get; set; }

@@ -168,11 +168,86 @@ public class PaymentService(
         };
     }
 
+    public async Task<PaymentScheduleModel> SwitchPaymentPlanAsync(Guid studentId, Guid scheduleId, SwitchPaymentPlanRequest request, Guid callerId)
+    {
+        if (string.IsNullOrWhiteSpace(request.Reason))
+            throw new ParameterValidationException("Reason", "A reason is required to switch plans.");
+
+        var schedule = await _context.PaymentSchedules
+            .Include(s => s.Installments)
+            .FirstOrDefaultAsync(s => s.Id == scheduleId && s.StudentId == studentId)
+            ?? throw new PaymentScheduleNotFoundException(scheduleId);
+
+        // Switching only makes sense once money has changed hands. Before any payment it is just
+        // "delete and recreate", which the dedicated delete/create endpoints already cover.
+        var hasPaid = schedule.Installments.Any(i => i.PaidAt.HasValue);
+        if (!hasPaid)
+            throw new ParameterValidationException("scheduleId",
+                "This schedule has no paid installments yet. Delete it and create a new one instead of switching.");
+
+        var unpaid = schedule.Installments
+            .Where(i => i.PaidAt == null && i.CancelledAt == null)
+            .ToList();
+
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+
+        // (1) Cancel the outstanding installments (audited). UTC stamp matches the existing cancel
+        // path in StudentService; surfaced timestamps are converted to Baku on read.
+        var now = DateTime.UtcNow;
+        var cancelReason = $"Plan switch: {request.Reason!.Trim()}";
+        foreach (var installment in unpaid)
+        {
+            installment.CancelledAt = now;
+            installment.CancelledById = callerId;
+            installment.CancelReason = cancelReason;
+        }
+
+        // (2) Expire any open Stripe sessions so cancelled installments can't still be paid.
+        await ExpireOpenStripeSessionsAsync(unpaid);
+
+        await _context.SaveChangesAsync();
+
+        // (3) Create the replacement schedule from the new plan, in the same transaction. Its
+        // GuardActiveScheduleAsync now passes because the old installments are cancelled.
+        var newSchedule = await CreateScheduleFromPlanAsync(studentId, new CreateScheduleFromPlanRequest
+        {
+            PaymentPlanTypeId = request.NewPaymentPlanTypeId,
+            StartDate = request.NewStartDate,
+            DiscountPercentage = request.DiscountPercentage
+        }, callerId);
+
+        await transaction.CommitAsync();
+        return newSchedule;
+    }
+
+    // Expires any still-open Stripe checkout sessions on the given unpaid installments, so a
+    // cancelled/removed installment can no longer be paid through a stale session.
+    private async Task ExpireOpenStripeSessionsAsync(IEnumerable<PaymentInstallment> installments)
+    {
+        StripeConfiguration.ApiKey = _stripe.SecretKey;
+        var sessionService = new SessionService();
+
+        foreach (var installment in installments
+            .Where(i => i.StripeSessionId is not null && !i.PaidAt.HasValue))
+        {
+            try
+            {
+                await sessionService.ExpireAsync(installment.StripeSessionId!);
+            }
+            catch (StripeException)
+            {
+                // Already expired or not found — ignore.
+            }
+        }
+    }
+
     private async Task GuardActiveScheduleAsync(Guid studentId)
     {
+        // Cancelled installments are dead and must not count as "active", otherwise a plan switch
+        // (which cancels the old unpaid installments) could never create the replacement schedule.
         var hasActive = await _context.PaymentSchedules
             .AnyAsync(s => s.StudentId == studentId
-                        && s.Installments.Any(i => !i.PaidAt.HasValue));
+                        && s.Installments.Any(i => !i.PaidAt.HasValue && i.CancelledAt == null));
         if (hasActive)
             throw new StudentAlreadyHasActiveScheduleException(studentId);
     }
@@ -221,21 +296,7 @@ public class PaymentService(
             ?? throw new PaymentScheduleNotFoundException(scheduleId);
 
         // Expire any open Stripe sessions so deleted installments can't still be paid.
-        StripeConfiguration.ApiKey = _stripe.SecretKey;
-        var sessionService = new SessionService();
-
-        foreach (var installment in schedule.Installments
-            .Where(i => i.StripeSessionId is not null && !i.PaidAt.HasValue))
-        {
-            try
-            {
-                await sessionService.ExpireAsync(installment.StripeSessionId!);
-            }
-            catch (StripeException)
-            {
-                // Already expired or not found — ignore.
-            }
-        }
+        await ExpireOpenStripeSessionsAsync(schedule.Installments);
 
         _context.PaymentSchedules.Remove(schedule);
         await _context.SaveChangesAsync();

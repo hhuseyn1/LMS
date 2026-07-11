@@ -28,6 +28,10 @@ public interface IStudentService
 
     Task RecordGraduationAsync(Guid studentId);
 
+    Task<GroupHistoryItemModel[]> GetGroupHistoryAsync(Guid studentId);
+
+    Task<GraduationSnapshotModel> GetGraduationSnapshotAsync(Guid studentId);
+
     Task<StudentRankingModel[]> GetGroupRankingAsync(Guid groupId);
     Task<StudentRankingModel[]> GetFacultyRankingAsync(Guid facultyId);
     Task<MyRankingModel> GetMyRankingAsync(Guid studentId);

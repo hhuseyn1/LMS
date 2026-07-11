@@ -146,7 +146,7 @@
                                             {
                                                 <span class="text-muted small">
                                                     <span class="bi bi-file-earmark-check me-1"></span>
-                                                    Submitted @sub.SubmittedAt.ToString("dd.MM.yyyy")
+                                                    Attempt @sub.AttemptNumber submitted @sub.SubmittedAt.ToString("dd.MM.yyyy")
                                                 </span>
                                             }
                                             else if (sub is not null && pastDeadline)
@@ -157,7 +157,32 @@
                                                 </span>
                                             }
 
-                                            @if (!pastDeadline && !graded)
+                                            @* Attempt history once a retake has happened. *@
+                                            @if (row.Attempts.Count > 1)
+                                            {
+                                                <details class="small text-muted mt-1">
+                                                    <summary>@row.Attempts.Count attempts</summary>
+                                                    <ul class="list-unstyled mb-0 mt-1">
+                                                        @foreach (var attempt in row.Attempts.Reverse())
+                                                        {
+                                                            <li>
+                                                                #@attempt.AttemptNumber — @attempt.SubmittedAt.ToString("dd.MM.yyyy")
+                                                                @if (attempt.Grade is { } ag)
+                                                                {
+                                                                    <span class="fw-semibold text-primary">· @ag/12</span>
+                                                                }
+                                                                else
+                                                                {
+                                                                    <span>· ungraded</span>
+                                                                }
+                                                            </li>
+                                                        }
+                                                    </ul>
+                                                </details>
+                                            }
+
+                                            @* Retake: once graded, a new attempt is allowed even past the deadline. *@
+                                            @if ((!pastDeadline && !graded) || graded)
                                             {
                                                 <InputFile OnChange="e => OnExamFileSelected(row.Exam.Id, e)"
                                                            class="form-control form-control-sm"
@@ -170,7 +195,7 @@
                                                     {
                                                         <span class="spinner-border spinner-border-sm me-1"></span>
                                                     }
-                                                    @(sub is not null ? "Replace file" : "Upload")
+                                                    @(graded ? "Submit retake" : sub is not null ? "Replace file" : "Upload")
                                                 </button>
                                             }
                                             else if (pastDeadline && sub is null)
@@ -207,7 +232,10 @@
     private sealed class ExamRowModel
     {
         public required ExamModel Exam { get; init; }
+        // The current attempt (highest AttemptNumber), or null if never submitted.
         public ExamSubmissionModel? Submission { get; init; }
+        // Full attempt history, oldest first. Empty or single-item when no retakes happened.
+        public IReadOnlyList<ExamSubmissionModel> Attempts { get; init; } = [];
     }
 
     protected override async Task OnInitializedAsync()
@@ -233,16 +261,23 @@
                 _noGroup = false;
             }
 
-            var subsByExam = (await subsTask).Items
+            var attemptsByExam = (await subsTask).Items
                 .GroupBy(s => s.ExamId)
-                .ToDictionary(g => g.Key, g => g.First());
+                .ToDictionary(
+                    g => g.Key,
+                    g => (IReadOnlyList<ExamSubmissionModel>)g.OrderBy(s => s.AttemptNumber).ToList());
 
             _examRows = exams
                 .OrderBy(e => e.Deadline)
-                .Select(e => new ExamRowModel
+                .Select(e =>
                 {
-                    Exam = e,
-                    Submission = subsByExam.GetValueOrDefault(e.Id)
+                    var attempts = attemptsByExam.GetValueOrDefault(e.Id) ?? [];
+                    return new ExamRowModel
+                    {
+                        Exam = e,
+                        Submission = attempts.Count > 0 ? attempts[^1] : null,
+                        Attempts = attempts
+                    };
                 })
                 .ToList();
         }

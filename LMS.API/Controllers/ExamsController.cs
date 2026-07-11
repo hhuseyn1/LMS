@@ -92,6 +92,22 @@ public class ExamsController(IExamService examService) : BaseApiController
         return await _examService.GetExamSubmissionsForStudentAsync(studentId, skip, take);
     }
 
+    // All attempts for one student on one exam (staff view).
+    [HttpGet("{examId:guid}/Submissions/{studentId:guid}/Attempts")]
+    [Authorize(Roles = "Admin,Manager,Teacher")]
+    public async Task<ExamSubmissionModel[]> GetExamAttemptsAsync(Guid examId, Guid studentId)
+    {
+        return await _examService.GetExamAttemptsAsync(examId, studentId, GetUserId());
+    }
+
+    // A student's own attempts on an exam. Self-scoped: student id comes from the JWT.
+    [HttpGet("{examId:guid}/MyAttempts")]
+    [Authorize(Roles = "Student")]
+    public async Task<ExamSubmissionModel[]> GetMyExamAttemptsAsync(Guid examId)
+    {
+        return await _examService.GetExamAttemptsAsync(examId, GetUserId(), GetUserId());
+    }
+
     [HttpPost("{examId:guid}/Submissions")]
     [Authorize(Roles = "Student")]
     [Consumes("multipart/form-data")]
@@ -119,11 +135,13 @@ public class ExamsController(IExamService examService) : BaseApiController
         return File(fileStream, "application/octet-stream", fileName);
     }
 
+    // Destructive: erases the student's entire attempt history for this exam. Admin-only and
+    // gated by an explicit confirm flag.
     [HttpDelete("Submissions/{submissionId:guid}")]
-    [Authorize(Roles = "Admin,Manager")]
-    public async Task ResetExamSubmissionAsync(Guid submissionId)
+    [Authorize(Roles = "Admin")]
+    public async Task ResetExamSubmissionAsync(Guid submissionId, [FromQuery] bool confirm = false)
     {
-        await _examService.ResetExamSubmissionAsync(submissionId);
+        await _examService.ResetExamSubmissionAsync(submissionId, confirm);
     }
 
     [HttpDelete("MySubmissions/{submissionId:guid}")]

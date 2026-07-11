@@ -59,6 +59,8 @@ else
                 {
                     <StudentTab_Info
                         Student="student"
+                        GroupHistory="_groupHistory"
+                        GraduationSnapshot="_graduationSnapshot"
                         IsEditingInfo="isEditingInfo"
                         @bind-EditName="editName"
                         @bind-EditSurname="editSurname"
@@ -129,7 +131,8 @@ else
                         OnRemoveInstallmentRow="RemoveInstallmentRow"
                         OnSaveSchedule="SaveScheduleAsync"
                         OnCancelManualSchedule="CancelManualSchedule"
-                        OnDeleteSchedule="DeleteScheduleAsync" />
+                        OnDeleteSchedule="DeleteScheduleAsync"
+                        OnSchedulesChanged="LoadSchedulesAsync" />
                 }
                 else if (_activeTab == 3)
                 {
@@ -235,6 +238,8 @@ else
 
     private List<GroupModel> _allGroups = new();
     private string? _selectedGroupIdToAssign;
+    private GroupHistoryItemModel[] _groupHistory = Array.Empty<GroupHistoryItemModel>();
+    private GraduationSnapshotModel? _graduationSnapshot;
 
     private bool _isSaving;
     private bool _isDeleting;
@@ -276,7 +281,7 @@ else
 
             _selectedGroupIdToAssign = student.GroupId?.ToString();
 
-            await Task.WhenAll(LoadStudentExamsForAdminAsync(), LoadSchedulesAsync(), LoadLeavesAsync(), LoadCommentsAsync());
+            await Task.WhenAll(LoadStudentExamsForAdminAsync(), LoadSchedulesAsync(), LoadLeavesAsync(), LoadCommentsAsync(), LoadGroupHistoryAsync(), LoadGraduationSnapshotAsync());
         }
         catch (Exception ex)
         {
@@ -353,9 +358,11 @@ else
 
     private async Task AllowRetakeAsync(Guid submissionId)
     {
-        if (!await _confirm.ShowAsync("Reset exam submission",
-                "This will remove the student's submission and any grade. This cannot be undone.",
-                confirmText: "Reset"))
+        if (!await _confirm.ShowAsync("Delete all attempts",
+                "This permanently deletes ALL of the student's attempts for this exam, including any grades. " +
+                "This cannot be undone. (A student can retake simply by re-submitting after being graded — " +
+                "use this only to wipe history.)",
+                confirmText: "Delete all"))
             return;
 
         _retakingSubmissionId = submissionId;
@@ -363,8 +370,8 @@ else
 
         try
         {
-            await ExamClient.ResetSubmissionAsync(submissionId);
-            Toast.ShowSuccess("Submission reset. The student can now re-submit.");
+            await ExamClient.ResetSubmissionAsync(submissionId, confirm: true);
+            Toast.ShowSuccess("All attempts deleted. The student can now re-submit.");
             await LoadStudentExamsForAdminAsync();
         }
         catch (Exception ex)
@@ -979,6 +986,30 @@ else
         finally
         {
             _isLoadingComments = false;
+        }
+    }
+
+    private async Task LoadGroupHistoryAsync()
+    {
+        try
+        {
+            _groupHistory = await StudentApiClient.GetGroupHistoryAsync(StudentId);
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowWarning($"Could not load group history: {ex.Message}");
+        }
+    }
+
+    private async Task LoadGraduationSnapshotAsync()
+    {
+        try
+        {
+            _graduationSnapshot = await StudentApiClient.GetGraduationSnapshotAsync(StudentId);
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowWarning($"Could not load graduation certificate: {ex.Message}");
         }
     }
 

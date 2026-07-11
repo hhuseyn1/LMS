@@ -180,6 +180,17 @@ public class StudentService(
 
         _context.Students.Add(newStudent);
         _context.PaymentSchedules.Add(schedule);
+
+        // Open the student's first StudentGroupHistory record for the group they enrol into.
+        _context.StudentGroupHistories.Add(new StudentGroupHistory
+        {
+            Id = Guid.NewGuid(),
+            StudentId = newStudent.Id,
+            GroupId = group.Id,
+            JoinedAt = BakuTimeConverter.Now,
+            Created = BakuTimeConverter.Now
+        });
+
         await _context.SaveChangesAsync();
     }
 
@@ -283,6 +294,7 @@ public class StudentService(
 
         student.GroupId = groupId;
         student.GroupEnrolledAt = DateOnly.FromDateTime(DateTime.UtcNow);
+        await RecordGroupChangeAsync(studentId, groupId);
         await _context.SaveChangesAsync();
     }
 
@@ -294,7 +306,41 @@ public class StudentService(
         var defaultGroup = await EnsureDefaultGroupWithCapacityAsync();
         student.GroupId = defaultGroup.Id;
         student.GroupEnrolledAt = DateOnly.FromDateTime(DateTime.UtcNow);
+        await RecordGroupChangeAsync(studentId, defaultGroup.Id);
         await _context.SaveChangesAsync();
+    }
+
+    // Maintains the StudentGroupHistory audit log alongside any change to Student.GroupId:
+    // closes the student's currently-open membership (if any) and, when moving to a real group,
+    // opens a new one. Passing a null newGroupId only closes the open record (no new insert).
+    // The caller must invoke SaveChangesAsync to persist both this and the Student.GroupId change.
+    private async Task RecordGroupChangeAsync(Guid studentId, Guid? newGroupId)
+    {
+        var now = BakuTimeConverter.Now;
+
+        var openRecord = await _context.StudentGroupHistories
+            .FirstOrDefaultAsync(history => history.StudentId == studentId && history.LeftAt == null);
+
+        if (openRecord is not null)
+        {
+            // Already sitting in the target group with an open record — nothing to change.
+            if (openRecord.GroupId == newGroupId)
+                return;
+
+            openRecord.LeftAt = now;
+        }
+
+        if (newGroupId is not null)
+        {
+            _context.StudentGroupHistories.Add(new StudentGroupHistory
+            {
+                Id = Guid.NewGuid(),
+                StudentId = studentId,
+                GroupId = newGroupId,
+                JoinedAt = now,
+                Created = now
+            });
+        }
     }
 
     public async Task<Guid> GetDefaultGroupIdForNewEnrollmentAsync()
@@ -324,6 +370,61 @@ public class StudentService(
 
         student.GraduatedAt = DateTime.UtcNow;
         await _context.SaveChangesAsync();
+    }
+
+    public async Task<GroupHistoryItemModel[]> GetGroupHistoryAsync(Guid studentId)
+    {
+        var studentExists = await _context.Students.AnyAsync(student => student.Id == studentId);
+        if (!studentExists)
+            throw new StudentNotFoundException(studentId);
+
+        // IgnoreQueryFilters so the name of a soft-deleted group still resolves in the timeline.
+        return await _context.StudentGroupHistories
+            .AsNoTracking()
+            .IgnoreQueryFilters()
+            .Where(history => history.StudentId == studentId)
+            .OrderByDescending(history => history.JoinedAt)
+            .Select(history => new GroupHistoryItemModel
+            {
+                GroupId = history.GroupId,
+                GroupName = history.Group != null ? history.Group.Name : null,
+                JoinedAt = history.JoinedAt,
+                LeftAt = history.LeftAt
+            })
+            .ToArrayAsync();
+    }
+
+    public async Task<GraduationSnapshotModel> GetGraduationSnapshotAsync(Guid studentId)
+    {
+        // The track name is joined for display only; timestamps are stored UTC and converted to
+        // Baku on read, matching the rest of the graduation subsystem (EnrolledAt/CompletedAt).
+        var snapshot = await _context.GraduationSnapshots
+            .AsNoTracking()
+            .Where(snapshot => snapshot.StudentId == studentId)
+            .Select(snapshot => new GraduationSnapshotModel
+            {
+                StudentId = snapshot.StudentId,
+                TrackId = snapshot.TrackId,
+                TrackName = _context.Tracks
+                    .Where(track => track.Id == snapshot.TrackId)
+                    .Select(track => track.Name)
+                    .FirstOrDefault(),
+                GraduatedAt = BakuTimeConverter.ToBaku(snapshot.GraduatedAt),
+                Courses = snapshot.Courses
+                    .OrderBy(course => course.CourseName)
+                    .Select(course => new GraduationSnapshotCourseModel
+                    {
+                        CourseId = course.CourseId,
+                        CourseName = course.CourseName,
+                        Grade = course.Grade,
+                        GradedAt = BakuTimeConverter.ToBaku(course.GradedAt)
+                    })
+                    .ToArray()
+            })
+            .FirstOrDefaultAsync()
+            ?? throw new GraduationSnapshotNotFoundException(studentId);
+
+        return snapshot;
     }
 
     public async Task<StudentRankingModel[]> GetGroupRankingAsync(Guid groupId)

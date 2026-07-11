@@ -137,6 +137,9 @@ namespace LMS.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<int>("AttemptNumber")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("Created")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -182,9 +185,9 @@ namespace LMS.Infrastructure.Migrations
                     b.HasIndex("ExamId", "Grade")
                         .HasDatabaseName("IX_ExamSubmissions_ExamId_Grade");
 
-                    b.HasIndex("ExamId", "StudentId")
+                    b.HasIndex("ExamId", "StudentId", "AttemptNumber")
                         .IsUnique()
-                        .HasDatabaseName("UX_ExamSubmissions_ExamId_StudentId");
+                        .HasDatabaseName("UX_ExamSubmissions_ExamId_StudentId_AttemptNumber");
 
                     b.ToTable("ExamSubmissions", (string)null);
                 });
@@ -210,6 +213,67 @@ namespace LMS.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Faculties", (string)null);
+                });
+
+            modelBuilder.Entity("LMS.Domain.Entities.GraduationSnapshot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("Created")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("GraduatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TrackId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StudentId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_GraduationSnapshots_StudentId");
+
+                    b.ToTable("GraduationSnapshots", (string)null);
+                });
+
+            modelBuilder.Entity("LMS.Domain.Entities.GraduationSnapshotCourse", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CourseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CourseName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("Created")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Grade")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("GradedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("GraduationSnapshotId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GraduationSnapshotId")
+                        .HasDatabaseName("IX_GraduationSnapshotCourses_GraduationSnapshotId");
+
+                    b.ToTable("GraduationSnapshotCourses", (string)null);
                 });
 
             modelBuilder.Entity("LMS.Domain.Entities.Group", b =>
@@ -821,6 +885,42 @@ namespace LMS.Infrastructure.Migrations
                     b.ToTable("StudentComments");
                 });
 
+            modelBuilder.Entity("LMS.Domain.Entities.StudentGroupHistory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("Created")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("GroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("JoinedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("LeftAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GroupId");
+
+                    b.HasIndex("JoinedAt")
+                        .HasDatabaseName("IX_StudentGroupHistories_JoinedAt");
+
+                    b.HasIndex("StudentId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_StudentGroupHistories_StudentId_Open")
+                        .HasFilter("\"LeftAt\" IS NULL");
+
+                    b.ToTable("StudentGroupHistories", (string)null);
+                });
+
             modelBuilder.Entity("LMS.Domain.Entities.StudentTrackEnrollment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1262,6 +1362,28 @@ namespace LMS.Infrastructure.Migrations
                     b.Navigation("Student");
                 });
 
+            modelBuilder.Entity("LMS.Domain.Entities.GraduationSnapshot", b =>
+                {
+                    b.HasOne("LMS.Domain.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("LMS.Domain.Entities.GraduationSnapshotCourse", b =>
+                {
+                    b.HasOne("LMS.Domain.Entities.GraduationSnapshot", "GraduationSnapshot")
+                        .WithMany("Courses")
+                        .HasForeignKey("GraduationSnapshotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("GraduationSnapshot");
+                });
+
             modelBuilder.Entity("LMS.Domain.Entities.Group", b =>
                 {
                     b.HasOne("LMS.Domain.Entities.Course", "Course")
@@ -1495,6 +1617,24 @@ namespace LMS.Infrastructure.Migrations
                     b.Navigation("Teacher");
                 });
 
+            modelBuilder.Entity("LMS.Domain.Entities.StudentGroupHistory", b =>
+                {
+                    b.HasOne("LMS.Domain.Entities.Group", "Group")
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("LMS.Domain.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Group");
+
+                    b.Navigation("Student");
+                });
+
             modelBuilder.Entity("LMS.Domain.Entities.StudentTrackEnrollment", b =>
                 {
                     b.HasOne("LMS.Domain.Entities.Student", "Student")
@@ -1611,6 +1751,11 @@ namespace LMS.Infrastructure.Migrations
             modelBuilder.Entity("LMS.Domain.Entities.Faculty", b =>
                 {
                     b.Navigation("Groups");
+                });
+
+            modelBuilder.Entity("LMS.Domain.Entities.GraduationSnapshot", b =>
+                {
+                    b.Navigation("Courses");
                 });
 
             modelBuilder.Entity("LMS.Domain.Entities.Group", b =>

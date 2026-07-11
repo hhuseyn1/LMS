@@ -89,29 +89,38 @@ public class ExamService(
         FileValidationHelper.ValidateAttachment(fileName, fileStream.CanSeek ? fileStream.Length : 0);
 
         var now = DateTime.UtcNow;
-        var existing = await _context.ExamSubmissions
-            .FirstOrDefaultAsync(submission => submission.ExamId == examId && submission.StudentId == studentId);
 
-        if (existing is not null)
+        // The current attempt is the row with the highest AttemptNumber for this student+exam.
+        var latest = await _context.ExamSubmissions
+            .Where(submission => submission.ExamId == examId && submission.StudentId == studentId)
+            .OrderByDescending(submission => submission.AttemptNumber)
+            .FirstOrDefaultAsync();
+
+        // An ungraded current attempt is still editable before the deadline: replace it in place
+        // rather than spawning a new attempt (preserves the pre-grading "fix my upload" flow).
+        if (latest is not null && latest.Grade is null)
         {
             if (now > exam.Deadline)
                 throw new ParameterValidationException("The deadline has passed; you cannot update your submission.");
 
-            if (!string.IsNullOrEmpty(existing.FilePath))
-                _fileStorage.Delete(existing.FilePath);
+            if (!string.IsNullOrEmpty(latest.FilePath))
+                _fileStorage.Delete(latest.FilePath);
 
-            existing.FilePath = await _fileStorage.SaveAsync(fileStream, "uploads/exam-submissions", fileName);
-            existing.Note = note;
-            existing.SubmittedAt = now;
+            latest.FilePath = await _fileStorage.SaveAsync(fileStream, "uploads/exam-submissions", fileName);
+            latest.Note = note;
+            latest.SubmittedAt = now;
             await _context.SaveChangesAsync();
-            return existing.Id;
+            return latest.Id;
         }
 
-        if (now > exam.Deadline)
+        // First-ever submission is deadline-bound. A retake (the current attempt is already graded)
+        // is not: the grade is the teacher's implicit go-ahead, so a new attempt is always allowed.
+        if (latest is null && now > exam.Deadline)
             throw new ParameterValidationException("The deadline has passed.");
 
+        var attemptNumber = (latest?.AttemptNumber ?? 0) + 1;
         var path = await _fileStorage.SaveAsync(fileStream, "uploads/exam-submissions", fileName);
-        var submission = new ExamSubmission(examId, studentId, path, note);
+        var submission = new ExamSubmission(examId, studentId, path, attemptNumber, note);
         _context.ExamSubmissions.Add(submission);
         await _context.SaveChangesAsync();
         return submission.Id;
@@ -268,10 +277,15 @@ public class ExamService(
         if (await _context.Exams.FirstOrDefaultAsync(exam => exam.Id == examId) is null)
             throw new ExamNotFoundException(examId);
 
+        // The grading list shows one row per student — their current (highest AttemptNumber)
+        // attempt. Earlier attempts are reachable through GetExamAttemptsAsync.
         var query = _context.ExamSubmissions
             .AsNoTracking()
             .Include(submission => submission.Student)
-            .Where(submission => submission.ExamId == examId);
+            .Where(submission => submission.ExamId == examId
+                && !_context.ExamSubmissions.Any(other => other.ExamId == examId
+                    && other.StudentId == submission.StudentId
+                    && other.AttemptNumber > submission.AttemptNumber));
 
         var count = await query.CountAsync();
         var rows = await query
@@ -282,6 +296,30 @@ public class ExamService(
             .ToArrayAsync();
 
         return new Page<ExamSubmissionModel> { Count = count, Items = rows.Select(submission => submission.MapToModel()).ToArray() };
+    }
+
+    public async Task<ExamSubmissionModel[]> GetExamAttemptsAsync(Guid examId, Guid studentId, Guid userId)
+    {
+        var exam = await _context.Exams.FirstOrDefaultAsync(exam => exam.Id == examId)
+            ?? throw new ExamNotFoundException(examId);
+
+        await EnsureExamAccessAsync(exam, userId);
+
+        // A student may only read their own attempts; staff already passed the access check above.
+        var caller = await _context.Users.AsNoTracking()
+            .FirstOrDefaultAsync(dbUser => dbUser.Id == userId)
+            ?? throw new UserNotFoundException(userId);
+        if (caller.Role == Roles.Student && studentId != userId)
+            throw new ForbiddenException();
+
+        var rows = await _context.ExamSubmissions
+            .AsNoTracking()
+            .Include(submission => submission.Student)
+            .Where(submission => submission.ExamId == examId && submission.StudentId == studentId)
+            .OrderBy(submission => submission.AttemptNumber)
+            .ToArrayAsync();
+
+        return rows.Select(submission => submission.MapToModel()).ToArray();
     }
 
     public async Task<Page<ExamSubmissionModel>> GetExamSubmissionsForStudentAsync(Guid studentId, int skip = 0, int take = 15)
@@ -391,16 +429,30 @@ public class ExamService(
         }
     }
 
-    public async Task ResetExamSubmissionAsync(Guid submissionId)
+    // Admin-only destructive escape hatch: erases the student's ENTIRE attempt history for the
+    // exam (all attempts + their files), not just the referenced attempt. Requires an explicit
+    // confirmation because it is irreversible and loses graded history.
+    public async Task ResetExamSubmissionAsync(Guid submissionId, bool confirmDeleteAllAttempts)
     {
         var submission = await _context.ExamSubmissions
             .FirstOrDefaultAsync(s => s.Id == submissionId)
             ?? throw new ExamSubmissionNotFoundException(submissionId);
 
-        if (!string.IsNullOrEmpty(submission.FilePath))
-            _fileStorage.Delete(submission.FilePath);
+        if (!confirmDeleteAllAttempts)
+            throw new ParameterValidationException("confirmDeleteAllAttempts",
+                "This permanently deletes all of the student's attempts for this exam. Confirm to proceed.");
 
-        _context.ExamSubmissions.Remove(submission);
+        var attempts = await _context.ExamSubmissions
+            .Where(s => s.ExamId == submission.ExamId && s.StudentId == submission.StudentId)
+            .ToListAsync();
+
+        foreach (var attempt in attempts)
+        {
+            if (!string.IsNullOrEmpty(attempt.FilePath))
+                _fileStorage.Delete(attempt.FilePath);
+        }
+
+        _context.ExamSubmissions.RemoveRange(attempts);
         await _context.SaveChangesAsync();
     }
 
@@ -416,6 +468,15 @@ public class ExamService(
 
         if (submission.Grade.HasValue)
             throw new ParameterValidationException("Cannot delete a graded submission.");
+
+        // A superseded attempt is read-only history — only the current (latest) attempt is the
+        // student's to delete.
+        var hasNewerAttempt = await _context.ExamSubmissions
+            .AnyAsync(s => s.ExamId == submission.ExamId
+                && s.StudentId == studentId
+                && s.AttemptNumber > submission.AttemptNumber);
+        if (hasNewerAttempt)
+            throw new ParameterValidationException("Cannot delete a past attempt once a newer attempt exists.");
 
         if (submission.Exam is not null && DateTime.UtcNow > submission.Exam.Deadline)
             throw new ParameterValidationException("The deadline has passed; you cannot delete your submission.");

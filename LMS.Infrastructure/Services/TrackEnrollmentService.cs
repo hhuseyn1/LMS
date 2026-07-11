@@ -191,10 +191,14 @@ public class TrackEnrollmentService(
         try
         {
             await _studentService.RecordGraduationAsync(studentId);
+
+            // Graduation was newly recorded by this call — capture the permanent certificate for
+            // the track that triggered it. Isolated so a snapshot failure never breaks completion.
+            await CreateGraduationSnapshotAsync(studentId, trackId, cancellationToken);
         }
         catch (GraduationAlreadyRecordedException)
         {
-            // Student already graduated — nothing to do.
+            // Student already graduated — snapshot already exists from the first completion.
         }
         catch (ParameterValidationException ex)
         {
@@ -202,6 +206,102 @@ public class TrackEnrollmentService(
                 "Track {TrackId} completed for student {StudentId}; graduation pending: {Reason}",
                 trackId, studentId, ex.Message);
         }
+    }
+
+    public async Task CreateGraduationSnapshotAsync(Guid studentId, Guid? trackId = null, CancellationToken cancellationToken = default)
+    {
+        // Idempotent: one snapshot per student. Also guards the concurrent second-track race.
+        if (await _context.GraduationSnapshots.AnyAsync(snapshot => snapshot.StudentId == studentId, cancellationToken))
+            return;
+
+        // Only snapshot students who are actually graduated. GraduatedAt is stored UTC and carried
+        // onto the snapshot as-is (converted to Baku on read, like the rest of the subsystem).
+        var graduatedAt = await _context.Students
+            .Where(student => student.Id == studentId)
+            .Select(student => student.GraduatedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (graduatedAt is null)
+            return;
+
+        // Manual graduation supplies no track — certify the completed enrollment (earliest one).
+        var certifyingTrackId = trackId ?? await _context.StudentTrackEnrollments
+            .AsNoTracking()
+            .Where(enrollment => enrollment.StudentId == studentId && enrollment.CompletedAt != null)
+            .OrderBy(enrollment => enrollment.CompletedAt)
+            .Select(enrollment => (Guid?)enrollment.TrackId)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (certifyingTrackId is null)
+            return;
+
+        var completedCourses = await DeriveCompletedCoursesAsync(studentId, certifyingTrackId.Value, cancellationToken);
+
+        var snapshot = new GraduationSnapshot
+        {
+            Id = Guid.NewGuid(),
+            StudentId = studentId,
+            TrackId = certifyingTrackId.Value,
+            GraduatedAt = graduatedAt.Value,
+            Created = DateTime.UtcNow,
+            Courses = completedCourses
+                .Select(course => new GraduationSnapshotCourse
+                {
+                    Id = Guid.NewGuid(),
+                    CourseId = course.CourseId,
+                    CourseName = course.CourseName,
+                    Grade = course.Grade,
+                    GradedAt = course.GradedAt,
+                    Created = DateTime.UtcNow
+                })
+                .ToList()
+        };
+
+        _context.GraduationSnapshots.Add(snapshot);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    // Reuses the same submission derivation and latest-graded / pass-mark rules as
+    // BuildCourseProgress, returning only the Completed courses with the grade and graded date
+    // of the submission that completed them.
+    private async Task<List<(Guid CourseId, string CourseName, int Grade, DateTime GradedAt)>> DeriveCompletedCoursesAsync(
+        Guid studentId, Guid trackId, CancellationToken cancellationToken)
+    {
+        var courses = await _context.TrackCourses
+            .AsNoTracking()
+            .Where(trackCourse => trackCourse.TrackId == trackId)
+            .Select(trackCourse => new
+            {
+                trackCourse.CourseId,
+                CourseName = trackCourse.Course.Name,
+                trackCourse.Order
+            })
+            .ToListAsync(cancellationToken);
+
+        var result = new List<(Guid, string, int, DateTime)>();
+        if (courses.Count == 0)
+            return result;
+
+        var courseIds = courses.Select(course => course.CourseId).ToList();
+        var submissionsByCourse = await LoadSubmissionsByCourseAsync(studentId, courseIds, cancellationToken);
+
+        foreach (var course in courses.OrderBy(course => course.Order))
+        {
+            var latestGraded = submissionsByCourse[course.CourseId]
+                .Where(submission => submission.Grade.HasValue)
+                .OrderByDescending(submission => submission.GradedAt)
+                .ThenByDescending(submission => submission.SubmittedAt)
+                .FirstOrDefault();
+
+            if (latestGraded is not null && latestGraded.Grade >= AppConstants.PassMark)
+            {
+                result.Add((
+                    course.CourseId,
+                    course.CourseName,
+                    latestGraded.Grade!.Value,
+                    latestGraded.GradedAt ?? latestGraded.SubmittedAt));
+            }
+        }
+
+        return result;
     }
 
     public async Task EvaluateGroupCompletionAsync(Guid studentId, Guid groupId, CancellationToken cancellationToken = default)

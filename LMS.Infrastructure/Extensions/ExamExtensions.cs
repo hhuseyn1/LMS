@@ -29,6 +29,7 @@ public static class ExamExtensions
             Id = submission.Id,
             ExamId = submission.ExamId,
             StudentId = submission.StudentId,
+            AttemptNumber = submission.AttemptNumber,
             StudentFullName = submission.Student != null
                 ? $"{submission.Student.Name} {submission.Student.Surname}"
                 : null,

@@ -65,6 +65,21 @@ public class PaymentApiClient
             ?? throw new ApiRequestException("Failed to parse response data.");
     }
 
+    public async Task<PaymentScheduleModel> SwitchPaymentPlanAsync(Guid studentId, Guid scheduleId, SwitchPaymentPlanRequest request)
+    {
+        var response = await _http.PostAsJsonAsync(
+            $"/Api/V1.0/Payments/Students/{studentId}/Schedules/{scheduleId}:SwitchPlan", request, _serializerOptions);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions);
+            throw new ApiRequestException(error?.Message);
+        }
+
+        return await response.Content.ReadFromJsonAsync<PaymentScheduleModel>(_serializerOptions)
+            ?? throw new ApiRequestException("Failed to parse response data.");
+    }
+
     public async Task DeleteScheduleAsync(Guid scheduleId)
     {
         var response = await _http.DeleteAsync($"/Api/V1.0/Payments/Schedules/{scheduleId}");

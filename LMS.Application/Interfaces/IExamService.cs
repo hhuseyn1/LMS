@@ -25,11 +25,13 @@ public interface IExamService
 
     Task<Page<ExamSubmissionModel>> GetExamSubmissionsForStudentAsync(Guid studentId, int skip = 0, int take = 15);
 
+    Task<ExamSubmissionModel[]> GetExamAttemptsAsync(Guid examId, Guid studentId, Guid userId);
+
     Task<(Stream FileStream, string FileName, string ContentType)> DownloadExamGuideAsync(Guid examId, Guid userId);
 
     Task<(Stream FileStream, string FileName)> DownloadExamSubmissionAsync(Guid submissionId, Guid userId);
 
-    Task ResetExamSubmissionAsync(Guid submissionId);
+    Task ResetExamSubmissionAsync(Guid submissionId, bool confirmDeleteAllAttempts);
 
     Task DeleteMySubmissionAsync(Guid studentId, Guid submissionId);
 }

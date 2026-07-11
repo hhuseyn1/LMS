@@ -1,3 +1,6 @@
+@inject PaymentApiClient PaymentClient
+@inject ToastService Toast
+
 <!-- Payment section header -->
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h5 class="mb-0">
@@ -204,6 +207,15 @@ else
                 <span>@(string.IsNullOrWhiteSpace(schedule.Description) ? "Schedule" : schedule.Description)</span>
                 <div class="d-flex align-items-center gap-2">
                     <small class="text-muted">@schedule.CreatedAt.ToString("dd.MM.yyyy")</small>
+                    <AuthorizeView Roles="Admin">
+                        @if (schedule.Installments.Any(i => i.IsPaid))
+                        {
+                            <button class="btn btn-outline-primary btn-sm" @onclick="() => OpenSwitchModal(schedule.Id)"
+                                    disabled="@_switchBusy" title="Switch to a different payment plan">
+                                <span class="bi bi-arrow-left-right me-1"></span>Switch Plan
+                            </button>
+                        }
+                    </AuthorizeView>
                     <button class="btn btn-outline-danger btn-sm" @onclick="() => OnDeleteSchedule.InvokeAsync(schedule.Id)"
                             disabled="@IsDeletingSchedule">
                         <span class="bi bi-trash"></span>
@@ -254,6 +266,63 @@ else
     }
 }
 
+@* ── Switch Plan modal (Admin only) ─────────────────────────────────────── *@
+@if (_showSwitchModal)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><span class="bi bi-arrow-left-right me-2"></span>Switch Payment Plan</h5>
+                    <button type="button" class="btn-close" @onclick="CloseSwitchModal" disabled="@_switchBusy"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="text-muted small">
+                        The current schedule's unpaid installments will be cancelled (paid ones are kept) and a new
+                        schedule created from the selected plan. This cannot be undone.
+                    </p>
+
+                    <div class="mb-3">
+                        <label class="form-label">New plan</label>
+                        <select class="form-select" @bind="_switchPlanId">
+                            <option value="">— Select a plan —</option>
+                            @foreach (var p in ActivePlanTypes)
+                            {
+                                <option value="@p.Id">@p.Name (@p.DiscountPercentage.ToString("0.##")% discount)</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Start date</label>
+                            <input type="date" class="form-control" @bind="_switchStartDate" />
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Extra discount % (optional)</label>
+                            <input type="number" min="0" max="100" step="0.01" class="form-control" @bind="_switchDiscount" />
+                        </div>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label">Reason <span class="text-danger">*</span></label>
+                        <textarea class="form-control" rows="2" maxlength="500" @bind="_switchReason"
+                                  placeholder="Why is the plan being switched?"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" @onclick="CloseSwitchModal" disabled="@_switchBusy">Cancel</button>
+                    <button class="btn btn-primary" @onclick="SubmitSwitchAsync"
+                            disabled="@(_switchBusy || string.IsNullOrEmpty(_switchPlanId) || string.IsNullOrWhiteSpace(_switchReason))">
+                        @if (_switchBusy) { <span class="spinner-border spinner-border-sm me-1"></span> }
+                        Switch Plan
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
 @code {
     [Parameter] public StudentModel Student { get; set; } = null!;
     [Parameter] public List<PaymentPlanTypeModel> ActivePlanTypes { get; set; } = [];
@@ -291,6 +360,69 @@ else
     [Parameter] public EventCallback OnSaveSchedule { get; set; }
     [Parameter] public EventCallback OnCancelManualSchedule { get; set; }
     [Parameter] public EventCallback<Guid> OnDeleteSchedule { get; set; }
+    [Parameter] public EventCallback OnSchedulesChanged { get; set; }
+
+    private bool _showSwitchModal;
+    private bool _switchBusy;
+    private Guid _switchScheduleId;
+    private string? _switchPlanId;
+    private DateTime _switchStartDate = DateTime.Today;
+    private decimal? _switchDiscount;
+    private string? _switchReason;
+
+    private void OpenSwitchModal(Guid scheduleId)
+    {
+        _switchScheduleId = scheduleId;
+        _switchPlanId = null;
+        _switchStartDate = DateTime.Today;
+        _switchDiscount = null;
+        _switchReason = null;
+        _showSwitchModal = true;
+    }
+
+    private void CloseSwitchModal()
+    {
+        if (_switchBusy) return;
+        _showSwitchModal = false;
+    }
+
+    private async Task SubmitSwitchAsync()
+    {
+        if (string.IsNullOrEmpty(_switchPlanId) || !Guid.TryParse(_switchPlanId, out var planId))
+        {
+            Toast.ShowWarning("Select a plan.");
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(_switchReason))
+        {
+            Toast.ShowWarning("A reason is required.");
+            return;
+        }
+
+        _switchBusy = true;
+        try
+        {
+            await PaymentClient.SwitchPaymentPlanAsync(Student.Id, _switchScheduleId, new SwitchPaymentPlanRequest
+            {
+                NewPaymentPlanTypeId = planId,
+                NewStartDate = DateOnly.FromDateTime(_switchStartDate),
+                DiscountPercentage = _switchDiscount,
+                Reason = _switchReason!.Trim()
+            });
+
+            Toast.ShowSuccess("Payment plan switched.");
+            _showSwitchModal = false;
+            await OnSchedulesChanged.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _switchBusy = false;
+        }
+    }
 
     private async Task SetPlanIdAsync(string? v)
     {

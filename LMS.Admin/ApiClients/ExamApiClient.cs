@@ -152,6 +152,38 @@ public class ExamApiClient
             ?? throw new ApiRequestException("Failed to parse response data.");
     }
 
+    public async Task<ExamSubmissionModel[]> GetExamAttemptsAsync(Guid examId, Guid studentId)
+    {
+        var uri = $"/Api/V1.0/Exams/{examId}/Submissions/{studentId}/Attempts";
+
+        var response = await _http.GetAsync(uri);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions);
+            throw new ApiRequestException(error?.Message);
+        }
+
+        return await response.Content.ReadFromJsonAsync<ExamSubmissionModel[]>(_serializerOptions)
+            ?? throw new ApiRequestException("Failed to parse response data.");
+    }
+
+    public async Task<ExamSubmissionModel[]> GetMyExamAttemptsAsync(Guid examId)
+    {
+        var uri = $"/Api/V1.0/Exams/{examId}/MyAttempts";
+
+        var response = await _http.GetAsync(uri);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions);
+            throw new ApiRequestException(error?.Message);
+        }
+
+        return await response.Content.ReadFromJsonAsync<ExamSubmissionModel[]>(_serializerOptions)
+            ?? throw new ApiRequestException("Failed to parse response data.");
+    }
+
     public async Task<Guid> SubmitExamAsync(Guid examId, Stream fileStream, string fileName, string? note = null)
     {
         var uri = $"/Api/V1.0/Exams/{examId}/Submissions";
@@ -186,9 +218,9 @@ public class ExamApiClient
         }
     }
 
-    public async Task ResetSubmissionAsync(Guid submissionId)
+    public async Task ResetSubmissionAsync(Guid submissionId, bool confirm = false)
     {
-        var uri = $"/Api/V1.0/Exams/Submissions/{submissionId}";
+        var uri = $"/Api/V1.0/Exams/Submissions/{submissionId}?confirm={confirm.ToString().ToLowerInvariant()}";
 
         var response = await _http.DeleteAsync(uri);
 
