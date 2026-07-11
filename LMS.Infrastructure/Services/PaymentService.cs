@@ -342,7 +342,7 @@ public class PaymentService(
         foreach (var scheduleId in scheduleIds)
         {
             var unpaidOrdered = await _context.PaymentInstallments
-                .Where(installment => installment.PaymentScheduleId == scheduleId && installment.PaidAt == null)
+                .Where(installment => installment.PaymentScheduleId == scheduleId && installment.PaidAt == null && installment.CancelledAt == null)
                 .OrderBy(installment => installment.DueDate)
                 .ToListAsync();
 
@@ -497,7 +497,7 @@ public class PaymentService(
                 // (which also persisted StripeSessionId on the installment).
                 var installments = await _context.PaymentInstallments
                     .Include(installment => installment.PaymentSchedule)
-                    .Where(installment => installment.StripeSessionId == session.Id && installment.PaidAt == null)
+                    .Where(installment => installment.StripeSessionId == session.Id && installment.PaidAt == null && installment.CancelledAt == null)
                     .ToListAsync();
 
                 if (installments.Count > 0)

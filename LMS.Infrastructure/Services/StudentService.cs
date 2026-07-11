@@ -358,7 +358,7 @@ public class StudentService(
             throw new GraduationAlreadyRecordedException();
 
         var hasUnpaid = await _context.PaymentInstallments
-            .AnyAsync(i => i.PaymentSchedule.StudentId == studentId && i.PaidAt == null);
+            .AnyAsync(i => i.PaymentSchedule.StudentId == studentId && i.PaidAt == null && i.CancelledAt == null);
         if (hasUnpaid)
             throw new ParameterValidationException("studentId", "Cannot graduate a student with unpaid installments.");
 
