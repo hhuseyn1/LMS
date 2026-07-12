@@ -24,6 +24,12 @@ public class HomeworkSubmissionConfiguration : IEntityTypeConfiguration<Homework
         builder.Property(submission => submission.Note)
                .HasMaxLength(1000);
 
+        builder.Property(submission => submission.TeacherNote)
+               .HasMaxLength(1000);
+
+        builder.Property(submission => submission.RejectionReason)
+               .HasMaxLength(500);
+
         builder.HasOne(submission => submission.Homework)
                .WithMany(homework => homework.Submissions)
                .HasForeignKey(submission => submission.HomeworkId)

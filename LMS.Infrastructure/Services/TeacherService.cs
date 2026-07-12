@@ -148,16 +148,29 @@ public class TeacherService(
         var teacher = await _context.Teachers.FirstOrDefaultAsync(teacher => teacher.Id == teacherId)
             ?? throw new TeacherNotFoundException(teacherId);
 
-        var hasLessons = await _context.Lessons.AnyAsync(l => l.MainTeacherId == teacherId);
-        var hasRules = await _context.GroupScheduleRules.AnyAsync(r => r.MainTeacherId == teacherId);
+        // Every relationship pointing at a Teacher is Restrict, so a raw delete would throw an
+        // opaque DbUpdateException. Check each referrer up front and return a clear message
+        // listing exactly what must be resolved first.
+        var blockers = new List<string>();
 
-        if (hasLessons || hasRules)
-            throw new TeacherHasActiveLessonsException(teacherId);
+        if (await _context.Lessons.AnyAsync(l => l.MainTeacherId == teacherId || l.SubstituteTeacherId == teacherId))
+            blockers.Add("lessons (main or substitute teacher)");
+        if (await _context.GroupScheduleRules.AnyAsync(r => r.MainTeacherId == teacherId))
+            blockers.Add("group schedule rules");
+        if (await _context.Homeworks.AnyAsync(h => h.CreatedByTeacherId == teacherId))
+            blockers.Add("authored homeworks");
+        if (await _context.ExamSubmissions.AnyAsync(s => s.GradedByTeacherId == teacherId))
+            blockers.Add("graded exam submissions");
+        if (await _context.HomeworkSubmissions.AnyAsync(s => s.GradedByTeacherId == teacherId))
+            blockers.Add("graded homework submissions");
+        if (await _context.StudentComments.AnyAsync(c => c.TeacherId == teacherId))
+            blockers.Add("student comments");
+        if (await _context.TeacherReviews.AnyAsync(r => r.TeacherId == teacherId))
+            blockers.Add("teacher reviews");
 
-        var hasHomeworks = await _context.Homeworks.AnyAsync(h => h.CreatedByTeacherId == teacherId);
-        if (hasHomeworks)
+        if (blockers.Count > 0)
             throw new ParameterValidationException("teacherId",
-                "Cannot delete a teacher who has created homeworks; reassign or remove those homeworks first.");
+                $"Cannot delete this teacher; resolve the following references first: {string.Join(", ", blockers)}.");
 
         _context.Teachers.Remove(teacher);
         await _context.SaveChangesAsync();

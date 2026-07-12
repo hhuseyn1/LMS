@@ -72,6 +72,19 @@ public class RoomService(ApplicationDbContext context) : IRoomService
         if (room is null)
             return;
 
+        // Lesson.RoomId and GroupScheduleRule.RoomId are both Restrict, so a raw delete would
+        // throw an opaque DbUpdateException — surface a clear message instead.
+        var blockers = new List<string>();
+
+        if (await _context.Lessons.AnyAsync(l => l.RoomId == roomId))
+            blockers.Add("lessons");
+        if (await _context.GroupScheduleRules.AnyAsync(r => r.RoomId == roomId))
+            blockers.Add("group schedule rules");
+
+        if (blockers.Count > 0)
+            throw new ParameterValidationException("roomId",
+                $"Cannot delete this room; resolve the following references first: {string.Join(", ", blockers)}.");
+
         _context.Rooms.Remove(room);
         await _context.SaveChangesAsync();
     }

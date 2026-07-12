@@ -145,7 +145,7 @@ public class PaymentService(
             Created = DateTime.UtcNow,
             PaymentPlanTypeId = plan.Id,
             BaseCoursePrice = basePrice,
-            CouponDiscountPct = discountPct > 0 ? discountPct : null,
+            DiscountPct = discountPct > 0 ? discountPct : null,
             Installments = installments
         };
 

@@ -92,7 +92,7 @@ public static class HomeworkExtensions
                 : null,
 
             Created = BakuTimeConverter.ToBaku(homework.Created),
-            Modified = homework.Modified == default ? null : BakuTimeConverter.ToBaku(homework.Modified),
+            Modified = homework.Modified.HasValue ? BakuTimeConverter.ToBaku(homework.Modified.Value) : null,
 
             IsExpired = DateTime.UtcNow > deadlineUtc,
 

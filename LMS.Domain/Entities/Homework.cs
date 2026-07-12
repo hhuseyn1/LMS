@@ -30,7 +30,7 @@ public class Homework : BaseEntity
     public string? Comment { get; set; }
     public Guid GroupId { get; set; }
     public DateTime Deadline { get; set; }
-    public DateTime Modified { get; set; }
+    public DateTime? Modified { get; set; }
     public string File { get; set; }
     public string? Banner { get; set; }
     public Guid? LessonId { get; set; }

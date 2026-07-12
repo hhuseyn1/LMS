@@ -30,7 +30,6 @@ public class PaymentScheduleConfiguration : IEntityTypeConfiguration<PaymentSche
                .OnDelete(DeleteBehavior.SetNull);
 
         builder.Property(p => p.BaseCoursePrice).HasPrecision(18, 2);
-        builder.Property(p => p.CouponDiscountPct).HasPrecision(5, 2);
-        builder.Property(p => p.CouponCode).HasMaxLength(100);
+        builder.Property(p => p.DiscountPct).HasPrecision(5, 2);
     }
 }

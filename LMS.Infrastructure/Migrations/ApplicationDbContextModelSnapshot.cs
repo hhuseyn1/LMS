@@ -126,6 +126,8 @@ namespace LMS.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CreatedByUserId");
+
                     b.HasIndex("GroupId");
 
                     b.ToTable("Exams", (string)null);
@@ -414,7 +416,7 @@ namespace LMS.Infrastructure.Migrations
                     b.Property<Guid?>("LessonId")
                         .HasColumnType("uuid");
 
-                    b.Property<DateTime>("Modified")
+                    b.Property<DateTime?>("Modified")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Title")
@@ -470,7 +472,8 @@ namespace LMS.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("RejectionReason")
-                        .HasColumnType("text");
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<int>("Status")
                         .ValueGeneratedOnAdd()
@@ -481,7 +484,8 @@ namespace LMS.Infrastructure.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<string>("TeacherNote")
-                        .HasColumnType("text");
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
 
                     b.HasKey("Id");
 
@@ -528,7 +532,8 @@ namespace LMS.Infrastructure.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<string>("Note")
-                        .HasColumnType("text");
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
 
                     b.Property<int>("RoomId")
                         .HasColumnType("integer");
@@ -543,7 +548,8 @@ namespace LMS.Infrastructure.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<string>("Topic")
-                        .HasColumnType("text");
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.HasKey("Id");
 
@@ -758,14 +764,6 @@ namespace LMS.Infrastructure.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
-                    b.Property<string>("CouponCode")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
-                    b.Property<decimal?>("CouponDiscountPct")
-                        .HasPrecision(5, 2)
-                        .HasColumnType("numeric(5,2)");
-
                     b.Property<DateTime>("Created")
                         .HasColumnType("timestamp with time zone");
 
@@ -775,6 +773,10 @@ namespace LMS.Infrastructure.Migrations
                     b.Property<string>("Description")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
+
+                    b.Property<decimal?>("DiscountPct")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
 
                     b.Property<Guid?>("PaymentPlanTypeId")
                         .HasColumnType("uuid");
@@ -1327,11 +1329,19 @@ namespace LMS.Infrastructure.Migrations
 
             modelBuilder.Entity("LMS.Domain.Entities.Exam", b =>
                 {
+                    b.HasOne("LMS.Domain.Entities.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("LMS.Domain.Entities.Group", "Group")
                         .WithMany("Exams")
                         .HasForeignKey("GroupId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("CreatedBy");
 
                     b.Navigation("Group");
                 });

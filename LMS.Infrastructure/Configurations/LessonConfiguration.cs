@@ -16,6 +16,12 @@ public class LessonConfiguration : IEntityTypeConfiguration<Lesson>
                .IsRequired()
                .HasDefaultValue(false);
 
+        builder.Property(lesson => lesson.Note)
+               .HasMaxLength(1000);
+
+        builder.Property(lesson => lesson.Topic)
+               .HasMaxLength(500);
+
         builder.Property(lesson => lesson.Created)
                .HasDefaultValueSql("now()");
 

@@ -100,6 +100,13 @@ public class ManagerService(
         var manager = await _context.Managers.FirstOrDefaultAsync(manager => manager.Id == managerId)
             ?? throw new ManagerNotFoundException(managerId);
 
+        // Exam.CreatedByUserId references this manager but User is TPC-mapped (no DB FK), so the
+        // database cannot block the delete — guard it here to avoid dangling creator references.
+        var hasExams = await _context.Exams.AnyAsync(exam => exam.CreatedByUserId == managerId);
+        if (hasExams)
+            throw new ParameterValidationException("managerId",
+                "Cannot delete a manager who has created exams; reassign or remove those exams first.");
+
         _context.Managers.Remove(manager);
         await _context.SaveChangesAsync();
     }

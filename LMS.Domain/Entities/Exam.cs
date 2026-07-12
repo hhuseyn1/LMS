@@ -28,5 +28,6 @@ public class Exam : BaseEntity
     public string? ExamProjectGuideContentType { get; set; }
 
     public Group? Group { get; set; }
+    public User CreatedBy { get; set; } = null!;
     public ICollection<ExamSubmission> Submissions { get; set; }
 }

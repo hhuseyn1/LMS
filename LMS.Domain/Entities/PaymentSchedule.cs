@@ -13,6 +13,5 @@ public class PaymentSchedule : BaseEntity
     public Guid? PaymentPlanTypeId { get; set; }
     public PaymentPlanType? PaymentPlanType { get; set; }
     public decimal? BaseCoursePrice { get; set; }
-    public decimal? CouponDiscountPct { get; set; }
-    public string? CouponCode { get; set; }
+    public decimal? DiscountPct { get; set; }
 }
