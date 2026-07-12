@@ -1003,6 +1003,15 @@ else
 
     private async Task LoadGraduationSnapshotAsync()
     {
+        // A snapshot only exists once the student has graduated. Skip the call entirely for
+        // non-graduated students — the endpoint returns 404 for them, which is a normal
+        // "no certificate yet" state, not an error to surface.
+        if (student?.GraduatedAt is null)
+        {
+            _graduationSnapshot = null;
+            return;
+        }
+
         try
         {
             _graduationSnapshot = await StudentApiClient.GetGraduationSnapshotAsync(StudentId);

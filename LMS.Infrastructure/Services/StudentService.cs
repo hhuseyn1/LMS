@@ -445,6 +445,9 @@ public class StudentService(
 
         return ranked
             .OrderByDescending(x => x.Total)
+            .ThenBy(x => x.Surname)
+            .ThenBy(x => x.Name)
+            .ThenBy(x => x.Patronymic)
             .Select((x, i) => new StudentRankingModel
             {
                 StudentId = x.Id,
@@ -476,6 +479,9 @@ public class StudentService(
 
         return ranked
             .OrderByDescending(x => x.Total)
+            .ThenBy(x => x.Surname)
+            .ThenBy(x => x.Name)
+            .ThenBy(x => x.Patronymic)
             .Select((x, i) => new StudentRankingModel
             {
                 StudentId = x.Id,

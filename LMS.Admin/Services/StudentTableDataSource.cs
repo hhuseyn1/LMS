@@ -108,7 +108,9 @@ public class StudentTableDataSource : ITableDataSource<StudentTableItem>
                  student.Surname.Contains(term, StringComparison.OrdinalIgnoreCase)));
         }
 
-        var totalCount = students.Count();
+        // When the backend pages the data (no local group/search filter), the true total is the
+        // API's page count — not students.Count(), which here is only the current page's items.
+        var totalCount = useLocalPaging ? students.Count() : studentPage.Count;
 
         if (useLocalPaging)
         {

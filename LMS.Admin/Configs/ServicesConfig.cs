@@ -25,7 +25,8 @@ public static class ServicesConfig
 
         services
             .AddHttpClient<AuthenticationApiClient>(client => client.BaseAddress = baseUri)
-            .AddHttpMessageHandler<ApiErrorHandlingHandler>();
+            .AddHttpMessageHandler<ApiErrorHandlingHandler>()
+            .AddHttpMessageHandler<CustomAuthorizationMessageHandler>();
 
         services
             .AddHttpClient<UserApiClient>(client => client.BaseAddress = baseUri)
