@@ -55,11 +55,17 @@ public class AttendanceService(ApplicationDbContext context) : IAttendanceServic
         if (lesson is null)
             throw new LessonNotFoundException(lessonId);
 
+        // A student appears on the sheet only if they had joined the group by the lesson date.
+        // "Joined" now comes from the open StudentGroupHistory record (JoinedAt, stored UTC);
+        // .All() keeps the old "no record ⇒ include" behaviour.
+        var lessonDayEnd = DateTime.SpecifyKind(lesson.Date.ToDateTime(TimeOnly.MaxValue), DateTimeKind.Utc);
         var students = await _context.Students
             .AsNoTracking()
             .Where(student => student.GroupId == lesson.GroupId
                 && student.GraduatedAt == null
-                && (student.GroupEnrolledAt == null || student.GroupEnrolledAt <= lesson.Date))
+                && _context.StudentGroupHistories
+                    .Where(h => h.StudentId == student.Id && h.LeftAt == null)
+                    .All(h => h.JoinedAt <= lessonDayEnd))
             .ToArrayAsync();
 
         var attendances = await _context.LessonAttendances
@@ -148,7 +154,15 @@ public class AttendanceService(ApplicationDbContext context) : IAttendanceServic
         if (student.GroupId is null || student.GroupId != lesson.GroupId)
             throw new ForbiddenException();
 
-        if (student.GroupEnrolledAt.HasValue && student.GroupEnrolledAt.Value > lesson.Date)
+        // Cannot mark attendance for a lesson that predates the student joining the group.
+        // The join date is the open StudentGroupHistory record's JoinedAt (UTC); a missing
+        // record imposes no restriction (matches the previous null-GroupEnrolledAt behaviour).
+        var lessonDayEnd = DateTime.SpecifyKind(lesson.Date.ToDateTime(TimeOnly.MaxValue), DateTimeKind.Utc);
+        var joinedAt = await _context.StudentGroupHistories
+            .Where(h => h.StudentId == studentId && h.LeftAt == null)
+            .Select(h => (DateTime?)h.JoinedAt)
+            .FirstOrDefaultAsync();
+        if (joinedAt.HasValue && joinedAt.Value > lessonDayEnd)
             throw new ForbiddenException();
 
         if (student.IsFrozen && request.Status != AttendanceStatus.QB)

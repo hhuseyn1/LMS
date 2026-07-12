@@ -61,6 +61,8 @@ public class AcademicLeaveService(ApplicationDbContext context) : IAcademicLeave
         _context.AcademicLeaves.Add(leave);
         await _context.SaveChangesAsync();
 
+        await SyncAcademicLeaveFlagAsync(student);
+
         return new AcademicLeaveModel
         {
             Id = leave.Id,
@@ -85,5 +87,25 @@ public class AcademicLeaveService(ApplicationDbContext context) : IAcademicLeave
         leave.Student.IsOnAcademicLeave = false;
 
         await _context.SaveChangesAsync();
+
+        await SyncAcademicLeaveFlagAsync(leave.Student);
+    }
+
+    // Self-heals the denormalized Student.IsOnAcademicLeave flag against the actual open-leave
+    // state (a leave with no end date, or one that ends in the future). Keeps the fast-path flag
+    // in sync on every write even if a leave was created/ended outside this service. Cheap: one
+    // AnyAsync, and a second SaveChanges only when the flag had actually drifted.
+    private async Task SyncAcademicLeaveFlagAsync(Student student)
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+        var actuallyOnLeave = await _context.AcademicLeaves
+            .AnyAsync(a => a.StudentId == student.Id && (a.EndDate == null || a.EndDate > today));
+
+        if (student.IsOnAcademicLeave != actuallyOnLeave)
+        {
+            student.IsOnAcademicLeave = actuallyOnLeave;
+            await _context.SaveChangesAsync();
+        }
     }
 }

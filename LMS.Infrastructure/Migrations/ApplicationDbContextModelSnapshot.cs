@@ -1259,9 +1259,6 @@ namespace LMS.Infrastructure.Migrations
                     b.Property<DateTime?>("GraduatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateOnly?>("GroupEnrolledAt")
-                        .HasColumnType("date");
-
                     b.Property<Guid?>("GroupId")
                         .HasColumnType("uuid");
 

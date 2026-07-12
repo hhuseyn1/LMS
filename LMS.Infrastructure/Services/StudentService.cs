@@ -144,7 +144,6 @@ public class StudentService(
             Id = Guid.NewGuid(),
             GroupId = group.Id,
             Group = group,
-            GroupEnrolledAt = DateOnly.FromDateTime(DateTime.UtcNow),
             Patronymic = string.IsNullOrWhiteSpace(request.Patronymic) ? null : request.Patronymic.Trim(),
             PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber) ? null : request.PhoneNumber.Trim()
         };
@@ -187,8 +186,8 @@ public class StudentService(
             Id = Guid.NewGuid(),
             StudentId = newStudent.Id,
             GroupId = group.Id,
-            JoinedAt = BakuTimeConverter.Now,
-            Created = BakuTimeConverter.Now
+            JoinedAt = DateTime.UtcNow,
+            Created = DateTime.UtcNow
         });
 
         await _context.SaveChangesAsync();
@@ -293,7 +292,6 @@ public class StudentService(
             ?? throw new GroupNotFoundException(groupId);
 
         student.GroupId = groupId;
-        student.GroupEnrolledAt = DateOnly.FromDateTime(DateTime.UtcNow);
         await RecordGroupChangeAsync(studentId, groupId);
         await _context.SaveChangesAsync();
     }
@@ -305,7 +303,6 @@ public class StudentService(
 
         var defaultGroup = await EnsureDefaultGroupWithCapacityAsync();
         student.GroupId = defaultGroup.Id;
-        student.GroupEnrolledAt = DateOnly.FromDateTime(DateTime.UtcNow);
         await RecordGroupChangeAsync(studentId, defaultGroup.Id);
         await _context.SaveChangesAsync();
     }
@@ -316,7 +313,8 @@ public class StudentService(
     // The caller must invoke SaveChangesAsync to persist both this and the Student.GroupId change.
     private async Task RecordGroupChangeAsync(Guid studentId, Guid? newGroupId)
     {
-        var now = BakuTimeConverter.Now;
+        // UTC to match every other audit timestamp in the system; converted to Baku on read.
+        var now = DateTime.UtcNow;
 
         var openRecord = await _context.StudentGroupHistories
             .FirstOrDefaultAsync(history => history.StudentId == studentId && history.LeftAt == null);
@@ -388,8 +386,8 @@ public class StudentService(
             {
                 GroupId = history.GroupId,
                 GroupName = history.Group != null ? history.Group.Name : null,
-                JoinedAt = history.JoinedAt,
-                LeftAt = history.LeftAt
+                JoinedAt = BakuTimeConverter.ToBaku(history.JoinedAt),
+                LeftAt = BakuTimeConverter.ToBaku(history.LeftAt)
             })
             .ToArrayAsync();
     }
