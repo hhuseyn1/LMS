@@ -37,6 +37,6 @@ public class Homework : BaseEntity
     public Guid CreatedByTeacherId { get; set; }
     public Group? Group { get; set; }
     public Lesson? Lesson { get; set; }
-    public Teacher? CreatedByTeacher { get; set; }
+    public Teacher CreatedByTeacher { get; set; } = null!;
     public ICollection<HomeworkSubmission> Submissions { get; set; }
 }

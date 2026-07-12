@@ -36,5 +36,13 @@ public class HomeworkConfiguration : IEntityTypeConfiguration<Homework>
                .WithMany(group => group.Homeworks)
                .HasForeignKey(homework => homework.GroupId)
                .OnDelete(DeleteBehavior.Cascade);
+
+        // Restrict (not the convention default Cascade): deleting a teacher must never silently
+        // wipe the homeworks they authored and the student submissions to them. Mirrors every
+        // other Teacher relationship; TeacherService guards this with a clear message.
+        builder.HasOne(homework => homework.CreatedByTeacher)
+               .WithMany()
+               .HasForeignKey(homework => homework.CreatedByTeacherId)
+               .OnDelete(DeleteBehavior.Restrict);
     }
 }

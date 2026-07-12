@@ -1433,7 +1433,7 @@ namespace LMS.Infrastructure.Migrations
                     b.HasOne("LMS.Domain.Entities.Teacher", "CreatedByTeacher")
                         .WithMany()
                         .HasForeignKey("CreatedByTeacherId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("LMS.Domain.Entities.Group", "Group")

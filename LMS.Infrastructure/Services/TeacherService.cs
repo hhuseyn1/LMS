@@ -154,6 +154,11 @@ public class TeacherService(
         if (hasLessons || hasRules)
             throw new TeacherHasActiveLessonsException(teacherId);
 
+        var hasHomeworks = await _context.Homeworks.AnyAsync(h => h.CreatedByTeacherId == teacherId);
+        if (hasHomeworks)
+            throw new ParameterValidationException("teacherId",
+                "Cannot delete a teacher who has created homeworks; reassign or remove those homeworks first.");
+
         _context.Teachers.Remove(teacher);
         await _context.SaveChangesAsync();
     }
