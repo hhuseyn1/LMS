@@ -14,12 +14,16 @@ public class OverdueStudentTableDataSource(PaymentApiClient paymentApiClient) : 
         if (request is null)
             throw new ArgumentNullException(nameof(request));
 
-        // The only sortable column is "days overdue"; default to most-overdue-first.
+        var textFilter = request.Filter as TextColumnFilter;
+
+        // Default sort is "days overdue", most-overdue-first. Search supports student name and group.
         var page = await _paymentApiClient.GetOverdueStudentsAsync(
             request.Skip,
             request.Take,
             request.Sort?.Key ?? "DaysOverdue",
-            request.Sort?.IsDescending ?? true);
+            request.Sort?.IsDescending ?? true,
+            textFilter?.Key,
+            textFilter?.Value);
 
         return new TableContent<OverdueStudentTableItem>
         {

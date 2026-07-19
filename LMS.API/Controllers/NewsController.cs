@@ -15,9 +15,9 @@ public class NewsController(INewsService newsService) : BaseApiController
 
     [HttpGet]
     [Authorize(Roles = "Admin,Manager")]
-    public async Task<Page<NewsModel>> GetAllNewsAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false)
+    public async Task<Page<NewsModel>> GetAllNewsAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false, NewsTypes? type = null)
     {
-        return await _newsService.GetNewsAsync(skip, take, filterBy, filterValue, orderBy, isDescending);
+        return await _newsService.GetNewsAsync(skip, take, filterBy, filterValue, orderBy, isDescending, type);
     }
 
     [HttpGet("Public")]

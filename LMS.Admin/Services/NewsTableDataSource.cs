@@ -1,4 +1,5 @@
 ﻿using LMS.Admin.Models;
+using LMS.Domain.Enums;
 using LMS.Domain.Models;
 using LMS.Admin.ApiClients;
 
@@ -9,6 +10,7 @@ public class NewsTableDataSource : ITableDataSource<NewsTableItem>
     private readonly NewsApiClient _newsApiClient;
     private readonly bool _isTeacher;
     private readonly bool _isStudent;
+    private readonly NewsTypes? _typeFilter;
 
     public NewsTableDataSource(NewsApiClient newsApiClient)
     {
@@ -31,6 +33,15 @@ public class NewsTableDataSource : ITableDataSource<NewsTableItem>
         _isStudent = isStudent;
     }
 
+    // Admin/manager view: optionally restrict the list to a single news type.
+    public NewsTableDataSource(NewsApiClient newsApiClient, NewsTypes? typeFilter)
+    {
+        _newsApiClient = newsApiClient;
+        _isTeacher = false;
+        _isStudent = false;
+        _typeFilter = typeFilter;
+    }
+
     public bool SupportsPagination => true;
 
     public async Task<TableContent<NewsTableItem>> GetItems(TableContentRequest request)
@@ -44,7 +55,7 @@ public class NewsTableDataSource : ITableDataSource<NewsTableItem>
         else if (_isTeacher)
             newsPage = await _newsApiClient.GetTeacherNewsAsync(request.Skip, request.Take, request.Sort?.Key, request.Sort?.IsDescending);
         else
-            newsPage = await _newsApiClient.GetNewsAsync(request.Skip, request.Take, textFilter?.Key, textFilter?.Value, request.Sort?.Key, request.Sort?.IsDescending);
+            newsPage = await _newsApiClient.GetNewsAsync(request.Skip, request.Take, textFilter?.Key, textFilter?.Value, request.Sort?.Key, request.Sort?.IsDescending, _typeFilter);
 
         return new TableContent<NewsTableItem>
         {

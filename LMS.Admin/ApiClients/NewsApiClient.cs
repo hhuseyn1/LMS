@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Web;
 using LMS.Admin.Services;
+using LMS.Domain.Enums;
 using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
@@ -21,7 +22,7 @@ public class NewsApiClient
         _serializerOptions = new JsonSerializerOptions();
     }
 
-    public async Task<Page<NewsModel>> GetNewsAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool? isDescending = null)
+    public async Task<Page<NewsModel>> GetNewsAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool? isDescending = null, NewsTypes? type = null)
     {
         var sb = new StringBuilder("/Api/V1.0/News");
         sb.Append($"?skip={skip}&take={take}");
@@ -37,6 +38,9 @@ public class NewsApiClient
 
         if (isDescending.HasValue)
             sb.Append($"&isDescending={isDescending}");
+
+        if (type.HasValue)
+            sb.Append($"&type={(int)type.Value}");
 
         var uri = sb.ToString();
 

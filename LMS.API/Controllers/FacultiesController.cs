@@ -19,6 +19,13 @@ public class FacultiesController(IFacultyService facultyService) : BaseApiContro
         return await _facultyService.GetFacultiesAsync();
     }
 
+    [HttpGet("Page")]
+    [Authorize(Roles = "Admin,Manager")]
+    public async Task<Page<FacultyModel>> GetFacultiesPageAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false)
+    {
+        return await _facultyService.GetFacultiesPageAsync(skip, take, filterBy, filterValue, orderBy, isDescending);
+    }
+
     [HttpGet("{facultyId:guid}")]
     [Authorize(Roles = "Admin,Manager")]
     public async Task<FacultyModel> GetFacultyByIdAsync(Guid facultyId)

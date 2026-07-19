@@ -19,7 +19,7 @@ public class NewsService(
     private readonly ApplicationDbContext _context = context;
     private readonly IFileStorageService _fileStorage = fileStorage;
 
-    public async Task<Page<NewsModel>> GetNewsAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false)
+    public async Task<Page<NewsModel>> GetNewsAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false, NewsTypes? type = null)
     {
         take = Math.Clamp(take, 0, AppConstants.MaxPageSize);
 
@@ -29,6 +29,9 @@ public class NewsService(
         var query = _context.News
             .AsNoTracking()
             .ApplyILikeFilter(filterBy, filterValue);
+
+        if (type.HasValue)
+            query = query.Where(news => news.Type == type.Value);
 
         var count = await query.CountAsync();
 

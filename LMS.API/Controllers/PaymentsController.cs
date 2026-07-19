@@ -93,6 +93,6 @@ public class PaymentsController(IPaymentService paymentService, ILogger<Payments
 
     [HttpGet("Overdue")]
     [Authorize(Roles = "Admin,Manager")]
-    public async Task<Page<OverdueStudentModel>> GetOverdueStudentsAsync(int skip = 0, int take = 15, string? orderBy = null, bool isDescending = true)
-        => await _paymentService.GetOverdueStudentsAsync(skip, take, orderBy, isDescending);
+    public async Task<Page<OverdueStudentModel>> GetOverdueStudentsAsync(int skip = 0, int take = 15, string? orderBy = null, bool isDescending = true, string? filterBy = null, string? filterValue = null)
+        => await _paymentService.GetOverdueStudentsAsync(skip, take, orderBy, isDescending, filterBy, filterValue);
 }

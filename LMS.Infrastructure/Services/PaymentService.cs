@@ -550,7 +550,7 @@ public class PaymentService(
         await _context.SaveChangesAsync();
     }
 
-    public async Task<Page<OverdueStudentModel>> GetOverdueStudentsAsync(int skip = 0, int take = 15, string? orderBy = null, bool isDescending = true)
+    public async Task<Page<OverdueStudentModel>> GetOverdueStudentsAsync(int skip = 0, int take = 15, string? orderBy = null, bool isDescending = true, string? filterBy = null, string? filterValue = null)
     {
         take = Math.Clamp(take, 0, AppConstants.MaxPageSize);
 
@@ -586,13 +586,35 @@ public class PaymentService(
                          GroupName = s.Group != null ? s.Group.Name : null
                      };
 
+        // Optional search by student full name or group name.
+        if (!string.IsNullOrWhiteSpace(filterBy) && !string.IsNullOrWhiteSpace(filterValue))
+        {
+            var pattern = $"%{filterValue.Trim()}%";
+            joined = filterBy.ToLowerInvariant() switch
+            {
+                "fullname" => joined.Where(x => EF.Functions.ILike(x.Name + " " + x.Surname, pattern)),
+                "groupname" => joined.Where(x => x.GroupName != null && EF.Functions.ILike(x.GroupName, pattern)),
+                _ => joined
+            };
+        }
+
         var count = await joined.CountAsync();
 
-        // The only sortable column is "days overdue", which is the inverse of MinDueDate
-        // (oldest due date = most overdue). Default (isDescending) shows most overdue first.
-        joined = isDescending
-            ? joined.OrderBy(x => x.MinDueDate)
-            : joined.OrderByDescending(x => x.MinDueDate);
+        // Sortable columns: student ("FullName"), group ("GroupName") and "days overdue".
+        // Days overdue is the inverse of MinDueDate (oldest due date = most overdue), so its
+        // default (isDescending) shows most overdue first.
+        joined = orderBy?.ToLowerInvariant() switch
+        {
+            "fullname" => isDescending
+                ? joined.OrderByDescending(x => x.Name).ThenByDescending(x => x.Surname)
+                : joined.OrderBy(x => x.Name).ThenBy(x => x.Surname),
+            "groupname" => isDescending
+                ? joined.OrderByDescending(x => x.GroupName)
+                : joined.OrderBy(x => x.GroupName),
+            _ => isDescending
+                ? joined.OrderBy(x => x.MinDueDate)
+                : joined.OrderByDescending(x => x.MinDueDate)
+        };
 
         var rows = await joined.Skip(skip).Take(take).ToListAsync();
 

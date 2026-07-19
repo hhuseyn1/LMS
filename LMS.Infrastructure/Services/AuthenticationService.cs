@@ -178,6 +178,9 @@ public class AuthenticationService(
         session.AccessTokenId = Guid.NewGuid();
         session.RefreshTokenId = Guid.NewGuid();
         session.Refreshed = DateTime.UtcNow;
+        // Slide the session forward on every refresh so an actively-used session never
+        // hits the absolute expiry mid-use; only genuine inactivity lets it lapse.
+        session.Expires = DateTime.UtcNow.AddDays(_settings.RefreshTokenExpiresInDays);
 
         await _context.SaveChangesAsync();
 

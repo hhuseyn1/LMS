@@ -33,6 +33,35 @@ public class FacultyApiClient
             ?? throw new ApiRequestException("Failed to parse response data.");
     }
 
+    public async Task<Page<FacultyModel>> GetFacultiesPageAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool? isDescending = null)
+    {
+        var sb = new System.Text.StringBuilder("/Api/V1.0/Faculties/Page");
+        sb.Append($"?skip={skip}&take={take}");
+
+        if (!string.IsNullOrWhiteSpace(filterBy))
+            sb.Append($"&filterBy={Uri.EscapeDataString(filterBy)}");
+
+        if (!string.IsNullOrWhiteSpace(filterValue))
+            sb.Append($"&filterValue={Uri.EscapeDataString(filterValue)}");
+
+        if (!string.IsNullOrWhiteSpace(orderBy))
+            sb.Append($"&orderBy={Uri.EscapeDataString(orderBy)}");
+
+        if (isDescending.HasValue)
+            sb.Append($"&isDescending={isDescending.Value}");
+
+        var response = await _http.GetAsync(sb.ToString());
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions);
+            throw new ApiRequestException(error?.Message);
+        }
+
+        return await response.Content.ReadFromJsonAsync<Page<FacultyModel>>(_serializerOptions)
+            ?? throw new ApiRequestException("Failed to parse response data.");
+    }
+
     public async Task<FacultyModel> GetFacultyByIdAsync(Guid facultyId)
     {
         var response = await _http.GetAsync($"/Api/V1.0/Faculties/{facultyId}");

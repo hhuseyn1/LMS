@@ -11,8 +11,8 @@
        DataSource="_dataSource"
        OnClick="OpenStudent">
     <Columns>
-        <Column TItem="OverdueStudentTableItem" Key="FullName" Title="Student" />
-        <Column TItem="OverdueStudentTableItem" Key="GroupName" Title="Group" />
+        <Column TItem="OverdueStudentTableItem" Key="FullName" Title="Student" IsSortable="true" IsFilterable="true" />
+        <Column TItem="OverdueStudentTableItem" Key="GroupName" Title="Group" IsSortable="true" IsFilterable="true" />
         <Column TItem="OverdueStudentTableItem" Key="DaysOverdue" Title="Days overdue" IsSortable="true" />
         <Column TItem="OverdueStudentTableItem" Key="OverdueInstallments" Title="Installments" />
         <Column TItem="OverdueStudentTableItem" Key="OverdueAmount" Title="Overdue amount" />

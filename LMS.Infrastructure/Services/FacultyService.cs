@@ -1,3 +1,4 @@
+using LMS.Application.Constants;
 using LMS.Application.Helpers;
 using LMS.Application.Interfaces;
 using LMS.Domain.Entities;
@@ -27,6 +28,59 @@ public class FacultyService(ApplicationDbContext context) : IFacultyService
                 Created = BakuTimeConverter.ToBaku(f.Created)
             })
             .ToArrayAsync();
+    }
+
+    public async Task<Page<FacultyModel>> GetFacultiesPageAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false)
+    {
+        take = Math.Clamp(take, 0, AppConstants.MaxPageSize);
+
+        if (take == 0)
+            return new Page<FacultyModel>();
+
+        var query = _context.Faculties.AsNoTracking();
+
+        // Search by faculty name (the only text column).
+        if (!string.IsNullOrWhiteSpace(filterValue) &&
+            (string.IsNullOrWhiteSpace(filterBy) || filterBy.Equals("Name", StringComparison.OrdinalIgnoreCase)))
+        {
+            var pattern = $"%{filterValue.Trim()}%";
+            query = query.Where(f => EF.Functions.ILike(f.Name, pattern));
+        }
+
+        var count = await query.CountAsync();
+
+        query = orderBy?.ToLowerInvariant() switch
+        {
+            "groupcount" => isDescending
+                ? query.OrderByDescending(f => f.Groups.Count)
+                : query.OrderBy(f => f.Groups.Count),
+            "created" => isDescending
+                ? query.OrderByDescending(f => f.Created)
+                : query.OrderBy(f => f.Created),
+            "name" => isDescending
+                ? query.OrderByDescending(f => f.Name)
+                : query.OrderBy(f => f.Name),
+            _ => query.OrderBy(f => f.Name)
+        };
+
+        var items = await query
+            .Skip(skip)
+            .Take(take)
+            .Select(f => new FacultyModel
+            {
+                Id = f.Id,
+                Name = f.Name,
+                BasePrice = f.BasePrice,
+                GroupCount = f.Groups.Count,
+                Created = BakuTimeConverter.ToBaku(f.Created)
+            })
+            .ToArrayAsync();
+
+        return new Page<FacultyModel>
+        {
+            Count = count,
+            Items = items
+        };
     }
 
     public async Task<FacultyModel> GetFacultyByIdAsync(Guid facultyId)

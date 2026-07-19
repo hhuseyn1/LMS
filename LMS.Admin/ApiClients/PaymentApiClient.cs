@@ -142,7 +142,7 @@ public class PaymentApiClient
         }
     }
 
-    public async Task<Page<OverdueStudentModel>> GetOverdueStudentsAsync(int skip = 0, int take = 15, string? orderBy = null, bool? isDescending = null)
+    public async Task<Page<OverdueStudentModel>> GetOverdueStudentsAsync(int skip = 0, int take = 15, string? orderBy = null, bool? isDescending = null, string? filterBy = null, string? filterValue = null)
     {
         var sb = new StringBuilder("/Api/V1.0/Payments/Overdue");
         sb.Append($"?skip={skip}&take={take}");
@@ -152,6 +152,12 @@ public class PaymentApiClient
 
         if (isDescending.HasValue)
             sb.Append($"&isDescending={isDescending.Value}");
+
+        if (!string.IsNullOrWhiteSpace(filterBy))
+            sb.Append($"&filterBy={Uri.EscapeDataString(filterBy)}");
+
+        if (!string.IsNullOrWhiteSpace(filterValue))
+            sb.Append($"&filterValue={Uri.EscapeDataString(filterValue)}");
 
         var response = await _http.GetAsync(sb.ToString());
 
