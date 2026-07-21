@@ -75,7 +75,8 @@ else
                 {
                     <GroupTab_Teachers Group="group"
                                        RemovingTeacherId="_removingTeacherId"
-                                       OnRemoveTeacher="RemoveTeacherFromGroupAsync" />
+                                       OnRemoveTeacher="RemoveTeacherFromGroupAsync"
+                                       OnTeacherAdded="LoadGroupAsync" />
                 }
                 else if (_activeTab == 3)
                 {

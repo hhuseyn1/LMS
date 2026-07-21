@@ -1,6 +1,7 @@
 ﻿@page "/Admin/Teachers/{TeacherId:guid}"
 @page "/Manager/Teachers/{TeacherId:guid}"
 @attribute [Authorize(Roles = "Admin,Manager")]
+@implements IDisposable
 @inject NavigationManager Navigation
 @inject TeacherApiClient TeacherApiClient
 @inject GroupApiClient GroupApiClient
@@ -135,7 +136,55 @@ else
 
             <hr />
 
-            <h5>Groups</h5>
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="mb-0">Groups</h5>
+                <button class="btn btn-sm btn-success" @onclick="ToggleGroupPickerAsync">
+                    <span class="bi @(_showGroupPicker ? "bi-x-lg" : "bi-plus-lg") me-1"></span>
+                    @(_showGroupPicker ? "Cancel" : "Assign group")
+                </button>
+            </div>
+
+            @if (_showGroupPicker)
+            {
+                <div class="card bg-body-tertiary mb-3">
+                    <div class="card-body">
+                        <label class="form-label">Search group</label>
+                        <input class="form-control form-control-sm"
+                               placeholder="Group name..."
+                               value="@_groupSearch"
+                               @oninput="OnGroupSearchInput" />
+
+                        <select class="form-select mt-2" @bind="_selectedGroupId">
+                            <option value="">-- Select group --</option>
+                            @foreach (var g in AssignableGroups)
+                            {
+                                <option value="@g.Id">@g.Name</option>
+                            }
+                        </select>
+
+                        <div class="d-flex align-items-center gap-2 mt-2">
+                            <button class="btn btn-sm btn-primary"
+                                    @onclick="AssignGroupAsync"
+                                    disabled="@(_isAssigningGroup || string.IsNullOrEmpty(_selectedGroupId))">
+                                @if (_isAssigningGroup)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-1"></span>
+                                }
+                                Assign
+                            </button>
+
+                            @if (_isSearchingGroups)
+                            {
+                                <span class="spinner-border spinner-border-sm text-secondary"></span>
+                            }
+                            else if (!AssignableGroups.Any())
+                            {
+                                <small class="text-muted">No matching group available.</small>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
 
             @if (_assignedGroups.Any())
             {
@@ -188,9 +237,20 @@ else
 
     private List<GroupModel> _assignedGroups = new();
 
+    private bool _showGroupPicker;
+    private string _groupSearch = string.Empty;
+    private string? _selectedGroupId;
+    private GroupModel[] _groupSearchResults = [];
+    private bool _isSearchingGroups;
+    private bool _isAssigningGroup;
+    private CancellationTokenSource? _groupSearchDebounce;
+
     private bool _isSaving;
     private bool _isDeleting;
     private bool _showResetPasswordModal;
+
+    private IEnumerable<GroupModel> AssignableGroups =>
+        _groupSearchResults.Where(g => _assignedGroups.All(assigned => assigned.Id != g.Id));
 
     protected override async Task OnInitializedAsync()
     {
@@ -227,18 +287,124 @@ else
 
     private async Task LoadGroupsAsync()
     {
-        _assignedGroups.Clear();
-
         try
         {
-            var page = await GroupApiClient.GetGroupsAsync(0, 15);
-            _assignedGroups = page.Items
-                .Where(g => g.Teachers != null && g.Teachers.Any(t => t.Id == TeacherId))
-                .ToList();
+            const int pageSize = 30;
+            var groups = new List<GroupModel>();
+            int skip = 0;
+
+            while (true)
+            {
+                var page = await GroupApiClient.GetGroupsByTeacherIdAsync(TeacherId, skip, pageSize);
+                var items = page.Items?.ToList() ?? [];
+                if (items.Count == 0)
+                    break;
+
+                groups.AddRange(items);
+                skip += pageSize;
+
+                if (groups.Count >= page.Count)
+                    break;
+            }
+
+            _assignedGroups = groups;
         }
         catch (Exception ex)
         {
             Toast.ShowError(ex.Message);
+        }
+    }
+
+    private async Task ToggleGroupPickerAsync()
+    {
+        _showGroupPicker = !_showGroupPicker;
+
+        if (!_showGroupPicker)
+        {
+            _groupSearch = string.Empty;
+            _selectedGroupId = null;
+            _groupSearchResults = [];
+            return;
+        }
+
+        await SearchGroupsAsync();
+    }
+
+    private async Task OnGroupSearchInput(ChangeEventArgs args)
+    {
+        _groupSearch = args.Value?.ToString() ?? string.Empty;
+
+        _groupSearchDebounce?.Cancel();
+        _groupSearchDebounce?.Dispose();
+        _groupSearchDebounce = new CancellationTokenSource();
+        var token = _groupSearchDebounce.Token;
+
+        try
+        {
+            await Task.Delay(300, token);
+            await SearchGroupsAsync(token);
+        }
+        catch (TaskCanceledException) { }
+    }
+
+    private async Task SearchGroupsAsync(CancellationToken token = default)
+    {
+        _isSearchingGroups = true;
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            var page = await GroupApiClient.GetGroupsAsync(
+                skip: 0,
+                take: 30,
+                filterBy: "Name",
+                filterValue: string.IsNullOrWhiteSpace(_groupSearch) ? null : _groupSearch);
+
+            if (token.IsCancellationRequested)
+                return;
+
+            _groupSearchResults = page.Items?.ToArray() ?? [];
+
+            if (!AssignableGroups.Any(g => g.Id.ToString() == _selectedGroupId))
+                _selectedGroupId = null;
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError($"Could not load groups: {ex.Message}");
+        }
+        finally
+        {
+            _isSearchingGroups = false;
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task AssignGroupAsync()
+    {
+        if (!Guid.TryParse(_selectedGroupId, out var groupId))
+            return;
+
+        _isAssigningGroup = true;
+
+        try
+        {
+            await GroupApiClient.AddTeacherToGroupAsync(groupId, TeacherId);
+            Toast.ShowSuccess("Group assigned to teacher.");
+
+            _showGroupPicker = false;
+            _groupSearch = string.Empty;
+            _selectedGroupId = null;
+            _groupSearchResults = [];
+
+            await LoadGroupsAsync();
+        }
+        catch (Exception ex)
+        {
+            Toast.ShowError(ex.Message);
+        }
+        finally
+        {
+            _isAssigningGroup = false;
         }
     }
 
@@ -360,5 +526,11 @@ else
         {
             Toast.ShowError($"Error: {ex.Message}");
         }
+    }
+
+    public void Dispose()
+    {
+        _groupSearchDebounce?.Cancel();
+        _groupSearchDebounce?.Dispose();
     }
 }

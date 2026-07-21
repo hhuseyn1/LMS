@@ -42,6 +42,13 @@ public class GroupsController(IGroupService groupService) : BaseApiController
         return await _groupService.GetTeacherGroupsAsync(teacherId, skip, take);
     }
 
+    [HttpGet("ByTeacher/{teacherId:guid}")]
+    [Authorize(Roles = "Admin,Manager")]
+    public async Task<Page<GroupModel>> GetGroupsByTeacherIdAsync(Guid teacherId, int skip = 0, int take = 15)
+    {
+        return await _groupService.GetTeacherGroupsAsync(teacherId, skip, take);
+    }
+
     [HttpGet("{groupId}/Teacher")]
     [Authorize(Roles = "Teacher")]
     public async Task<GroupModel> GetTeacherGroupByIdAsync(Guid groupId)

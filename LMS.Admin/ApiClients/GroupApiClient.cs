@@ -101,6 +101,22 @@ public class GroupApiClient
             ?? throw new ApiRequestException("Failed to parse response data.");
     }
 
+    public async Task<Page<GroupModel>> GetGroupsByTeacherIdAsync(Guid teacherId, int skip = 0, int take = 15)
+    {
+        var uri = $"/Api/V1.0/Groups/ByTeacher/{teacherId}?skip={skip}&take={take}";
+
+        var response = await _http.GetAsync(uri);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions);
+            throw new ApiRequestException(error?.Message);
+        }
+
+        return await response.Content.ReadFromJsonAsync<Page<GroupModel>>(_serializerOptions)
+            ?? throw new ApiRequestException("Failed to parse response data.");
+    }
+
     public async Task<GroupModel> GetTeacherGroupByIdAsync(Guid groupId)
     {
         var uri = $"/Api/V1.0/Groups/{groupId}/Teacher";
