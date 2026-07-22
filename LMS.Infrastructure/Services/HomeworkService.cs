@@ -174,9 +174,7 @@ public class HomeworkService(
         var homework = await _context.Homeworks.FirstOrDefaultAsync(homework => homework.Id == homeworkId)
             ?? throw new HomeworkNotFoundException(homeworkId);
 
-        var isTeacher = await _context.Teachers.AnyAsync(t => t.Id == currentUserId);
-        if (isTeacher && homework.CreatedByTeacherId != currentUserId)
-            throw new ForbiddenException();
+        await EnforceTeacherGroupAccessAsync(currentUserId, homework.GroupId);
 
         if (!string.IsNullOrWhiteSpace(request.Title))
             homework.Title = request.Title;
@@ -215,9 +213,7 @@ public class HomeworkService(
             .FirstOrDefaultAsync(homework => homework.Id == homeworkId)
             ?? throw new HomeworkNotFoundException(homeworkId);
 
-        var isTeacher = await _context.Teachers.AnyAsync(t => t.Id == currentUserId);
-        if (isTeacher && homework.CreatedByTeacherId != currentUserId)
-            throw new ForbiddenException();
+        await EnforceTeacherGroupAccessAsync(currentUserId, homework.GroupId);
 
         DeletePhysicalFile(homework.File);
         DeletePhysicalFile(homework.Banner);
