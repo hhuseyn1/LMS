@@ -38,6 +38,6 @@ public interface IStudentService
     Task<StudentRankingModel[]> GetMyGroupRankingAsync(Guid studentId);
     Task<StudentRankingModel[]> GetMyFacultyRankingAsync(Guid studentId);
     Task<PointsHistoryItemModel[]> GetPointsHistoryAsync(Guid studentId);
-    Task<StudentWatchlistItemModel[]> GetWatchlistAsync(Guid? groupId);
-    Task<StudentWatchlistItemModel[]> GetTeacherWatchlistAsync(Guid teacherId);
+    Task<Page<StudentWatchlistItemModel>> GetWatchlistAsync(Guid? groupId, int skip = 0, int take = 15);
+    Task<Page<StudentWatchlistItemModel>> GetTeacherWatchlistAsync(Guid teacherId, int skip = 0, int take = 15);
 }

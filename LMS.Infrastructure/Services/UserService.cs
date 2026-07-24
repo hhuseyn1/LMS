@@ -76,8 +76,11 @@ public class UserService(
         if (!string.IsNullOrWhiteSpace(request.Surname))
             user.Surname = request.Surname.Trim();
 
-        user.Patronymic = string.IsNullOrWhiteSpace(request.Patronymic) ? null : request.Patronymic.Trim();
-        user.PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber) ? null : request.PhoneNumber.Trim();
+        if (request.Patronymic is not null)
+            user.Patronymic = string.IsNullOrWhiteSpace(request.Patronymic) ? null : request.Patronymic.Trim();
+
+        if (request.PhoneNumber is not null)
+            user.PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber) ? null : request.PhoneNumber.Trim();
 
         await _context.SaveChangesAsync();
     }

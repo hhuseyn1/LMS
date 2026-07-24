@@ -182,11 +182,13 @@ public class ExamService(
         }
     }
 
-    public async Task<ExamModel> GetExamByIdAsync(Guid examId)
+    public async Task<ExamModel> GetExamByIdAsync(Guid examId, Guid userId)
     {
         var exam = await _context.Exams.AsNoTracking()
             .FirstOrDefaultAsync(exam => exam.Id == examId)
             ?? throw new ExamNotFoundException(examId);
+
+        await EnsureExamAccessAsync(exam, userId);
 
         return exam.MapToModel();
     }

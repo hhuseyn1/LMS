@@ -165,7 +165,8 @@ else
 
         try
         {
-            _allItems = await StudentClient.GetTeacherWatchlistAsync();
+            var page = await StudentClient.GetTeacherWatchlistAsync(take: 500);
+            _allItems = page.Items.ToArray();
             _groups = _allItems
                 .Select(i => i.GroupName)
                 .Where(g => !string.IsNullOrEmpty(g))

@@ -88,8 +88,8 @@ using (var scope = app.Services.CreateScope())
 
     await context.Database.MigrateAsync();
 
-    // if (app.Environment.IsDevelopment())
-    await DbSeeder.SeedAsync(context, passwordService);
+    if (app.Environment.IsDevelopment())
+        await DbSeeder.SeedAsync(context, passwordService);
 }
 
 app.MapControllers();

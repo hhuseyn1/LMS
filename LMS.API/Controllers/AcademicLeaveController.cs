@@ -27,6 +27,6 @@ public class AcademicLeaveController(IAcademicLeaveService academicLeaveService)
     [HttpPost("{leaveId}/End")]
     public async Task EndLeaveAsync(Guid studentId, Guid leaveId)
     {
-        await _academicLeaveService.EndLeaveAsync(leaveId);
+        await _academicLeaveService.EndLeaveAsync(studentId, leaveId);
     }
 }

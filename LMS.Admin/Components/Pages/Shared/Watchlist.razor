@@ -204,7 +204,8 @@ else
 
         try
         {
-            _allItems = await StudentClient.GetWatchlistAsync();
+            var page = await StudentClient.GetWatchlistAsync(take: 500);
+            _allItems = page.Items.ToArray();
             ApplyFilters();
         }
         catch (Exception ex)

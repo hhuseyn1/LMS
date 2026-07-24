@@ -66,6 +66,16 @@ public class GlobalExceptionHandlingMiddleware(
             LogWarning(_logger, ex);
             await WriteErrorAsync(context, StatusCodes.Status409Conflict, ex.Message);
         }
+        catch (GroupCapacityExceededException ex)
+        {
+            LogWarning(_logger, ex);
+            await WriteErrorAsync(context, StatusCodes.Status409Conflict, ex.Message);
+        }
+        catch (StudentAlreadyHasActiveScheduleException ex)
+        {
+            LogWarning(_logger, ex);
+            await WriteErrorAsync(context, StatusCodes.Status409Conflict, ex.Message);
+        }
         catch (ScheduleConflictException ex)
         {
             LogWarning(_logger, ex);

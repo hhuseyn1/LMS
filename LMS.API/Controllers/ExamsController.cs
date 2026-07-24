@@ -24,7 +24,7 @@ public class ExamsController(IExamService examService) : BaseApiController
     [HttpGet("{examId:guid}")]
     public async Task<ExamModel> GetExamByIdAsync(Guid examId)
     {
-        return await _examService.GetExamByIdAsync(examId);
+        return await _examService.GetExamByIdAsync(examId, GetUserId());
     }
 
     [HttpGet("Group/{groupId:guid}")]

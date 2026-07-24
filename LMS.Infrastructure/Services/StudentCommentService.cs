@@ -1,6 +1,7 @@
 using LMS.Application.Helpers;
 using LMS.Application.Interfaces;
 using LMS.Domain.Entities;
+using LMS.Domain.Enums;
 using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
@@ -13,11 +14,19 @@ public class StudentCommentService(ApplicationDbContext context) : IStudentComme
 {
     private readonly ApplicationDbContext _context = context;
 
-    public async Task<StudentCommentModel[]> GetCommentsAsync(Guid studentId)
+    public async Task<StudentCommentModel[]> GetCommentsAsync(Guid studentId, Guid? callerId = null, Roles? callerRole = null)
     {
-        _ = await _context.Students.AsNoTracking()
+        var student = await _context.Students.AsNoTracking()
             .FirstOrDefaultAsync(s => s.Id == studentId)
             ?? throw new StudentNotFoundException(studentId);
+
+        if (callerRole == Roles.Teacher)
+        {
+            var inGroup = student.GroupId.HasValue && await _context.Groups
+                .AnyAsync(g => g.Id == student.GroupId.Value && g.Teachers.Any(t => t.Id == callerId));
+            if (!inGroup)
+                throw new ForbiddenException();
+        }
 
         return await _context.StudentComments
             .AsNoTracking()
@@ -37,13 +46,18 @@ public class StudentCommentService(ApplicationDbContext context) : IStudentComme
 
     public async Task<StudentCommentModel> AddCommentAsync(Guid studentId, CreateStudentCommentRequest request, Guid teacherId)
     {
-        _ = await _context.Students.AsNoTracking()
+        var student = await _context.Students.AsNoTracking()
             .FirstOrDefaultAsync(s => s.Id == studentId)
             ?? throw new StudentNotFoundException(studentId);
 
         var teacher = await _context.Teachers.AsNoTracking()
             .FirstOrDefaultAsync(t => t.Id == teacherId)
             ?? throw new UnauthorizedAccessException("Teacher not found.");
+
+        var inGroup = student.GroupId.HasValue && await _context.Groups
+            .AnyAsync(g => g.Id == student.GroupId.Value && g.Teachers.Any(t => t.Id == teacherId));
+        if (!inGroup)
+            throw new ForbiddenException();
 
         if (string.IsNullOrWhiteSpace(request.Content))
             throw new ParameterValidationException("Content", "Comment content cannot be empty.");

@@ -15,7 +15,7 @@ public class StudentCommentsController(IStudentCommentService commentService) : 
     [HttpGet]
     public async Task<StudentCommentModel[]> GetCommentsAsync(Guid studentId)
     {
-        return await _commentService.GetCommentsAsync(studentId);
+        return await _commentService.GetCommentsAsync(studentId, GetUserId(), GetUserRole());
     }
 
     [HttpPost]

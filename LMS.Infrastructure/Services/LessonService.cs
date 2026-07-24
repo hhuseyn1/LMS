@@ -103,6 +103,9 @@ public class LessonService(ApplicationDbContext context, IGroupService groupServ
             if (!substituteExists)
                 throw new TeacherNotFoundException(substituteTeacherId.Value);
 
+            await using var transaction = await _context.Database.BeginTransactionAsync();
+            await _context.Database.AcquireScheduleLocksAsync(teacherIds: [substituteTeacherId.Value]);
+
             // The substitute must not already teach (as main or sub) an overlapping lesson that day.
             var endTime = lesson.StartTime + lesson.Duration;
             var conflict = await _context.Lessons
@@ -117,6 +120,11 @@ public class LessonService(ApplicationDbContext context, IGroupService groupServ
 
             if (conflict)
                 throw new TeacherScheduleConflictException(substituteTeacherId.Value);
+
+            lesson.SubstituteTeacherId = substituteTeacherId;
+            await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
+            return;
         }
 
         lesson.SubstituteTeacherId = substituteTeacherId;
@@ -152,6 +160,17 @@ public class LessonService(ApplicationDbContext context, IGroupService groupServ
         }
 
         await _groupService.EnsureTeacherInGroupAsync(request.MainTeacherId, request.GroupId);
+
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+
+        var lockTeacherIds = request.SubstituteTeacherId.HasValue
+            ? new[] { request.MainTeacherId, request.SubstituteTeacherId.Value }
+            : [request.MainTeacherId];
+
+        await _context.Database.AcquireScheduleLocksAsync(
+            teacherIds: lockTeacherIds,
+            roomId: request.RoomId,
+            groupId: request.GroupId);
 
         await ValidateLessonConflictsAsync(
             lessonId: request.LessonId,
@@ -205,6 +224,7 @@ public class LessonService(ApplicationDbContext context, IGroupService groupServ
         }
 
         await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
     }
 
     private async Task ValidateLessonConflictsAsync(

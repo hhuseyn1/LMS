@@ -7,5 +7,5 @@ public interface IAcademicLeaveService
 {
     Task<AcademicLeaveModel[]> GetLeavesAsync(Guid studentId);
     Task<AcademicLeaveModel> GrantLeaveAsync(Guid studentId, GrantAcademicLeaveRequest request, Guid grantedById);
-    Task EndLeaveAsync(Guid leaveId);
+    Task EndLeaveAsync(Guid studentId, Guid leaveId);
 }

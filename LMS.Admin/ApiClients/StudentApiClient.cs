@@ -140,11 +140,11 @@ public class StudentApiClient
             ?? throw new ApiRequestException("Failed to parse response data.");
     }
 
-    public async Task<StudentWatchlistItemModel[]> GetWatchlistAsync(Guid? groupId = null)
+    public async Task<Page<StudentWatchlistItemModel>> GetWatchlistAsync(Guid? groupId = null, int skip = 0, int take = 15)
     {
-        var uri = groupId.HasValue
-            ? $"/Api/V1.0/Students/Watchlist?groupId={groupId.Value}"
-            : "/Api/V1.0/Students/Watchlist";
+        var uri = $"/Api/V1.0/Students/Watchlist?skip={skip}&take={take}";
+        if (groupId.HasValue)
+            uri += $"&groupId={groupId.Value}";
 
         var response = await _http.GetAsync(uri);
 
@@ -154,13 +154,13 @@ public class StudentApiClient
             throw new ApiRequestException(error?.Message);
         }
 
-        return await response.Content.ReadFromJsonAsync<StudentWatchlistItemModel[]>(_serializerOptions)
+        return await response.Content.ReadFromJsonAsync<Page<StudentWatchlistItemModel>>(_serializerOptions)
             ?? throw new ApiRequestException("Failed to parse response data.");
     }
 
-    public async Task<StudentWatchlistItemModel[]> GetTeacherWatchlistAsync()
+    public async Task<Page<StudentWatchlistItemModel>> GetTeacherWatchlistAsync(int skip = 0, int take = 15)
     {
-        var response = await _http.GetAsync("/Api/V1.0/Students/Watchlist/MyStudents");
+        var response = await _http.GetAsync($"/Api/V1.0/Students/Watchlist/MyStudents?skip={skip}&take={take}");
 
         if (!response.IsSuccessStatusCode)
         {
@@ -168,7 +168,7 @@ public class StudentApiClient
             throw new ApiRequestException(error?.Message);
         }
 
-        return await response.Content.ReadFromJsonAsync<StudentWatchlistItemModel[]>(_serializerOptions)
+        return await response.Content.ReadFromJsonAsync<Page<StudentWatchlistItemModel>>(_serializerOptions)
             ?? throw new ApiRequestException("Failed to parse response data.");
     }
 

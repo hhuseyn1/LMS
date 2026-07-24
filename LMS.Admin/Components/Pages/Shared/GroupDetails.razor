@@ -355,12 +355,17 @@ else
 
         try
         {
+            var facultyProvided = Guid.TryParse(_settingsFacultyId, out var fid);
+            var courseProvided = Guid.TryParse(_settingsCourseId, out var cid);
+
             await GroupApiClient.UpdateSettingsAsync(group.Id, new UpdateGroupSettingsRequest
             {
                 IsDefault = _settingsIsDefault,
                 MaxStudent = _settingsMaxStudent,
-                FacultyId = Guid.TryParse(_settingsFacultyId, out var fid) ? fid : null,
-                CourseId = Guid.TryParse(_settingsCourseId, out var cid) ? cid : null
+                FacultyId = facultyProvided ? fid : null,
+                ClearFacultyId = !facultyProvided,
+                CourseId = courseProvided ? cid : null,
+                ClearCourseId = !courseProvided
             });
 
             Toast.ShowSuccess("Group settings updated.");

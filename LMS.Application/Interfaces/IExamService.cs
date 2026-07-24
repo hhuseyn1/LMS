@@ -13,7 +13,7 @@ public interface IExamService
 
     Task GradeExamSubmissionAsync(Guid submissionId, GradeExamSubmissionRequest request, Guid teacherId);
 
-    Task<ExamModel> GetExamByIdAsync(Guid examId);
+    Task<ExamModel> GetExamByIdAsync(Guid examId, Guid userId);
 
     Task<Page<ExamModel>> GetExamsForGroupAsync(Guid groupId, int skip = 0, int take = 15);
 

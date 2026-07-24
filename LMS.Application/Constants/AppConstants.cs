@@ -9,6 +9,11 @@ public static class AppConstants
     public const int PassMark = 6;
 
     public const int MaxPageSize = 30;
+
+    // The Admin/Teacher watchlist pages load one large page and filter/search client-side
+    // (no pagination UI yet), so they need a much higher ceiling than the standard list
+    // MaxPageSize=30 — see LMS.Admin Watchlist.razor pages, which request take: 500.
+    public const int MaxWatchlistPageSize = 500;
     public const int MaxGroupCapacity = 100;
     public const long MaxPhotoBytes = 5 * 1024 * 1024;
     public const long MaxAttachmentBytes = 20 * 1024 * 1024;

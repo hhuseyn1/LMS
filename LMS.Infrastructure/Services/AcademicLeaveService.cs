@@ -74,12 +74,15 @@ public class AcademicLeaveService(ApplicationDbContext context) : IAcademicLeave
         };
     }
 
-    public async Task EndLeaveAsync(Guid leaveId)
+    public async Task EndLeaveAsync(Guid studentId, Guid leaveId)
     {
         var leave = await _context.AcademicLeaves
             .Include(a => a.Student)
             .FirstOrDefaultAsync(a => a.Id == leaveId)
             ?? throw new AcademicLeaveNotFoundException(leaveId);
+
+        if (leave.StudentId != studentId)
+            throw new AcademicLeaveNotFoundException(leaveId);
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
 

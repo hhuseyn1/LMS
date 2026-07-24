@@ -317,7 +317,8 @@ public class GroupService(
 
     public async Task UpdateGroupSettingsAsync(Guid groupId, UpdateGroupSettingsRequest request)
     {
-        if (!request.IsDefault.HasValue && !request.MaxStudent.HasValue && !request.FacultyId.HasValue && !request.CourseId.HasValue)
+        if (!request.IsDefault.HasValue && !request.MaxStudent.HasValue && !request.FacultyId.HasValue && !request.CourseId.HasValue
+            && !request.ClearFacultyId && !request.ClearCourseId)
             throw new ParameterValidationException("At least one of IsDefault, MaxStudent, FacultyId, or CourseId must be provided.");
 
         if (request.MaxStudent.HasValue && request.MaxStudent.Value <= 0)
@@ -353,11 +354,19 @@ public class GroupService(
         if (request.MaxStudent.HasValue)
             group.MaxStudent = request.MaxStudent.Value;
 
-        // Set unconditionally (including null) so "-- No faculty --" / "-- No course --"
-        // actually clear the assignment. Safe because the only caller (the group settings
-        // form) always posts every field on each submit.
-        group.FacultyId = request.FacultyId;
-        group.CourseId = request.CourseId;
+        // FacultyId/CourseId omitted -> untouched; ClearFacultyId/ClearCourseId -> explicitly
+        // nulled (the "-- No faculty --" / "-- No course --" dropdown option); a supplied
+        // FacultyId/CourseId -> set to that value. Guid? alone can't distinguish "omitted"
+        // from "explicitly cleared", hence the explicit Clear flags.
+        if (request.ClearFacultyId)
+            group.FacultyId = null;
+        else if (request.FacultyId.HasValue)
+            group.FacultyId = request.FacultyId.Value;
+
+        if (request.ClearCourseId)
+            group.CourseId = null;
+        else if (request.CourseId.HasValue)
+            group.CourseId = request.CourseId.Value;
 
         await _context.SaveChangesAsync();
     }

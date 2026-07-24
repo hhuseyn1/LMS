@@ -108,8 +108,12 @@ public class StudentService(
     {
         var group = await _context.Groups
             .Include(g => g.Faculty)
-            .FirstOrDefaultAsync(g => g.Id == request.GroupId)
-            ?? await ResolveTargetGroupForNewStudentAsync(request.GroupId);
+            .FirstOrDefaultAsync(g => g.Id == request.GroupId);
+
+        if (group is not null)
+            await EnsureGroupHasCapacityAsync(group.Id, group.MaxStudent);
+        else
+            group = await ResolveTargetGroupForNewStudentAsync(request.GroupId);
 
         if (group.Faculty?.BasePrice == null)
             throw new ParameterValidationException("GroupId",
@@ -291,9 +295,22 @@ public class StudentService(
         var group = await _context.Groups.FirstOrDefaultAsync(group => group.Id == groupId)
             ?? throw new GroupNotFoundException(groupId);
 
+        await EnsureGroupHasCapacityAsync(group.Id, group.MaxStudent, excludeStudentId: studentId);
+
         student.GroupId = groupId;
         await RecordGroupChangeAsync(studentId, groupId);
         await _context.SaveChangesAsync();
+    }
+
+    // Excluding excludeStudentId means re-assigning a student to the group they're already in
+    // (a no-op move) never false-positive blocks on capacity.
+    private async Task EnsureGroupHasCapacityAsync(Guid groupId, int maxStudent, Guid? excludeStudentId = null)
+    {
+        var currentCount = await _context.Students
+            .CountAsync(student => student.GroupId == groupId && student.Id != excludeStudentId);
+
+        if (currentCount >= maxStudent)
+            throw new GroupCapacityExceededException(groupId, maxStudent);
     }
 
     public async Task RemoveStudentFromGroupAsync(Guid studentId)
@@ -560,8 +577,12 @@ public class StudentService(
         return result;
     }
 
-    public async Task<StudentWatchlistItemModel[]> GetWatchlistAsync(Guid? groupId)
+    public async Task<Page<StudentWatchlistItemModel>> GetWatchlistAsync(Guid? groupId, int skip = 0, int take = 15)
     {
+        take = Math.Clamp(take, 0, AppConstants.MaxWatchlistPageSize);
+        if (take == 0)
+            return new Page<StudentWatchlistItemModel>();
+
         var studentsQuery = _context.Students
             .AsNoTracking()
             .Where(s => s.Disabled == null && s.GraduatedAt == null);
@@ -569,89 +590,15 @@ public class StudentService(
         if (groupId.HasValue)
             studentsQuery = studentsQuery.Where(s => s.GroupId == groupId.Value);
 
-        var students = await studentsQuery
-            .Select(s => new
-            {
-                s.Id,
-                s.Name,
-                s.Surname,
-                s.Patronymic,
-                s.GroupId,
-                GroupName = s.Group != null ? s.Group.Name : null
-            })
-            .OrderBy(s => s.GroupName)
-            .ThenBy(s => s.Surname)
-            .ThenBy(s => s.Name)
-            .ToArrayAsync();
-
-        var result = new List<StudentWatchlistItemModel>(students.Length);
-        var now = DateTime.UtcNow;
-
-        foreach (var s in students)
-        {
-            var absenceCount = await _context.LessonAttendances
-                .Where(la => la.StudentId == s.Id && la.Status == Domain.Enums.AttendanceStatus.Absent)
-                .CountAsync();
-
-            var totalLessons = await _context.LessonAttendances
-                .Where(la => la.StudentId == s.Id)
-                .CountAsync();
-
-            int missingHomeworkCount = 0;
-            if (s.GroupId.HasValue)
-            {
-                var groupHomeworkIds = await _context.Homeworks
-                    .Where(hw => hw.GroupId == s.GroupId.Value && hw.Deadline < now)
-                    .Select(hw => hw.Id)
-                    .ToArrayAsync();
-
-                var submittedHomeworkIds = await _context.HomeworkSubmissions
-                    .Where(sub => sub.StudentId == s.Id && groupHomeworkIds.Contains(sub.HomeworkId))
-                    .Select(sub => sub.HomeworkId)
-                    .ToArrayAsync();
-
-                missingHomeworkCount = groupHomeworkIds.Length - submittedHomeworkIds.Length;
-                if (missingHomeworkCount < 0) missingHomeworkCount = 0;
-            }
-
-            var recentAttendances = await _context.LessonAttendances
-                .Where(la => la.StudentId == s.Id)
-                .Include(la => la.Lesson)
-                .OrderByDescending(la => la.Lesson.Date)
-                .ThenByDescending(la => la.Lesson.StartTime)
-                .ToArrayAsync();
-
-            int consecutiveAbsences = 0;
-            foreach (var a in recentAttendances)
-            {
-                if (a.Status == Domain.Enums.AttendanceStatus.Absent) consecutiveAbsences++;
-                else break;
-            }
-
-            var (total, avg) = await CalculateStudentPointsAsync(s.Id);
-
-            result.Add(new StudentWatchlistItemModel
-            {
-                StudentId = s.Id,
-                FullName = $"{s.Name} {s.Surname}",
-                Patronymic = s.Patronymic,
-                GroupId = s.GroupId,
-                GroupName = s.GroupName,
-                TotalPoints = total,
-                GradeCategory = GetGradeCategory(avg),
-                AbsenceCount = absenceCount,
-                TotalLessons = totalLessons,
-                MissingHomeworkCount = missingHomeworkCount,
-                ConsecutiveAbsences = consecutiveAbsences,
-                AverageGrade = avg
-            });
-        }
-
-        return result.ToArray();
+        return await BuildWatchlistPageAsync(studentsQuery, skip, take);
     }
 
-    public async Task<StudentWatchlistItemModel[]> GetTeacherWatchlistAsync(Guid teacherId)
+    public async Task<Page<StudentWatchlistItemModel>> GetTeacherWatchlistAsync(Guid teacherId, int skip = 0, int take = 15)
     {
+        take = Math.Clamp(take, 0, AppConstants.MaxWatchlistPageSize);
+        if (take == 0)
+            return new Page<StudentWatchlistItemModel>();
+
         var groupIds = await _context.Groups
             .AsNoTracking()
             .Where(g => g.Teachers.Any(t => t.Id == teacherId))
@@ -659,11 +606,25 @@ public class StudentService(
             .ToArrayAsync();
 
         if (groupIds.Length == 0)
-            return [];
+            return new Page<StudentWatchlistItemModel>();
 
-        var students = await _context.Students
+        var studentsQuery = _context.Students
             .AsNoTracking()
-            .Where(s => s.Disabled == null && s.GraduatedAt == null && s.GroupId.HasValue && groupIds.Contains(s.GroupId!.Value))
+            .Where(s => s.Disabled == null && s.GraduatedAt == null && s.GroupId.HasValue && groupIds.Contains(s.GroupId!.Value));
+
+        return await BuildWatchlistPageAsync(studentsQuery, skip, take);
+    }
+
+    // Shared by GetWatchlistAsync/GetTeacherWatchlistAsync: pages the student set first, then
+    // computes every per-student stat with one grouped query per stat scoped to just that page's
+    // student/group ids, instead of the old N-queries-per-student loop over the full roster.
+    private async Task<Page<StudentWatchlistItemModel>> BuildWatchlistPageAsync(IQueryable<Student> studentsQuery, int skip, int take)
+    {
+        var count = await studentsQuery.CountAsync();
+        if (count == 0)
+            return new Page<StudentWatchlistItemModel>();
+
+        var pageStudents = await studentsQuery
             .Select(s => new
             {
                 s.Id,
@@ -676,72 +637,119 @@ public class StudentService(
             .OrderBy(s => s.GroupName)
             .ThenBy(s => s.Surname)
             .ThenBy(s => s.Name)
+            .Skip(skip)
+            .Take(take)
             .ToArrayAsync();
 
-        var result = new List<StudentWatchlistItemModel>(students.Length);
+        var studentIds = pageStudents.Select(s => s.Id).ToArray();
+        var groupIds = pageStudents.Where(s => s.GroupId.HasValue).Select(s => s.GroupId!.Value).Distinct().ToArray();
         var now = DateTime.UtcNow;
 
-        foreach (var s in students)
+        var attendanceStats = await _context.LessonAttendances
+            .Where(la => studentIds.Contains(la.StudentId))
+            .GroupBy(la => la.StudentId)
+            .Select(g => new
+            {
+                StudentId = g.Key,
+                Total = g.Count(),
+                Absences = g.Count(x => x.Status == AttendanceStatus.Absent)
+            })
+            .ToDictionaryAsync(x => x.StudentId, x => x);
+
+        var homeworkCountByGroup = await _context.Homeworks
+            .Where(hw => groupIds.Contains(hw.GroupId) && hw.Deadline < now)
+            .GroupBy(hw => hw.GroupId)
+            .Select(g => new { GroupId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.GroupId, x => x.Count);
+
+        var submittedCountByStudent = await _context.HomeworkSubmissions
+            .Where(sub => studentIds.Contains(sub.StudentId) && sub.Homework!.Deadline < now && groupIds.Contains(sub.Homework.GroupId))
+            .GroupBy(sub => sub.StudentId)
+            .Select(g => new { StudentId = g.Key, Count = g.Select(x => x.HomeworkId).Distinct().Count() })
+            .ToDictionaryAsync(x => x.StudentId, x => x.Count);
+
+        var hwPoints = await _context.HomeworkSubmissions
+            .Where(h => studentIds.Contains(h.StudentId) && h.Point != null)
+            .GroupBy(h => h.StudentId)
+            .Select(g => new { StudentId = g.Key, Sum = g.Sum(x => x.Point!.Value), Count = g.Count() })
+            .ToDictionaryAsync(x => x.StudentId, x => x);
+
+        var examPoints = await _context.ExamSubmissions
+            .Where(e => studentIds.Contains(e.StudentId) && e.Grade != null)
+            .GroupBy(e => e.StudentId)
+            .Select(g => new { StudentId = g.Key, Sum = g.Sum(x => x.Grade!.Value), Count = g.Count() })
+            .ToDictionaryAsync(x => x.StudentId, x => x);
+
+        var lessonPoints = await _context.LessonAttendances
+            .Where(la => studentIds.Contains(la.StudentId) && la.Mark != null)
+            .GroupBy(la => la.StudentId)
+            .Select(g => new { StudentId = g.Key, Sum = g.Sum(x => x.Mark!.Value), Count = g.Count() })
+            .ToDictionaryAsync(x => x.StudentId, x => x);
+
+        // Consecutive-absence streak has no clean set-based EF translation (a leading-run /
+        // gaps-and-islands problem); fetch the page's attendance history in one query and walk
+        // it in memory per student, same logic as before, just no longer one round trip each.
+        var attendanceHistory = await _context.LessonAttendances
+            .Where(la => studentIds.Contains(la.StudentId))
+            .Include(la => la.Lesson)
+            .OrderByDescending(la => la.Lesson.Date)
+            .ThenByDescending(la => la.Lesson.StartTime)
+            .ToArrayAsync();
+
+        var historyByStudent = attendanceHistory.ToLookup(la => la.StudentId);
+
+        var items = pageStudents.Select(s =>
         {
-            var absenceCount = await _context.LessonAttendances
-                .Where(la => la.StudentId == s.Id && la.Status == Domain.Enums.AttendanceStatus.Absent)
-                .CountAsync();
+            attendanceStats.TryGetValue(s.Id, out var att);
+            var totalLessons = att?.Total ?? 0;
+            var absenceCount = att?.Absences ?? 0;
 
-            var totalLessons = await _context.LessonAttendances
-                .Where(la => la.StudentId == s.Id)
-                .CountAsync();
-
-            int missingHomeworkCount = 0;
+            var missingHomeworkCount = 0;
             if (s.GroupId.HasValue)
             {
-                var groupHomeworkIds = await _context.Homeworks
-                    .Where(hw => hw.GroupId == s.GroupId.Value && hw.Deadline < now)
-                    .Select(hw => hw.Id)
-                    .ToArrayAsync();
-
-                var submittedHomeworkIds = await _context.HomeworkSubmissions
-                    .Where(sub => sub.StudentId == s.Id && groupHomeworkIds.Contains(sub.HomeworkId))
-                    .Select(sub => sub.HomeworkId)
-                    .ToArrayAsync();
-
-                missingHomeworkCount = groupHomeworkIds.Length - submittedHomeworkIds.Length;
-                if (missingHomeworkCount < 0) missingHomeworkCount = 0;
+                var groupHomeworkCount = homeworkCountByGroup.GetValueOrDefault(s.GroupId.Value);
+                var submittedCount = submittedCountByStudent.GetValueOrDefault(s.Id);
+                missingHomeworkCount = Math.Max(0, groupHomeworkCount - submittedCount);
             }
 
-            var recentAttendances2 = await _context.LessonAttendances
-                .Where(la => la.StudentId == s.Id)
-                .Include(la => la.Lesson)
-                .OrderByDescending(la => la.Lesson.Date)
-                .ThenByDescending(la => la.Lesson.StartTime)
-                .ToArrayAsync();
-
-            int consecutiveAbsences2 = 0;
-            foreach (var a in recentAttendances2)
+            var consecutiveAbsences = 0;
+            foreach (var a in historyByStudent[s.Id])
             {
-                if (a.Status == Domain.Enums.AttendanceStatus.Absent) consecutiveAbsences2++;
+                if (a.Status == AttendanceStatus.Absent) consecutiveAbsences++;
                 else break;
             }
 
-            var (total, avg) = await CalculateStudentPointsAsync(s.Id);
+            hwPoints.TryGetValue(s.Id, out var hw);
+            examPoints.TryGetValue(s.Id, out var exam);
+            lessonPoints.TryGetValue(s.Id, out var lesson);
 
-            result.Add(new StudentWatchlistItemModel
+            var totalPoints = (hw?.Sum ?? 0) + (exam?.Sum ?? 0) + (lesson?.Sum ?? 0);
+            var gradeCount = (hw?.Count ?? 0) + (exam?.Count ?? 0) + (lesson?.Count ?? 0);
+            var avg = gradeCount > 0 ? (double)totalPoints / gradeCount : 0.0;
+
+            return new StudentWatchlistItemModel
             {
                 StudentId = s.Id,
                 FullName = $"{s.Name} {s.Surname}",
                 Patronymic = s.Patronymic,
                 GroupId = s.GroupId,
                 GroupName = s.GroupName,
-                TotalPoints = total,
+                TotalPoints = totalPoints,
                 GradeCategory = GetGradeCategory(avg),
                 AbsenceCount = absenceCount,
                 TotalLessons = totalLessons,
                 MissingHomeworkCount = missingHomeworkCount,
-                ConsecutiveAbsences = consecutiveAbsences2,
+                ConsecutiveAbsences = consecutiveAbsences,
                 AverageGrade = avg
-            });
-        }
+            };
+        }).ToArray();
 
-        return result.ToArray();
+        return new Page<StudentWatchlistItemModel>
+        {
+            Count = count,
+            Items = items,
+            HasMore = skip + items.Length < count
+        };
     }
 
     private async Task<(int Total, double Avg)> CalculateStudentPointsAsync(Guid studentId)

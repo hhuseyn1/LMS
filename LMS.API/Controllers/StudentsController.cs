@@ -75,16 +75,16 @@ public class StudentsController(
 
     [HttpGet("Watchlist")]
     [Authorize(Roles = "Admin,Manager")]
-    public async Task<StudentWatchlistItemModel[]> GetWatchlistAsync([FromQuery] Guid? groupId = null)
+    public async Task<Page<StudentWatchlistItemModel>> GetWatchlistAsync([FromQuery] Guid? groupId = null, int skip = 0, int take = 15)
     {
-        return await _studentService.GetWatchlistAsync(groupId);
+        return await _studentService.GetWatchlistAsync(groupId, skip, take);
     }
 
     [HttpGet("Watchlist/MyStudents")]
     [Authorize(Roles = "Teacher")]
-    public async Task<StudentWatchlistItemModel[]> GetTeacherWatchlistAsync()
+    public async Task<Page<StudentWatchlistItemModel>> GetTeacherWatchlistAsync(int skip = 0, int take = 15)
     {
-        return await _studentService.GetTeacherWatchlistAsync(GetUserId());
+        return await _studentService.GetTeacherWatchlistAsync(GetUserId(), skip, take);
     }
 
     [HttpGet("{studentId}")]

@@ -45,7 +45,7 @@ public class TeacherReviewService(ApplicationDbContext context, IEmailService em
             .ToArrayAsync();
 
         var pending = todayLessons
-            .Where(l => (l.StartTime + l.Duration) < nowTime && !alreadyReviewedLessonIds.Contains(l.Id))
+            .Where(l => HasLessonEnded(l, today, nowTime) && !alreadyReviewedLessonIds.Contains(l.Id))
             .Select(l =>
             {
                 var teacher = l.SubstituteTeacherId.HasValue && l.SubstituteTeacher != null
@@ -66,14 +66,39 @@ public class TeacherReviewService(ApplicationDbContext context, IEmailService em
         return pending;
     }
 
+    // A lesson is reviewable once it has actually ended: any earlier date, or today with an
+    // end time already in the past. Shared by GetPendingAsync's listing and SubmitAsync's guard
+    // so both agree on what "ended" means.
+    private static bool HasLessonEnded(Lesson lesson, DateOnly today, TimeSpan nowTime) =>
+        lesson.Date < today || (lesson.Date == today && (lesson.StartTime + lesson.Duration) < nowTime);
+
+    // The teacher who actually conducted the lesson: the substitute if one was assigned,
+    // otherwise the main teacher.
+    private static Guid GetActualTeacherId(Lesson lesson) =>
+        lesson.SubstituteTeacherId ?? lesson.MainTeacherId;
+
     public async Task SubmitAsync(SubmitTeacherReviewRequest request, Guid studentId)
     {
         if (request.Stars < 1 || request.Stars > 5)
             throw new ParameterValidationException("Stars", "Rating must be between 1 and 5.");
 
+        var student = await _context.Students.AsNoTracking()
+            .FirstOrDefaultAsync(s => s.Id == studentId)
+            ?? throw new StudentNotFoundException(studentId);
+
         var lesson = await _context.Lessons.AsNoTracking()
             .FirstOrDefaultAsync(l => l.Id == request.LessonId)
             ?? throw new ParameterValidationException("LessonId", "Lesson not found.");
+
+        if (student.GroupId is null || lesson.GroupId != student.GroupId.Value)
+            throw new ForbiddenException();
+
+        if (request.TeacherId != GetActualTeacherId(lesson))
+            throw new ParameterValidationException("TeacherId", "This teacher did not conduct the selected lesson.");
+
+        var bakuNow = BakuTimeConverter.ToBaku(DateTime.UtcNow);
+        if (!HasLessonEnded(lesson, DateOnly.FromDateTime(bakuNow), bakuNow.TimeOfDay))
+            throw new ParameterValidationException("LessonId", "You can only review a lesson after it has ended.");
 
         var alreadyExists = await _context.TeacherReviews.AnyAsync(
             r => r.StudentId == studentId && r.LessonId == request.LessonId);

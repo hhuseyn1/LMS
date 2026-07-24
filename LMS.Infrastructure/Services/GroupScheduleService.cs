@@ -65,6 +65,12 @@ public class GroupScheduleService(ApplicationDbContext context, IGroupService gr
 
         await _groupService.EnsureTeacherInGroupAsync(request.MainTeacherId, groupId);
 
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        await _context.Database.AcquireScheduleLocksAsync(
+            teacherIds: [request.MainTeacherId],
+            roomId: request.RoomId,
+            groupId: groupId);
+
         await ValidateRuleConflictsAsync(
             ruleId: null,
             groupId: groupId,
@@ -121,6 +127,7 @@ public class GroupScheduleService(ApplicationDbContext context, IGroupService gr
         }
 
         await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
     }
 
     public async Task UpdateRuleAsync(Guid groupId, Guid ruleId, UpdateGroupScheduleRuleRequest request)
@@ -162,6 +169,12 @@ public class GroupScheduleService(ApplicationDbContext context, IGroupService gr
                 throw new RoomNotFoundException(request.RoomId.Value);
         }
 
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        await _context.Database.AcquireScheduleLocksAsync(
+            teacherIds: [newTeacherId],
+            roomId: newRoomId,
+            groupId: groupId);
+
         await ValidateRuleConflictsAsync(
             ruleId: rule.Id,
             groupId: groupId,
@@ -186,6 +199,7 @@ public class GroupScheduleService(ApplicationDbContext context, IGroupService gr
         await RegenerateFutureLessonsAsync(rule, BakuTimeConverter.Today);
 
         await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
     }
 
     public async Task ChangeRuleFromDateForwardAsync(Guid groupId, Guid ruleId, ChangeRuleFromDateForwardRequest request)
@@ -223,6 +237,12 @@ public class GroupScheduleService(ApplicationDbContext context, IGroupService gr
 
         var originalValidTo = rule.ValidTo;
         var oldValidTo = request.EffectiveFrom.AddDays(-1);
+
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        await _context.Database.AcquireScheduleLocksAsync(
+            teacherIds: [newTeacherId],
+            roomId: newRoomId,
+            groupId: groupId);
 
         await ValidateRuleConflictsAsync(
             ruleId: null,
@@ -265,6 +285,7 @@ public class GroupScheduleService(ApplicationDbContext context, IGroupService gr
         await RegenerateFutureLessonsAsync(newRule, request.EffectiveFrom);
 
         await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
     }
 
     public async Task DeleteRuleAsync(Guid groupId, Guid ruleId)
