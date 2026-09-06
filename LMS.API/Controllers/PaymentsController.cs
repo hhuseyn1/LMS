@@ -62,7 +62,6 @@ public class PaymentsController(IPaymentService paymentService, ILogger<Payments
         var payload = await new StreamReader(Request.Body).ReadToEndAsync();
         var sig = Request.Headers["Stripe-Signature"].ToString();
 
-        // Diagnostic: logs that the request reached us, before any signature check.
         _logger.LogInformation(
             "Stripe webhook received: payload length {PayloadLength}, signature header {SignatureState}.",
             payload.Length,
@@ -75,7 +74,7 @@ public class PaymentsController(IPaymentService paymentService, ILogger<Payments
         }
         catch (StripeException ex)
         {
-            // Previously swallowed silently — log so signature/secret mismatches are visible.
+
             _logger.LogWarning(ex, "Stripe webhook rejected (signature verification or processing failed).");
             return BadRequest();
         }

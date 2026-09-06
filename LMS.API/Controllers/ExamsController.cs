@@ -67,7 +67,7 @@ public class ExamsController(IExamService examService) : BaseApiController
     public async Task<FileStreamResult> DownloadExamProjectGuideAsync(Guid examId)
     {
         var (fileStream, fileName, _) = await _examService.DownloadExamGuideAsync(examId, GetUserId());
-        // Ignore the stored (client-supplied) content-type; force a safe attachment download.
+
         return File(fileStream, "application/octet-stream", fileName);
     }
 
@@ -92,7 +92,6 @@ public class ExamsController(IExamService examService) : BaseApiController
         return await _examService.GetExamSubmissionsForStudentAsync(studentId, skip, take);
     }
 
-    // All attempts for one student on one exam (staff view).
     [HttpGet("{examId:guid}/Submissions/{studentId:guid}/Attempts")]
     [Authorize(Roles = "Admin,Manager,Teacher")]
     public async Task<ExamSubmissionModel[]> GetExamAttemptsAsync(Guid examId, Guid studentId)
@@ -100,7 +99,6 @@ public class ExamsController(IExamService examService) : BaseApiController
         return await _examService.GetExamAttemptsAsync(examId, studentId, GetUserId());
     }
 
-    // A student's own attempts on an exam. Self-scoped: student id comes from the JWT.
     [HttpGet("{examId:guid}/MyAttempts")]
     [Authorize(Roles = "Student")]
     public async Task<ExamSubmissionModel[]> GetMyExamAttemptsAsync(Guid examId)
@@ -135,8 +133,6 @@ public class ExamsController(IExamService examService) : BaseApiController
         return File(fileStream, "application/octet-stream", fileName);
     }
 
-    // Destructive: erases the student's entire attempt history for this exam. Admin-only and
-    // gated by an explicit confirm flag.
     [HttpDelete("Submissions/{submissionId:guid}")]
     [Authorize(Roles = "Admin")]
     public async Task ResetExamSubmissionAsync(Guid submissionId, [FromQuery] bool confirm = false)

@@ -24,7 +24,6 @@ public class AzureBlobFileStorageService : IFileStorageService
         _blobServiceClient = new BlobServiceClient(_settings.ConnectionString);
     }
 
-    // Static asset shipped in wwwroot, served via static files middleware (not user content).
     public string DefaultHomeworkBannerPath => "/uploads/defaults/homework-banner.png";
 
     public async Task<string> SaveAsync(Stream content, string folder, string originalFileName, CancellationToken ct = default)
@@ -45,8 +44,6 @@ public class AzureBlobFileStorageService : IFileStorageService
 
         await blobClient.UploadAsync(content, options, ct);
 
-        // Public files: absolute blob URL (GetFullUrl passes it through unchanged).
-        // Private files: blob key (controllers stream it via OpenRead).
         return IsPublic(folderSegment) ? blobClient.Uri.ToString() : blobKey;
     }
 
@@ -92,8 +89,6 @@ public class AzureBlobFileStorageService : IFileStorageService
             normalized.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase));
     }
 
-    // Public files are stored as absolute URLs ("https://account.blob.core.windows.net/{container}/{key}");
-    // private files as bare keys. Reduce both to the blob key.
     private static string ExtractBlobKey(string path)
     {
         if (path.StartsWith("http", StringComparison.OrdinalIgnoreCase))

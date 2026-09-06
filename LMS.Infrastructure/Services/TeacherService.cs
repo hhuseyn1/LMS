@@ -148,9 +148,6 @@ public class TeacherService(
         var teacher = await _context.Teachers.FirstOrDefaultAsync(teacher => teacher.Id == teacherId)
             ?? throw new TeacherNotFoundException(teacherId);
 
-        // Every relationship pointing at a Teacher is Restrict, so a raw delete would throw an
-        // opaque DbUpdateException. Check each referrer up front and return a clear message
-        // listing exactly what must be resolved first.
         var blockers = new List<string>();
 
         if (await _context.Lessons.AnyAsync(l => l.MainTeacherId == teacherId || l.SubstituteTeacherId == teacherId))

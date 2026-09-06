@@ -11,8 +11,6 @@ public class PaymentInstallment : BaseEntity
     public DateTime? PaidAt { get; set; }
     public string? StripeSessionId { get; set; }
 
-    // Set when an unpaid installment is cancelled as part of an Admin/Manager override
-    // (e.g. deleting a student with outstanding payments). Audit-only fields.
     public DateTime? CancelledAt { get; set; }
     public Guid? CancelledById { get; set; }
     public string? CancelReason { get; set; }

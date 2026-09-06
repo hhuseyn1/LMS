@@ -36,10 +36,6 @@ public class ExamConfiguration : IEntityTypeConfiguration<Exam>
                .HasForeignKey(exam => exam.GroupId)
                .OnDelete(DeleteBehavior.Cascade);
 
-        // The Admin/Manager who created the exam. User is TPC-mapped, so no DB-level FK
-        // constraint is produced (no single Users table); this adds the navigation, a Restrict
-        // model relationship (never cascade), and a supporting index on CreatedByUserId.
-        // Referential integrity is enforced in the service layer (ManagerService delete guard).
         builder.HasOne(exam => exam.CreatedBy)
                .WithMany()
                .HasForeignKey(exam => exam.CreatedByUserId)

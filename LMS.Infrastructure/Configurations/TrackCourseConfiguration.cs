@@ -12,13 +12,11 @@ public class TrackCourseConfiguration : IEntityTypeConfiguration<TrackCourse>
 
         builder.HasKey(trackCourse => trackCourse.Id);
 
-        // A course referenced by a track must not be deleted out from under it.
         builder.HasOne(trackCourse => trackCourse.Course)
                .WithMany(course => course.TrackCourses)
                .HasForeignKey(trackCourse => trackCourse.CourseId)
                .OnDelete(DeleteBehavior.Restrict);
 
-        // Ordering + membership are unique within a track.
         builder.HasIndex(trackCourse => new { trackCourse.TrackId, trackCourse.Order })
                .IsUnique()
                .HasDatabaseName("UX_TrackCourses_TrackId_Order");

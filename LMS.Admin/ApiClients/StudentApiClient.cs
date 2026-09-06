@@ -214,7 +214,6 @@ public class StudentApiClient
         {
             var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions);
 
-            // 410 Gone => the email belongs to a soft-deleted student; offer reactivation.
             if (response.StatusCode == HttpStatusCode.Gone)
                 throw new StudentDeletedException(error?.Message ?? "This email belongs to a deleted student.");
 
@@ -265,8 +264,6 @@ public class StudentApiClient
         {
             var error = await response.Content.ReadFromJsonAsync<ErrorResponse>(_serializerOptions);
 
-            // 409 Conflict on delete => student has pending (unpaid) payments and no override
-            // was supplied; surface a typed signal so the UI can prompt for a reason.
             if (response.StatusCode == HttpStatusCode.Conflict)
                 throw new PendingPaymentsException(error?.Message ?? "This student has pending payments.");
 
@@ -340,8 +337,6 @@ public class StudentApiClient
         return await GetGraduationSnapshotCoreAsync("/Api/V1.0/Students/Me/GraduationSnapshot");
     }
 
-    // A 404 means the student has not graduated yet — a normal "no certificate" state, so it is
-    // surfaced as null rather than an exception.
     private async Task<GraduationSnapshotModel?> GetGraduationSnapshotCoreAsync(string uri)
     {
         var response = await _http.GetAsync(uri);

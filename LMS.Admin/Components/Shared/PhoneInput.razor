@@ -36,8 +36,7 @@
 
     protected override void OnParametersSet()
     {
-        // Re-parse only when Value changes from outside, so the round-trip of our own
-        // emitted value doesn't clobber what the user is typing.
+
         if (Value != _lastValue)
         {
             ParseValue(Value);

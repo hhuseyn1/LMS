@@ -431,8 +431,7 @@ else
         _isCreatingLesson = true;
         try
         {
-            // LessonId = null → OverrideLessonAsync creates a new lesson and runs the
-            // same room/teacher/group conflict validation; conflicts surface as a toast.
+
             await LessonApiClient.OverrideLessonAsync(new OverrideLessonRequest
             {
                 LessonId = null,

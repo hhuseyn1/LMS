@@ -264,7 +264,6 @@ public class HomeworkService(
         if (student.GroupId is null || student.GroupId != homework.GroupId)
             throw new UnauthorizedAccessException("Student does not belong to this group");
 
-        // Deadline applies to ALL submit paths (new submission and resubmission).
         if (DateTime.UtcNow > homework.Deadline)
             throw new ParameterValidationException("Deadline has passed");
 
@@ -273,7 +272,7 @@ public class HomeworkService(
 
         if (existingSubmission is not null)
         {
-            // Only a Rejected submission may be replaced. Pending/Graded are final here.
+
             if (existingSubmission.Status != SubmissionStatus.Rejected)
                 throw new ParameterValidationException(
                     "Cannot resubmit a homework that has already been submitted or graded.");

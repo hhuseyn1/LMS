@@ -119,9 +119,6 @@ public class StudentService(
             throw new ParameterValidationException("GroupId",
                 "The faculty for this group does not have a base price configured. Please set it in Faculty settings.");
 
-        // Bypass the soft-delete query filter so a soft-deleted student's email is also
-        // considered: an active match is a hard conflict, a deleted match should be
-        // reactivated rather than re-inserted (which would violate the unique email index).
         var existing = await _context.Users
             .IgnoreQueryFilters()
             .AsNoTracking()
@@ -184,7 +181,6 @@ public class StudentService(
         _context.Students.Add(newStudent);
         _context.PaymentSchedules.Add(schedule);
 
-        // Open the student's first StudentGroupHistory record for the group they enrol into.
         _context.StudentGroupHistories.Add(new StudentGroupHistory
         {
             Id = Guid.NewGuid(),
@@ -245,8 +241,7 @@ public class StudentService(
 
         if (pendingInstallments.Count > 0)
         {
-            // Block by default. An Admin/Manager may override by explicitly confirming and
-            // supplying a reason, which cancels the outstanding installments (audited) first.
+
             if (!cancelPendingPayments)
                 throw new PendingPaymentsException(
                     $"This student has {pendingInstallments.Count} pending (unpaid) installment(s). " +
@@ -302,8 +297,6 @@ public class StudentService(
         await _context.SaveChangesAsync();
     }
 
-    // Excluding excludeStudentId means re-assigning a student to the group they're already in
-    // (a no-op move) never false-positive blocks on capacity.
     private async Task EnsureGroupHasCapacityAsync(Guid groupId, int maxStudent, Guid? excludeStudentId = null)
     {
         var currentCount = await _context.Students
@@ -324,13 +317,9 @@ public class StudentService(
         await _context.SaveChangesAsync();
     }
 
-    // Maintains the StudentGroupHistory audit log alongside any change to Student.GroupId:
-    // closes the student's currently-open membership (if any) and, when moving to a real group,
-    // opens a new one. Passing a null newGroupId only closes the open record (no new insert).
-    // The caller must invoke SaveChangesAsync to persist both this and the Student.GroupId change.
     private async Task RecordGroupChangeAsync(Guid studentId, Guid? newGroupId)
     {
-        // UTC to match every other audit timestamp in the system; converted to Baku on read.
+
         var now = DateTime.UtcNow;
 
         var openRecord = await _context.StudentGroupHistories
@@ -338,7 +327,7 @@ public class StudentService(
 
         if (openRecord is not null)
         {
-            // Already sitting in the target group with an open record — nothing to change.
+
             if (openRecord.GroupId == newGroupId)
                 return;
 
@@ -393,7 +382,6 @@ public class StudentService(
         if (!studentExists)
             throw new StudentNotFoundException(studentId);
 
-        // IgnoreQueryFilters so the name of a soft-deleted group still resolves in the timeline.
         return await _context.StudentGroupHistories
             .AsNoTracking()
             .IgnoreQueryFilters()
@@ -411,8 +399,7 @@ public class StudentService(
 
     public async Task<GraduationSnapshotModel> GetGraduationSnapshotAsync(Guid studentId)
     {
-        // The track name is joined for display only; timestamps are stored UTC and converted to
-        // Baku on read, matching the rest of the graduation subsystem (EnrolledAt/CompletedAt).
+
         var snapshot = await _context.GraduationSnapshots
             .AsNoTracking()
             .Where(snapshot => snapshot.StudentId == studentId)
@@ -615,9 +602,6 @@ public class StudentService(
         return await BuildWatchlistPageAsync(studentsQuery, skip, take);
     }
 
-    // Shared by GetWatchlistAsync/GetTeacherWatchlistAsync: pages the student set first, then
-    // computes every per-student stat with one grouped query per stat scoped to just that page's
-    // student/group ids, instead of the old N-queries-per-student loop over the full roster.
     private async Task<Page<StudentWatchlistItemModel>> BuildWatchlistPageAsync(IQueryable<Student> studentsQuery, int skip, int take)
     {
         var count = await studentsQuery.CountAsync();
@@ -686,9 +670,6 @@ public class StudentService(
             .Select(g => new { StudentId = g.Key, Sum = g.Sum(x => x.Mark!.Value), Count = g.Count() })
             .ToDictionaryAsync(x => x.StudentId, x => x);
 
-        // Consecutive-absence streak has no clean set-based EF translation (a leading-run /
-        // gaps-and-islands problem); fetch the page's attendance history in one query and walk
-        // it in memory per student, same logic as before, just no longer one round trip each.
         var attendanceHistory = await _context.LessonAttendances
             .Where(la => studentIds.Contains(la.StudentId))
             .Include(la => la.Lesson)
@@ -800,9 +781,6 @@ public class StudentService(
             })
             .ToListAsync();
 
-        // Lessons carry only a DateOnly and a nullable Topic. Pull the raw fields
-        // first, then build the label and DateOnly→DateTime conversion in memory
-        // (EF can't translate DateOnly.ToDateTime).
         var lessonRows = await _context.LessonAttendances
             .Where(la => la.StudentId == studentId && la.Mark != null)
             .Select(la => new { la.Lesson.Topic, la.Lesson.Date, Mark = la.Mark!.Value })

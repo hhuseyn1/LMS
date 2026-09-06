@@ -26,7 +26,6 @@ public class TeacherReviewService(ApplicationDbContext context, IEmailService em
         if (student.GroupId == null)
             return [];
 
-        // Lesson times are stored in Baku local time; compare against Baku "now".
         var bakuNow = BakuTimeConverter.ToBaku(DateTime.UtcNow);
         var today = DateOnly.FromDateTime(bakuNow);
         var nowTime = bakuNow.TimeOfDay;
@@ -66,14 +65,9 @@ public class TeacherReviewService(ApplicationDbContext context, IEmailService em
         return pending;
     }
 
-    // A lesson is reviewable once it has actually ended: any earlier date, or today with an
-    // end time already in the past. Shared by GetPendingAsync's listing and SubmitAsync's guard
-    // so both agree on what "ended" means.
     private static bool HasLessonEnded(Lesson lesson, DateOnly today, TimeSpan nowTime) =>
         lesson.Date < today || (lesson.Date == today && (lesson.StartTime + lesson.Duration) < nowTime);
 
-    // The teacher who actually conducted the lesson: the substitute if one was assigned,
-    // otherwise the main teacher.
     private static Guid GetActualTeacherId(Lesson lesson) =>
         lesson.SubstituteTeacherId ?? lesson.MainTeacherId;
 
@@ -134,7 +128,7 @@ public class TeacherReviewService(ApplicationDbContext context, IEmailService em
                         $"{teacher.Name} {teacher.Surname}",
                         request.Stars);
                 }
-                catch { /* email failure should not break the submit */ }
+                catch { }
             }
         }
     }
@@ -151,8 +145,6 @@ public class TeacherReviewService(ApplicationDbContext context, IEmailService em
             .Include(r => r.Teacher)
             .AsQueryable();
 
-        // TeacherName is a joined value (Teacher.Name + Surname), so it cannot be filtered
-        // via the generic reflection helpers — filter explicitly on the navigation.
         if (!string.IsNullOrWhiteSpace(filterValue) &&
             (string.IsNullOrWhiteSpace(filterBy) || string.Equals(filterBy, "TeacherName", StringComparison.OrdinalIgnoreCase)))
         {
@@ -162,7 +154,6 @@ public class TeacherReviewService(ApplicationDbContext context, IEmailService em
 
         var count = await query.CountAsync();
 
-        // Sort keys map to the table columns; TeacherName again needs explicit handling.
         query = orderBy switch
         {
             "Stars" => isDescending ? query.OrderByDescending(r => r.Stars) : query.OrderBy(r => r.Stars),

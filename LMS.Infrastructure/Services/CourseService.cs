@@ -85,9 +85,6 @@ public class CourseService(ApplicationDbContext context) : ICourseService
         if (usedByTrack)
             throw new ParameterValidationException("courseId", "Cannot delete a course that is part of a track. Remove it from the track(s) first.");
 
-        // Group.CourseId is SetNull on delete, so without this guard a course assigned to
-        // groups would be deleted and those groups silently unlinked (breaking progress derivation).
-        // IgnoreQueryFilters so soft-deleted groups that still reference the course are also protected.
         var assignedGroupCount = await _context.Groups
             .IgnoreQueryFilters()
             .CountAsync(group => group.CourseId == courseId);

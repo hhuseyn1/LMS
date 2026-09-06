@@ -33,7 +33,6 @@ public class NewsTableDataSource : ITableDataSource<NewsTableItem>
         _isStudent = isStudent;
     }
 
-    // Admin/manager view: optionally restrict the list to a single news type.
     public NewsTableDataSource(NewsApiClient newsApiClient, NewsTypes? typeFilter)
     {
         _newsApiClient = newsApiClient;

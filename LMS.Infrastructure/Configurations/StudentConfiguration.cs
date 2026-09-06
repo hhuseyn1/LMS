@@ -10,17 +10,12 @@ public class StudentConfiguration : IEntityTypeConfiguration<Student>
     {
         builder.ToTable("Students");
 
-        // Unique email scoped to non-deleted rows, so a soft-deleted student does not
-        // block a new signup (or reactivation) using the same email.
         builder.HasIndex(student => student.Email)
                .IsUnique()
                .HasFilter("\"IsDeleted\" = false");
 
-        // Keep the full FK index on GroupId (the partial active index below does not
-        // serve GroupId lookups for graduated/disabled students or the Group SetNull fan-out).
         builder.HasIndex(student => student.GroupId);
 
-        // Active (non-graduated, non-disabled) students by group — rankings/watchlist/lists.
         builder.HasIndex(student => new { student.GroupId, student.GraduatedAt })
                .HasFilter("\"GraduatedAt\" IS NULL AND \"Disabled\" IS NULL")
                .HasDatabaseName("IX_Students_GroupId_Active");

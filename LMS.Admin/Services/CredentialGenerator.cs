@@ -1,15 +1,8 @@
 namespace LMS.Admin.Services;
 
-/// <summary>
-/// Shared logic for auto-generating a login email and a random password
-/// when creating users (Students, Teachers, Managers).
-/// </summary>
 public static class CredentialGenerator
 {
-    /// <summary>
-    /// Builds an email from the user's name parts, e.g. "name.surname.patronymic@lms.edu".
-    /// Returns null when there is nothing to base the email on.
-    /// </summary>
+
     public static string? GenerateEmail(string? name, string? surname, string? patronymic)
     {
         static string Clean(string? s) =>
@@ -25,10 +18,6 @@ public static class CredentialGenerator
         return parts.Length == 0 ? null : string.Join(".", parts) + "@lms.edu";
     }
 
-    /// <summary>
-    /// Generates a 10-character password guaranteed to contain an uppercase
-    /// letter, a digit and a special character (ambiguous characters excluded).
-    /// </summary>
     public static string GeneratePassword()
     {
         const string lower = "abcdefghijkmnpqrstuvwxyz";

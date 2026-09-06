@@ -17,19 +17,9 @@ public class StudentTrackEnrollmentModel
     [JsonPropertyName("EnrolledAt")]
     public DateTime EnrolledAt { get; set; }
 
-    /// <summary>
-    /// Immutable audit stamp: when this enrollment first reached full completion (all courses
-    /// passed). Set once and never cleared — a later regrade-below-pass or submission reset does
-    /// not revoke it, mirroring one-way graduation. Independent of <see cref="AllCoursesCompleted"/>.
-    /// </summary>
     [JsonPropertyName("CompletedAt")]
     public DateTime? CompletedAt { get; set; }
 
-    /// <summary>
-    /// Live derived snapshot: whether every course is currently passing, recomputed on each read
-    /// from the latest exam results. May be false while <see cref="CompletedAt"/> is set (e.g. a
-    /// grade was corrected downward after completion) — the two fields are intentionally independent.
-    /// </summary>
     [JsonPropertyName("AllCoursesCompleted")]
     public bool AllCoursesCompleted { get; set; }
 

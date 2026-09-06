@@ -17,7 +17,6 @@ public class PaymentReminderLogConfiguration : IEntityTypeConfiguration<PaymentR
                .HasForeignKey(log => log.PaymentInstallmentId)
                .OnDelete(DeleteBehavior.Cascade);
 
-        // Idempotency guarantee: at most one reminder of a given type per installment.
         builder.HasIndex(log => new { log.PaymentInstallmentId, log.ReminderType })
                .IsUnique()
                .HasDatabaseName("IX_PaymentReminderLogs_Installment_Type");

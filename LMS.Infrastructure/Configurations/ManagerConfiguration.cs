@@ -10,8 +10,6 @@ public class ManagerConfiguration : IEntityTypeConfiguration<Manager>
     {
         builder.ToTable("Managers");
 
-        // Unique email scoped to non-deleted rows (symmetry with Student soft-delete;
-        // protects re-use of an email if soft-delete is ever extended to Managers).
         builder.HasIndex(manager => manager.Email)
                .IsUnique()
                .HasFilter("\"IsDeleted\" = false");

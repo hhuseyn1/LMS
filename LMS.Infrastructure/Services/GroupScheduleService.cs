@@ -194,8 +194,6 @@ public class GroupScheduleService(ApplicationDbContext context, IGroupService gr
         rule.ValidFrom = newValidFrom;
         rule.ValidTo = newValidTo;
 
-        // Regenerate from today forward; past lessons are untouched. Use Baku
-        // "today" so the boundary matches the local academic day, not UTC.
         await RegenerateFutureLessonsAsync(rule, BakuTimeConverter.Today);
 
         await _context.SaveChangesAsync();
@@ -272,8 +270,6 @@ public class GroupScheduleService(ApplicationDbContext context, IGroupService gr
 
         _context.GroupScheduleRules.Add(newRule);
 
-        // The old rule no longer owns lessons from EffectiveFrom onward: drop its
-        // unattended future lessons (attended ones are kept, detached via FK SetNull intent).
         var oldFutureLessons = await _context.Lessons
             .Include(lesson => lesson.Attendances)
             .Where(lesson => lesson.ScheduleRuleId == rule.Id && lesson.Date >= request.EffectiveFrom)
@@ -281,7 +277,6 @@ public class GroupScheduleService(ApplicationDbContext context, IGroupService gr
 
         _context.Lessons.RemoveRange(oldFutureLessons.Where(lesson => !lesson.Attendances.Any()));
 
-        // Generate the new rule's lessons from EffectiveFrom forward.
         await RegenerateFutureLessonsAsync(newRule, request.EffectiveFrom);
 
         await _context.SaveChangesAsync();
@@ -296,8 +291,6 @@ public class GroupScheduleService(ApplicationDbContext context, IGroupService gr
         if (rule is null)
             return;
 
-        // Remove future unattended lessons; attended ones survive and become manual
-        // (ScheduleRuleId set to null by the FK SetNull behavior when the rule is removed).
         var today = BakuTimeConverter.Today;
         var futureLessons = await _context.Lessons
             .Include(lesson => lesson.Attendances)
@@ -320,17 +313,15 @@ public class GroupScheduleService(ApplicationDbContext context, IGroupService gr
         var withAttendance = futureLessons.Where(lesson => lesson.Attendances.Any()).ToList();
         var withoutAttendance = futureLessons.Where(lesson => !lesson.Attendances.Any()).ToList();
 
-        // Auto-generated lessons with no attendance are safe to drop and recreate.
         _context.Lessons.RemoveRange(withoutAttendance);
 
-        // Lessons that already have attendance are updated in place to preserve those records.
         foreach (var lesson in withAttendance)
         {
             lesson.StartTime = rule.StartTime;
             lesson.Duration = rule.Duration;
             lesson.RoomId = rule.RoomId;
             lesson.MainTeacherId = rule.MainTeacherId;
-            // Preserve: Date, SubstituteTeacherId, IsCancelled, Topic, Note
+
         }
 
         var existingDates = withAttendance.Select(lesson => lesson.Date).ToHashSet();

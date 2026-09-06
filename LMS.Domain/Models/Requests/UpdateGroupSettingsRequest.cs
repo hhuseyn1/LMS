@@ -13,15 +13,12 @@ public class UpdateGroupSettingsRequest
     [JsonPropertyName("FacultyId")]
     public Guid? FacultyId { get; set; }
 
-    // FacultyId omitted (and this false) means "leave unchanged" — Guid? alone can't tell
-    // "omitted" apart from "explicitly cleared", so clearing requires this explicit flag.
     [JsonPropertyName("ClearFacultyId")]
     public bool ClearFacultyId { get; set; }
 
     [JsonPropertyName("CourseId")]
     public Guid? CourseId { get; set; }
 
-    // Same reasoning as ClearFacultyId, for CourseId.
     [JsonPropertyName("ClearCourseId")]
     public bool ClearCourseId { get; set; }
 }

@@ -90,14 +90,11 @@ public class ExamService(
 
         var now = DateTime.UtcNow;
 
-        // The current attempt is the row with the highest AttemptNumber for this student+exam.
         var latest = await _context.ExamSubmissions
             .Where(submission => submission.ExamId == examId && submission.StudentId == studentId)
             .OrderByDescending(submission => submission.AttemptNumber)
             .FirstOrDefaultAsync();
 
-        // An ungraded current attempt is still editable before the deadline: replace it in place
-        // rather than spawning a new attempt (preserves the pre-grading "fix my upload" flow).
         if (latest is not null && latest.Grade is null)
         {
             if (now > exam.Deadline)
@@ -113,8 +110,6 @@ public class ExamService(
             return latest.Id;
         }
 
-        // First-ever submission is deadline-bound. A retake (the current attempt is already graded)
-        // is not: the grade is the teacher's implicit go-ahead, so a new attempt is always allowed.
         if (latest is null && now > exam.Deadline)
             throw new ParameterValidationException("The deadline has passed.");
 
@@ -170,8 +165,6 @@ public class ExamService(
             }
         }
 
-        // Re-evaluate track completion for the graded student. Isolated: a failure here must
-        // never fail the grading operation, which has already been persisted above.
         try
         {
             await _trackEnrollmentService.EvaluateGroupCompletionAsync(submission.StudentId, submission.Exam!.GroupId);
@@ -279,8 +272,6 @@ public class ExamService(
         if (await _context.Exams.FirstOrDefaultAsync(exam => exam.Id == examId) is null)
             throw new ExamNotFoundException(examId);
 
-        // The grading list shows one row per student — their current (highest AttemptNumber)
-        // attempt. Earlier attempts are reachable through GetExamAttemptsAsync.
         var query = _context.ExamSubmissions
             .AsNoTracking()
             .Include(submission => submission.Student)
@@ -307,7 +298,6 @@ public class ExamService(
 
         await EnsureExamAccessAsync(exam, userId);
 
-        // A student may only read their own attempts; staff already passed the access check above.
         var caller = await _context.Users.AsNoTracking()
             .FirstOrDefaultAsync(dbUser => dbUser.Id == userId)
             ?? throw new UserNotFoundException(userId);
@@ -431,9 +421,6 @@ public class ExamService(
         }
     }
 
-    // Admin-only destructive escape hatch: erases the student's ENTIRE attempt history for the
-    // exam (all attempts + their files), not just the referenced attempt. Requires an explicit
-    // confirmation because it is irreversible and loses graded history.
     public async Task ResetExamSubmissionAsync(Guid submissionId, bool confirmDeleteAllAttempts)
     {
         var submission = await _context.ExamSubmissions
@@ -471,8 +458,6 @@ public class ExamService(
         if (submission.Grade.HasValue)
             throw new ParameterValidationException("Cannot delete a graded submission.");
 
-        // A superseded attempt is read-only history — only the current (latest) attempt is the
-        // student's to delete.
         var hasNewerAttempt = await _context.ExamSubmissions
             .AnyAsync(s => s.ExamId == submission.ExamId
                 && s.StudentId == studentId

@@ -118,7 +118,6 @@ public class HomeworksController(IHomeworkService homeworkService) : BaseApiCont
     {
         var (stream, fileName) = await _homeworkService.DownloadHomeworkFileAsync(homeworkId, GetUserId(), GetUserRole());
 
-        // Passing fileName as the download name sets Content-Disposition: attachment.
         return File(stream, MimeTypeMap.GetMimeType(fileName), fileName);
     }
 

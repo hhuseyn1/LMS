@@ -102,7 +102,7 @@
     private int _page = 1;
     private int _pageSize = 15;
 
-    private ITableDataSource<TItem>? _previousDataSource; 
+    private ITableDataSource<TItem>? _previousDataSource;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -162,8 +162,7 @@
             return;
 
         _pageSize = int.Parse(value);
-        // Reset to the first page: keeping the old page index can push Skip past the total
-        // (blank page) or leave Next incorrectly disabled after a size change.
+
         _page = 1;
         _contentRequest.Skip = 0;
         _contentRequest.Take = _pageSize;

@@ -8,14 +8,12 @@ public class PasswordHasher : IPasswordService
 {
     private const byte CurrentVersion = 0x01;
 
-    private const int SaltSize = 128 / 8;     // 16 bytes
-    private const int SubkeyLength = 256 / 8; // 32 bytes
+    private const int SaltSize = 128 / 8;
+    private const int SubkeyLength = 256 / 8;
 
-    // Legacy (v0) parameters — PBKDF2-HMACSHA1, 1000 iterations.
     private const KeyDerivationPrf LegacyPrf = KeyDerivationPrf.HMACSHA1;
     private const int LegacyIterations = 1000;
 
-    // Current (v1) parameters — PBKDF2-HMACSHA256, OWASP 2023 minimum.
     private const int CurrentIterations = 600_000;
 
     public string HashPassword(string plainPassword)

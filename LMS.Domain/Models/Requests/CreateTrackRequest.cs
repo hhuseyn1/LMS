@@ -10,7 +10,6 @@ public class CreateTrackRequest
     [JsonPropertyName("Description")]
     public string? Description { get; set; }
 
-    // Ordered course ids defining the track sequence; order = array position.
     [JsonPropertyName("CourseIds")]
     public Guid[] CourseIds { get; set; } = [];
 }

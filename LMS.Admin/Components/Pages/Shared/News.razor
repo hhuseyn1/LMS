@@ -136,7 +136,7 @@
     private void OnTypeFilterChanged(ChangeEventArgs e)
     {
         _typeFilterValue = e.Value?.ToString();
-        // Recreating the data source resets the table to page 1 and reloads with the new filter.
+
         _dataSource = new NewsTableDataSource(NewsApiClient, SelectedType);
     }
 

@@ -21,18 +21,6 @@ public static class RateLimitingConfig
                 });
             });
 
-            // // Stricter per-IP limiter for the login endpoint.
-            // options.AddPolicy("login", context =>
-            // {
-            //     var ip = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-            //     return RateLimitPartition.GetFixedWindowLimiter($"login:{ip}", _ => new FixedWindowRateLimiterOptions
-            //     {
-            //         PermitLimit = 10,
-            //         Window = TimeSpan.FromMinutes(1),
-            //         QueueLimit = 0
-            //     });
-            // });
-
             options.OnRejected = async (context, token) =>
             {
                 context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;

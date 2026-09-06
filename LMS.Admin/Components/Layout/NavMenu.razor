@@ -332,7 +332,7 @@
                 var profile = await UserClient.GetSelfProfileAsync();
                 _photoUrl = profile.PhotoUrl;
             }
-            catch { /* photo is non-critical, fall back to initials */ }
+            catch { }
         }
     }
 

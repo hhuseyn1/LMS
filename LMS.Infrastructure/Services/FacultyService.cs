@@ -39,7 +39,6 @@ public class FacultyService(ApplicationDbContext context) : IFacultyService
 
         var query = _context.Faculties.AsNoTracking();
 
-        // Search by faculty name (the only text column).
         if (!string.IsNullOrWhiteSpace(filterValue) &&
             (string.IsNullOrWhiteSpace(filterBy) || filterBy.Equals("Name", StringComparison.OrdinalIgnoreCase)))
         {

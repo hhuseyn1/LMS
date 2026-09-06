@@ -143,7 +143,7 @@
                                         <div class="list-group mt-2">
                                             @for (var index = 1; index < unpaid.Count; index++)
                                             {
-                                                var position = index + 1;          // 1-indexed position within u1..uN
+                                                var position = index + 1;
                                                 var inst = unpaid[index];
                                                 var isSelected = count >= position;
                                                 <button type="button"
@@ -198,8 +198,6 @@
     private Guid _payingScheduleId;
     private bool _paymentProcessing;
 
-    // Per-schedule advance selection: scheduleId → number of leading unpaid
-    // installments (k) currently selected. Absent or 1 means only the earliest (u1).
     private readonly Dictionary<Guid, int> _selectedCount = new();
     private readonly HashSet<Guid> _expanded = new();
 
@@ -217,8 +215,6 @@
         if (!_expanded.Remove(scheduleId)) _expanded.Add(scheduleId);
     }
 
-    // Range select within u1..uN (1-indexed): clicking position p selects u1..up;
-    // clicking a position that is already fully selected deselects p..N (keeps u1..u(p-1)).
     private void SelectAdvance(PaymentScheduleModel schedule, int position)
     {
         var current = GetSelectedCount(schedule);
@@ -265,8 +261,6 @@
         }
     }
 
-    // Pays the first `count` unpaid installments of the schedule (ordered by DueDate)
-    // — a prefix u1..u(count). The backend re-validates the prefix rule.
     private async Task PayInstallmentsAsync(PaymentScheduleModel schedule, int count)
     {
         var ids = OrderedUnpaid(schedule).Take(count).Select(i => i.Id).ToList();

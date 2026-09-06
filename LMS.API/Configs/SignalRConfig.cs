@@ -11,7 +11,6 @@ public static class SignalRConfig
     {
         var redisConnection = configuration.GetValue<string>("RedisSettings:ConnectionString");
 
-        // SignalR backplane: Redis in prod so hub groups span instances; in-process for dev.
         if (!string.IsNullOrEmpty(redisConnection))
         {
             services.AddSignalR()

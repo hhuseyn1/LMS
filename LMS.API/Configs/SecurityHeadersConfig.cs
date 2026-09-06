@@ -11,7 +11,6 @@ public static class SecurityHeadersConfig
             context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
             context.Response.Headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
 
-            // Tight CSP for the API; relaxed only for Swagger UI in Development.
             var isSwaggerRequest = app.Environment.IsDevelopment() &&
                 context.Request.Path.StartsWithSegments("/swagger");
 
@@ -28,7 +27,7 @@ public static class SecurityHeadersConfig
 
     public static WebApplication UseUploadsProtection(this WebApplication app)
     {
-        // Block direct access to protected upload folders
+
         app.Use(async (context, next) =>
         {
             var path = context.Request.Path;

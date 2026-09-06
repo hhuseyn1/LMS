@@ -100,7 +100,6 @@ else if (_analytics is not null)
         if (!_shouldDrawCharts || _analytics is null || _analytics.TotalTickets == 0) return;
         _shouldDrawCharts = false;
 
-        /* ── Status doughnut ── */
         var statusOrder = new[] {
             SupportTicketStatus.Open,
             SupportTicketStatus.InProgress,
@@ -109,10 +108,10 @@ else if (_analytics is not null)
         };
         var statusColors = new[]
         {
-            "rgba(220, 38, 38,  0.80)",  // Open     → danger
-            "rgba(217, 119, 6,  0.80)", // InProgress → warning
-            "rgba(22, 163, 74,  0.80)", // Resolved  → success
-            "rgba(100, 116, 139, 0.80)" // Closed    → muted
+            "rgba(220, 38, 38,  0.80)",
+            "rgba(217, 119, 6,  0.80)",
+            "rgba(22, 163, 74,  0.80)",
+            "rgba(100, 116, 139, 0.80)"
         };
         var statusLabels = statusOrder.Select(s => StatusLabel(s)).ToArray();
         var statusData = statusOrder
@@ -122,22 +121,21 @@ else if (_analytics is not null)
         await JS.InvokeVoidAsync("dashboardCharts.initDoughnutChart",
             "statusDoughnut", statusLabels, statusData, statusColors);
 
-        /* ── Category horizontal bar ── */
         if (_analytics.CategoryBreakdown.Count > 0)
         {
             var catLabels = _analytics.CategoryBreakdown.Select(c => c.Label).ToArray();
             var catData = _analytics.CategoryBreakdown.Select(c => c.Count).ToArray();
             var catColors = new[]
             {
-                "rgba(220, 38, 38,  0.70)",   // TechnicalError
-                "rgba(217, 119, 6,  0.70)",   // AboutTeacher
-                "rgba(14, 165, 233, 0.70)",   // AboutLesson
-                "rgba(37, 99, 235,  0.70)",   // AboutCourse
-                "rgba(22, 163, 74,  0.70)",   // AboutAnotherStudent
-                "rgba(124, 58, 237, 0.70)",   // Other
-                "rgba(100, 116, 139, 0.70)"   // TeacherTechnicalSupport
+                "rgba(220, 38, 38,  0.70)",
+                "rgba(217, 119, 6,  0.70)",
+                "rgba(14, 165, 233, 0.70)",
+                "rgba(37, 99, 235,  0.70)",
+                "rgba(22, 163, 74,  0.70)",
+                "rgba(124, 58, 237, 0.70)",
+                "rgba(100, 116, 139, 0.70)"
             };
-            // Trim color array to match actual category count
+
             var usedColors = catColors.Take(catData.Length).ToArray();
 
             await JS.InvokeVoidAsync("dashboardCharts.initHorizontalBarChart",

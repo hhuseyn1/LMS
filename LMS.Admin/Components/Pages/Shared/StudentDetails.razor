@@ -464,7 +464,7 @@ else
         }
         catch (PendingPaymentsException ex)
         {
-            // Student has outstanding payments — surface the override modal that captures a reason.
+
             _pendingPaymentsMessage = ex.Message;
             _cancelPaymentsReason = null;
             _showCancelPaymentsModal = true;
@@ -624,8 +624,6 @@ else
         return $"Transcript_{raw}.pdf";
     }
 
-    // ===== Academic Leave section =====
-
     private List<AcademicLeaveModel> _academicLeaves = [];
     private bool _isLeaveProcessing;
     private bool _showGrantLeaveForm;
@@ -699,8 +697,6 @@ else
         }
     }
 
-    // ===== Payment section =====
-
     private List<PaymentScheduleModel> _paymentSchedules = [];
     private bool _isLoadingSchedules;
     private bool _showAddSchedule;
@@ -711,7 +707,6 @@ else
     private bool _isDeletingSchedule;
     private bool _isFreezingOrThawing;
 
-    // Plan-based schedule fields
     private List<PaymentPlanTypeModel> _activePlanTypes = [];
     private string? _planId;
     private decimal? _planBasePrice;
@@ -963,10 +958,6 @@ else
         }
     }
 
-    // ===== End payment section =====
-
-    // ===== Comments section =====
-
     private List<StudentCommentModel> _comments = [];
     private bool _isLoadingComments = true;
     private bool _isAddingComment;
@@ -1003,9 +994,7 @@ else
 
     private async Task LoadGraduationSnapshotAsync()
     {
-        // A snapshot only exists once the student has graduated. Skip the call entirely for
-        // non-graduated students — the endpoint returns 404 for them, which is a normal
-        // "no certificate yet" state, not an error to surface.
+
         if (student?.GraduatedAt is null)
         {
             _graduationSnapshot = null;
@@ -1045,8 +1034,6 @@ else
             _isAddingComment = false;
         }
     }
-
-    // ===== End comments section =====
 
     private void OpenResetPasswordModal()
     {

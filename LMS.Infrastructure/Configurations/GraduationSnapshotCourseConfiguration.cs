@@ -16,7 +16,6 @@ public class GraduationSnapshotCourseConfiguration : IEntityTypeConfiguration<Gr
                .IsRequired()
                .HasMaxLength(200);
 
-        // CourseId is a plain value, intentionally not an FK — see GraduationSnapshotCourse.
         builder.HasIndex(course => course.GraduationSnapshotId)
                .HasDatabaseName("IX_GraduationSnapshotCourses_GraduationSnapshotId");
     }

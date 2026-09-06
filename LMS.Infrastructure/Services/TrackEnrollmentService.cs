@@ -22,8 +22,7 @@ public class TrackEnrollmentService(
 
     public async Task EnrollAsync(Guid studentId, Guid trackId)
     {
-        // Projection over the status fields. The !IsDeleted global query filter applies, so a
-        // soft-deleted (or nonexistent) student yields null -> 404.
+
         var student = await _context.Students
             .Where(dbStudent => dbStudent.Id == studentId)
             .Select(dbStudent => new
@@ -68,10 +67,6 @@ public class TrackEnrollmentService(
         });
         await _context.SaveChangesAsync();
 
-        // A student may already satisfy every course at enroll time (e.g. re-enrolled after
-        // completing the courses elsewhere) — reconcile completion immediately. Isolated: the
-        // enrollment is already committed above and must never fail because of a completion
-        // evaluation error.
         try
         {
             await EvaluateTrackCompletionAsync(studentId, trackId);
@@ -96,12 +91,10 @@ public class TrackEnrollmentService(
 
     public async Task<StudentTrackEnrollmentModel[]> GetStudentTracksAsync(Guid studentId)
     {
-        // Unknown or soft-deleted student -> 404 (default query filter applies) rather than an
-        // empty list. The self endpoint passes a JWT-derived id, so the student always exists.
+
         if (!await _context.Students.AnyAsync(student => student.Id == studentId))
             throw new StudentNotFoundException(studentId);
 
-        // Query 1: the student's enrollments with their track names.
         var enrollments = await _context.StudentTrackEnrollments
             .AsNoTracking()
             .Where(enrollment => enrollment.StudentId == studentId)
@@ -121,7 +114,6 @@ public class TrackEnrollmentService(
 
         var trackIds = enrollments.Select(enrollment => enrollment.TrackId).Distinct().ToList();
 
-        // Query 2: the ordered course sequence for every track involved.
         var trackCourses = await _context.TrackCourses
             .AsNoTracking()
             .Where(trackCourse => trackIds.Contains(trackCourse.TrackId))
@@ -136,7 +128,6 @@ public class TrackEnrollmentService(
 
         var courseIds = trackCourses.Select(trackCourse => trackCourse.CourseId).Distinct().ToList();
 
-        // Query 3: the student's submissions rolled up to a course via Exam.Group.CourseId.
         var submissionsByCourse = await LoadSubmissionsByCourseAsync(studentId, courseIds, CancellationToken.None);
         var coursesByTrack = trackCourses.ToLookup(trackCourse => trackCourse.TrackId);
 
@@ -178,27 +169,18 @@ public class TrackEnrollmentService(
         if (!await IsTrackFullyCompletedAsync(studentId, trackId, cancellationToken))
             return;
 
-        // CompletedAt is an immutable audit stamp: it records WHEN the enrollment first reached
-        // full completion and is intentionally never cleared. A later regrade-below-pass or
-        // submission reset lowers the live-derived AllCoursesCompleted, but does not revoke the
-        // recorded completion (mirroring one-way graduation). See StudentTrackEnrollmentModel.
         enrollment.CompletedAt = DateTime.UtcNow;
         await _context.SaveChangesAsync(cancellationToken);
 
-        // Track completion aligns with student-wide graduation by reusing the existing guards.
-        // If a guard blocks (unpaid installments, academic leave, frozen, already graduated),
-        // the track stays completed and graduation simply remains pending — never throw here.
         try
         {
             await _studentService.RecordGraduationAsync(studentId);
 
-            // Graduation was newly recorded by this call — capture the permanent certificate for
-            // the track that triggered it. Isolated so a snapshot failure never breaks completion.
             await CreateGraduationSnapshotAsync(studentId, trackId, cancellationToken);
         }
         catch (GraduationAlreadyRecordedException)
         {
-            // Student already graduated — snapshot already exists from the first completion.
+
         }
         catch (ParameterValidationException ex)
         {
@@ -210,12 +192,10 @@ public class TrackEnrollmentService(
 
     public async Task CreateGraduationSnapshotAsync(Guid studentId, Guid? trackId = null, CancellationToken cancellationToken = default)
     {
-        // Idempotent: one snapshot per student. Also guards the concurrent second-track race.
+
         if (await _context.GraduationSnapshots.AnyAsync(snapshot => snapshot.StudentId == studentId, cancellationToken))
             return;
 
-        // Only snapshot students who are actually graduated. GraduatedAt is stored UTC and carried
-        // onto the snapshot as-is (converted to Baku on read, like the rest of the subsystem).
         var graduatedAt = await _context.Students
             .Where(student => student.Id == studentId)
             .Select(student => student.GraduatedAt)
@@ -223,7 +203,6 @@ public class TrackEnrollmentService(
         if (graduatedAt is null)
             return;
 
-        // Manual graduation supplies no track — certify the completed enrollment (earliest one).
         var certifyingTrackId = trackId ?? await _context.StudentTrackEnrollments
             .AsNoTracking()
             .Where(enrollment => enrollment.StudentId == studentId && enrollment.CompletedAt != null)
@@ -259,9 +238,6 @@ public class TrackEnrollmentService(
         await _context.SaveChangesAsync(cancellationToken);
     }
 
-    // Reuses the same submission derivation and latest-graded / pass-mark rules as
-    // BuildCourseProgress, returning only the Completed courses with the grade and graded date
-    // of the submission that completed them.
     private async Task<List<(Guid CourseId, string CourseName, int Grade, DateTime GradedAt)>> DeriveCompletedCoursesAsync(
         Guid studentId, Guid trackId, CancellationToken cancellationToken)
     {
@@ -325,7 +301,7 @@ public class TrackEnrollmentService(
 
         foreach (var trackId in trackIds)
         {
-            // Isolate each track: a failure evaluating one enrollment must not skip the others.
+
             try
             {
                 await EvaluateTrackCompletionAsync(studentId, trackId, cancellationToken);
@@ -373,11 +349,7 @@ public class TrackEnrollmentService(
 
         var rows = await _context.ExamSubmissions
             .AsNoTracking()
-            // Ignore query filters so a course's completion is preserved even after its cohort
-            // Group is soft-deleted: the Exam.Group join otherwise inherits Group's !IsDeleted
-            // filter and would silently drop the student's graded submissions, reverting a
-            // Completed course to NotStarted. Submission history is keyed on StudentId, which
-            // is filtered explicitly below.
+
             .IgnoreQueryFilters()
             .Where(submission => submission.StudentId == studentId
                 && submission.Exam!.Group!.CourseId != null
@@ -407,8 +379,6 @@ public class TrackEnrollmentService(
         {
             var submissions = submissionsByCourse[course.CourseId];
 
-            // "Latest graded" = the most recently graded submission (GradedAt desc), with the
-            // most recent submission breaking ties.
             var latestGraded = submissions
                 .Where(submission => submission.Grade.HasValue)
                 .OrderByDescending(submission => submission.GradedAt)
@@ -444,7 +414,6 @@ public class TrackEnrollmentService(
                 IsUnlocked = allPrecedingCompleted
             });
 
-            // A course unlocks only when all preceding courses in the sequence are completed.
             allPrecedingCompleted = allPrecedingCompleted && status == CourseProgressStatus.Completed;
         }
 

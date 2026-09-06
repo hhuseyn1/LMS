@@ -14,7 +14,6 @@
                        "Are you sure you want to delete this faculty? This cannot be undone."))
                    return;
 
-               // ... perform the delete ...
            }
        }
 
@@ -80,11 +79,6 @@
     public Task<bool> ShowAsync(string title, RenderFragment message, string confirmText = "Delete", string confirmClass = "btn-danger")
         => ShowInternal(title, null, message, confirmText, confirmClass);
 
-    // Renders: {before}<strong>{emphasis}</strong>{after} with all three parts
-    // HTML-encoded (safe to pass user/entity data). This is intentionally NOT named
-    // ShowAsync: four positional strings would otherwise silently bind to the
-    // (title, message, confirmText, confirmClass) overload instead — landing the
-    // emphasis text in confirmText and the trailing text in confirmClass.
     public Task<bool> ShowEmphasisAsync(string title, string before, string emphasis, string after,
         string confirmText = "Delete", string confirmClass = "btn-danger")
     {

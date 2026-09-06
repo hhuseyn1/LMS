@@ -55,9 +55,6 @@ public class AttendanceService(ApplicationDbContext context) : IAttendanceServic
         if (lesson is null)
             throw new LessonNotFoundException(lessonId);
 
-        // A student appears on the sheet only if they had joined the group by the lesson date.
-        // "Joined" now comes from the open StudentGroupHistory record (JoinedAt, stored UTC);
-        // .All() keeps the old "no record ⇒ include" behaviour.
         var lessonDayEnd = DateTime.SpecifyKind(lesson.Date.ToDateTime(TimeOnly.MaxValue), DateTimeKind.Utc);
         var students = await _context.Students
             .AsNoTracking()
@@ -154,9 +151,6 @@ public class AttendanceService(ApplicationDbContext context) : IAttendanceServic
         if (student.GroupId is null || student.GroupId != lesson.GroupId)
             throw new ForbiddenException();
 
-        // Cannot mark attendance for a lesson that predates the student joining the group.
-        // The join date is the open StudentGroupHistory record's JoinedAt (UTC); a missing
-        // record imposes no restriction (matches the previous null-GroupEnrolledAt behaviour).
         var lessonDayEnd = DateTime.SpecifyKind(lesson.Date.ToDateTime(TimeOnly.MaxValue), DateTimeKind.Utc);
         var joinedAt = await _context.StudentGroupHistories
             .Where(h => h.StudentId == studentId && h.LeftAt == null)

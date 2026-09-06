@@ -178,8 +178,6 @@ public class PaymentService(
             .FirstOrDefaultAsync(s => s.Id == scheduleId && s.StudentId == studentId)
             ?? throw new PaymentScheduleNotFoundException(scheduleId);
 
-        // Switching only makes sense once money has changed hands. Before any payment it is just
-        // "delete and recreate", which the dedicated delete/create endpoints already cover.
         var hasPaid = schedule.Installments.Any(i => i.PaidAt.HasValue);
         if (!hasPaid)
             throw new ParameterValidationException("scheduleId",
@@ -191,8 +189,6 @@ public class PaymentService(
 
         await using var transaction = await _context.Database.BeginTransactionAsync();
 
-        // (1) Cancel the outstanding installments (audited). UTC stamp matches the existing cancel
-        // path in StudentService; surfaced timestamps are converted to Baku on read.
         var now = DateTime.UtcNow;
         var cancelReason = $"Plan switch: {request.Reason!.Trim()}";
         foreach (var installment in unpaid)
@@ -202,13 +198,10 @@ public class PaymentService(
             installment.CancelReason = cancelReason;
         }
 
-        // (2) Expire any open Stripe sessions so cancelled installments can't still be paid.
         await ExpireOpenStripeSessionsAsync(unpaid);
 
         await _context.SaveChangesAsync();
 
-        // (3) Create the replacement schedule from the new plan, in the same transaction. Its
-        // GuardActiveScheduleAsync now passes because the old installments are cancelled.
         var newSchedule = await CreateScheduleFromPlanAsync(studentId, new CreateScheduleFromPlanRequest
         {
             PaymentPlanTypeId = request.NewPaymentPlanTypeId,
@@ -220,8 +213,6 @@ public class PaymentService(
         return newSchedule;
     }
 
-    // Expires any still-open Stripe checkout sessions on the given unpaid installments, so a
-    // cancelled/removed installment can no longer be paid through a stale session.
     private async Task ExpireOpenStripeSessionsAsync(IEnumerable<PaymentInstallment> installments)
     {
         StripeConfiguration.ApiKey = _stripe.SecretKey;
@@ -236,15 +227,14 @@ public class PaymentService(
             }
             catch (StripeException)
             {
-                // Already expired or not found — ignore.
+
             }
         }
     }
 
     private async Task GuardActiveScheduleAsync(Guid studentId)
     {
-        // Cancelled installments are dead and must not count as "active", otherwise a plan switch
-        // (which cancels the old unpaid installments) could never create the replacement schedule.
+
         var hasActive = await _context.PaymentSchedules
             .AnyAsync(s => s.StudentId == studentId
                         && s.Installments.Any(i => !i.PaidAt.HasValue && i.CancelledAt == null));
@@ -295,7 +285,6 @@ public class PaymentService(
             .FirstOrDefaultAsync(schedule => schedule.Id == scheduleId)
             ?? throw new PaymentScheduleNotFoundException(scheduleId);
 
-        // Expire any open Stripe sessions so deleted installments can't still be paid.
         await ExpireOpenStripeSessionsAsync(schedule.Installments);
 
         _context.PaymentSchedules.Remove(schedule);
@@ -328,12 +317,6 @@ public class PaymentService(
                 throw new ParameterValidationException("installmentIds", "One or more selected installments are already paid.");
         }
 
-        // ── Sequential-payment guard ──────────────────────────────────────────
-        // Payments must be made in chronological order. For each schedule touched
-        // by this checkout, the selected installments must be EXACTLY the earliest
-        // k unpaid installments ordered by DueDate (a prefix u1..uk — no gaps, no
-        // out-of-order picks, starting from the oldest unpaid). This blocks paying
-        // a future installment while earlier ones are still outstanding.
         var scheduleIds = installments
             .Select(installment => installment.PaymentScheduleId)
             .Distinct()
@@ -351,9 +334,6 @@ public class PaymentService(
                 .Select(installment => installment.Id)
                 .ToHashSet();
 
-            // Walk the ordered unpaid list from the oldest while each one is selected.
-            // A valid selection is exactly this leading run: prefixCount must equal
-            // the number selected, otherwise there is a gap or an out-of-order pick.
             var prefixCount = 0;
             while (prefixCount < unpaidOrdered.Count && selectedForSchedule.Contains(unpaidOrdered[prefixCount].Id))
                 prefixCount++;
@@ -374,19 +354,6 @@ public class PaymentService(
         StripeConfiguration.ApiKey = _stripe.SecretKey;
         var sessionService = new SessionService();
 
-        // ── Double-payment guard ──────────────────────────────────────────────
-        // An installment can be linked to at most one *payable* Stripe session at
-        // a time (via StripeSessionId). For a multi-installment checkout:
-        //   (1) Reuse: if every selected installment already shares ONE existing
-        //       session, that session covers EXACTLY this selection, and it is
-        //       still "open", return its URL (the student reopened the same combo).
-        //   (2) Otherwise: expire every stale open session referenced by any
-        //       selected installment and clear StripeSessionId from ALL installments
-        //       that carried it — including ones NOT in the current selection. This
-        //       handles the abandon-then-different-combo case (e.g. {A,B} started,
-        //       now {A,C}: the {A,B} session is expired and cleared from both A and
-        //       B before the new {A,C} session is created), so no installment is
-        //       ever reachable through two payable sessions at once.
         var distinctSessionIds = installments
             .Where(installment => installment.StripeSessionId is not null)
             .Select(installment => installment.StripeSessionId!)
@@ -413,7 +380,7 @@ public class PaymentService(
                 }
                 catch (StripeException)
                 {
-                    // Session expired or not found — fall through and recreate.
+
                 }
             }
         }
@@ -426,7 +393,7 @@ public class PaymentService(
             }
             catch (StripeException)
             {
-                // Already expired/closed — ignore.
+
             }
 
             await _context.PaymentInstallments
@@ -457,7 +424,7 @@ public class PaymentService(
             CancelUrl = _stripe.CancelUrl,
             Metadata = new Dictionary<string, string>
             {
-                // Audit/debug only — the webhook resolves installments via StripeSessionId.
+
                 { "installment_ids", string.Join(",", ids) }
             }
         };
@@ -476,14 +443,6 @@ public class PaymentService(
     {
         StripeConfiguration.ApiKey = _stripe.SecretKey;
 
-        // throwOnApiVersionMismatch: false — the local Stripe CLI (and the account's
-        // default API version) sends events on an older API version than Stripe.net
-        // 47.3.0 expects, which otherwise throws here. This is safe for THIS handler
-        // because it reads only stable, top-level fields — stripeEvent.Type and
-        // session.Id — and never deserializes nested/reshaped objects (no line_items,
-        // metadata, payment_status, etc.); installments are resolved via our own
-        // StripeSessionId. In production the webhook endpoint's configured API version
-        // should ideally match Stripe.net, but this flag keeps the handler robust either way.
         var stripeEvent = EventUtility.ConstructEvent(payload, stripeSignature, _stripe.WebhookSecret, throwOnApiVersionMismatch: false);
 
         if (stripeEvent.Type == EventTypes.CheckoutSessionCompleted)
@@ -491,10 +450,7 @@ public class PaymentService(
             var session = stripeEvent.Data.Object as StripeCheckoutSession;
             if (session is not null)
             {
-                // Resolve installments by the session id stored at checkout creation.
-                // This covers both single- and multi-installment sessions, and is
-                // backward-compatible with sessions created by the old single flow
-                // (which also persisted StripeSessionId on the installment).
+
                 var installments = await _context.PaymentInstallments
                     .Include(installment => installment.PaymentSchedule)
                     .Where(installment => installment.StripeSessionId == session.Id && installment.PaidAt == null && installment.CancelledAt == null)
@@ -508,7 +464,6 @@ public class PaymentService(
 
                     await _context.SaveChangesAsync();
 
-                    // Payment may have cleared the overdue balance — auto-unfreeze affected students.
                     var studentIds = installments
                         .Select(installment => installment.PaymentSchedule.StudentId)
                         .Distinct()
@@ -570,7 +525,6 @@ public class PaymentService(
                 OverdueInstallments = g.Count()
             });
 
-        // Join to (soft-delete-filtered) students for name/group/status.
         var joined = from o in grouped
                      join s in _context.Students on o.StudentId equals s.Id
                      select new
@@ -586,7 +540,6 @@ public class PaymentService(
                          GroupName = s.Group != null ? s.Group.Name : null
                      };
 
-        // Optional search by student full name or group name.
         if (!string.IsNullOrWhiteSpace(filterBy) && !string.IsNullOrWhiteSpace(filterValue))
         {
             var pattern = $"%{filterValue.Trim()}%";
@@ -600,9 +553,6 @@ public class PaymentService(
 
         var count = await joined.CountAsync();
 
-        // Sortable columns: student ("FullName"), group ("GroupName") and "days overdue".
-        // Days overdue is the inverse of MinDueDate (oldest due date = most overdue), so its
-        // default (isDescending) shows most overdue first.
         joined = orderBy?.ToLowerInvariant() switch
         {
             "fullname" => isDescending
@@ -640,10 +590,9 @@ public class PaymentService(
     public async Task ApplyOverdueFreezePolicyAsync(CancellationToken ct = default)
     {
         var today = BakuTimeConverter.Today;
-        // DueDate <= cutoff  <=>  overdue by >= FreezeOverdueDays.
+
         var freezeCutoff = today.AddDays(-AppConstants.FreezeOverdueDays);
 
-        // Auto-freeze: not yet frozen, but has an unpaid, non-cancelled installment far enough overdue.
         var toFreeze = await _context.Students
             .Where(s => !s.IsFrozen && s.PaymentSchedules.Any(ps => ps.Installments.Any(i =>
                 i.PaidAt == null && i.CancelledAt == null && i.DueDate <= freezeCutoff)))
@@ -656,8 +605,6 @@ public class PaymentService(
             emails.Add(_email.BuildAccountFrozen(student.Email, $"{student.Name} {student.Surname}"));
         }
 
-        // Auto-unfreeze safety net: frozen students who no longer have any overdue installment
-        // (covers cash/manual payments recorded outside the Stripe webhook).
         var toUnfreeze = await _context.Students
             .Where(s => s.IsFrozen && !s.PaymentSchedules.Any(ps => ps.Installments.Any(i =>
                 i.PaidAt == null && i.CancelledAt == null && i.DueDate < today)))
@@ -669,9 +616,6 @@ public class PaymentService(
         if (toFreeze.Count > 0 || toUnfreeze.Count > 0)
             await _context.SaveChangesAsync(ct);
 
-        // Freeze/unfreeze state is already persisted above; a frozen-notification email
-        // failure must not throw (it would surface as a job error even though the policy
-        // succeeded).
         if (emails.Count > 0)
         {
             try

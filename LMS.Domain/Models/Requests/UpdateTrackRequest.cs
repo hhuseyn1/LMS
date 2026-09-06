@@ -13,7 +13,6 @@ public class UpdateTrackRequest
     [JsonPropertyName("IsActive")]
     public bool? IsActive { get; set; }
 
-    // Ordered course ids; replaces the track's course sequence wholesale. Order = array position.
     [JsonPropertyName("CourseIds")]
     public Guid[] CourseIds { get; set; } = [];
 }

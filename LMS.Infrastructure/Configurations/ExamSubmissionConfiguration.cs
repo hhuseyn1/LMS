@@ -39,9 +39,6 @@ public class ExamSubmissionConfiguration : IEntityTypeConfiguration<ExamSubmissi
         builder.HasIndex(submission => new { submission.ExamId, submission.Grade })
                .HasDatabaseName("IX_ExamSubmissions_ExamId_Grade");
 
-        // One row per attempt: a student may now have multiple submissions per exam, one per
-        // AttemptNumber. The unique key is (Exam, Student, AttemptNumber) — a DB-level guard
-        // against two concurrent submits claiming the same attempt number.
         builder.HasIndex(submission => new { submission.ExamId, submission.StudentId, submission.AttemptNumber })
                .IsUnique()
                .HasDatabaseName("UX_ExamSubmissions_ExamId_StudentId_AttemptNumber");

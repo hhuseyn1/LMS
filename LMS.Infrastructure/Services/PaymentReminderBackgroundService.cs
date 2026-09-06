@@ -20,15 +20,13 @@ public class PaymentReminderBackgroundService(
     private readonly IServiceScopeFactory _scopeFactory = scopeFactory;
     private readonly ILogger<PaymentReminderBackgroundService> _logger = logger;
 
-    // Arbitrary fixed key identifying this job's PostgreSQL advisory lock.
     private const long ReminderJobLockKey = 845_921;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
         {
-            // Run daily at 08:00 Baku time (UTC+4). Baku is a fixed offset, so the
-            // wall-clock delta equals the UTC delta.
+
             var bakuNow = BakuTimeConverter.Now;
             var nextRun = bakuNow.Date.AddHours(8);
             if (nextRun <= bakuNow)
@@ -59,8 +57,6 @@ public class PaymentReminderBackgroundService(
         var email = scope.ServiceProvider.GetRequiredService<IEmailService>();
         var paymentService = scope.ServiceProvider.GetRequiredService<IPaymentService>();
 
-        // Keep one open connection for the whole run so the session-scoped advisory
-        // lock (and EF queries below) share it.
         var connection = context.Database.GetDbConnection();
         var openedHere = connection.State != ConnectionState.Open;
         if (openedHere)
@@ -76,8 +72,7 @@ public class PaymentReminderBackgroundService(
 
             try
             {
-                // Reminder stage is isolated so a failure here never prevents the freeze
-                // policy from running (reminder logs are persisted before emails are sent).
+
                 try
                 {
                     await ProcessRemindersAsync(context, email, ct);
@@ -87,7 +82,6 @@ public class PaymentReminderBackgroundService(
                     _logger.LogError(ex, "Payment reminder stage failed; continuing to the freeze policy.");
                 }
 
-                // The overdue freeze/unfreeze policy runs unconditionally in the same locked run.
                 await paymentService.ApplyOverdueFreezePolicyAsync(ct);
             }
             finally
@@ -106,8 +100,6 @@ public class PaymentReminderBackgroundService(
     {
         var today = BakuTimeConverter.Today;
 
-        // The five discrete trigger dates: 3 days before due, on the due date,
-        // and 1 / 3 / 7 days overdue.
         var targetDates = new[]
         {
             today.AddDays(3),
@@ -126,7 +118,6 @@ public class PaymentReminderBackgroundService(
         if (actionable.Count == 0)
             return;
 
-        // Dedup against the reminder log: never re-send the same (installment, type).
         var ids = actionable.Select(i => i.Id).ToList();
         var alreadySent = (await context.PaymentReminderLogs
                 .Where(l => ids.Contains(l.PaymentInstallmentId))
@@ -170,12 +161,8 @@ public class PaymentReminderBackgroundService(
             });
         }
 
-        // Stage 1: persist the reminder logs first, so a subsequent email-send failure can
-        // never cause them to be lost (which would re-send everything on the next run).
         await context.SaveChangesAsync(ct);
 
-        // Stage 2: send the emails, isolated. A transient SMTP failure is logged but must not
-        // throw — the logs are already persisted and the freeze policy still runs afterwards.
         if (messages.Count > 0)
         {
             try

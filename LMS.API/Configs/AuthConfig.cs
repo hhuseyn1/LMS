@@ -46,7 +46,6 @@ public static class AuthConfig
                  {
                      var sidValue = context.Principal?.FindFirst(JwtRegisteredClaimNames.Sid)?.Value;
 
-                     // No sid claim (e.g. legacy tokens in flight): do not fail.
                      if (string.IsNullOrEmpty(sidValue) || !Guid.TryParse(sidValue, out var sessionId))
                          return;
 

@@ -6,8 +6,6 @@ public static class CacheConfig
     {
         var redisConnection = configuration.GetValue<string>("RedisSettings:ConnectionString");
 
-        // Distributed cache: Redis in prod (shared login lockout + session-revocation cache),
-        // in-memory fallback for single-instance dev.
         if (!string.IsNullOrEmpty(redisConnection))
         {
             services.AddStackExchangeRedisCache(options =>

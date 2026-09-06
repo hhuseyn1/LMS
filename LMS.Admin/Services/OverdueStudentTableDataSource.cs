@@ -16,7 +16,6 @@ public class OverdueStudentTableDataSource(PaymentApiClient paymentApiClient) : 
 
         var textFilter = request.Filter as TextColumnFilter;
 
-        // Default sort is "days overdue", most-overdue-first. Search supports student name and group.
         var page = await _paymentApiClient.GetOverdueStudentsAsync(
             request.Skip,
             request.Take,

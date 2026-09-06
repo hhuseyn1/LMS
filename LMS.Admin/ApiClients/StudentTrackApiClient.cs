@@ -31,8 +31,6 @@ public class StudentTrackApiClient
             ?? throw new ApiRequestException("Failed to parse response data.");
     }
 
-    // Self-scoped roadmap for the logged-in student (student id resolved server-side from
-    // the JWT). Used by the student-facing Roadmap page.
     public async Task<StudentTrackEnrollmentModel[]> GetMyTracksAsync()
     {
         var response = await _http.GetAsync("/Api/V1.0/Students/Me/Tracks");

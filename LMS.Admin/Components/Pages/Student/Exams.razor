@@ -232,9 +232,9 @@
     private sealed class ExamRowModel
     {
         public required ExamModel Exam { get; init; }
-        // The current attempt (highest AttemptNumber), or null if never submitted.
+
         public ExamSubmissionModel? Submission { get; init; }
-        // Full attempt history, oldest first. Empty or single-item when no retakes happened.
+
         public IReadOnlyList<ExamSubmissionModel> Attempts { get; init; } = [];
     }
 

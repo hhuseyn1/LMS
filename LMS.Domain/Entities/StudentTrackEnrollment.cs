@@ -1,11 +1,5 @@
 namespace LMS.Domain.Entities;
 
-/// <summary>
-/// Links a <see cref="Student"/> to a <see cref="Track"/> they are progressing through.
-/// Per-course status is never stored here — it is derived on read from the student's
-/// exam results. <see cref="CompletedAt"/> is stamped when every course in the track is
-/// completed (track-level graduation), distinct from the student-wide GraduatedAt flag.
-/// </summary>
 public class StudentTrackEnrollment : BaseEntity
 {
     public Guid Id { get; set; }

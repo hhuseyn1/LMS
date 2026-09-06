@@ -48,12 +48,11 @@ builder.Services.AddFluentValidationAutoValidation();
 builder.Services.AddHostedService<PaymentReminderBackgroundService>();
 builder.Services.AddTransient<GlobalExceptionHandlingMiddleware>();
 
-// Infrastructure config
 builder.Services.SetupForwardedHeaders();
 builder.Services.AddDatabase(builder.Configuration);
 builder.Services.AddCacheServices(builder.Configuration);
 builder.Services.AddSignalRServices(builder.Configuration, builder.Environment);
-// builder.Services.AddRateLimitingServices();
+
 builder.Services.SetupAuth(authSettings);
 builder.Services.SetupCorsPolicy(builder.Configuration, builder.Environment.IsDevelopment());
 
@@ -63,7 +62,6 @@ if (builder.Environment.IsDevelopment())
 var app = builder.Build();
 
 app.UseForwardedHeaders();
-// app.UseRateLimiter();
 
 if (!app.Environment.IsDevelopment())
 {

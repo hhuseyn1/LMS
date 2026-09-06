@@ -174,7 +174,7 @@ public class EmailService(IOptions<EmailSettings> options, ILogger<EmailService>
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Failed to send email to {Email}", message.To);
-                // Continue — one failure must not abort the whole batch.
+
             }
         }
 

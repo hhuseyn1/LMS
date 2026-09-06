@@ -94,10 +94,6 @@ public class AcademicLeaveService(ApplicationDbContext context) : IAcademicLeave
         await SyncAcademicLeaveFlagAsync(leave.Student);
     }
 
-    // Self-heals the denormalized Student.IsOnAcademicLeave flag against the actual open-leave
-    // state (a leave with no end date, or one that ends in the future). Keeps the fast-path flag
-    // in sync on every write even if a leave was created/ended outside this service. Cheap: one
-    // AnyAsync, and a second SaveChanges only when the flag had actually drifted.
     private async Task SyncAcademicLeaveFlagAsync(Student student)
     {
         var today = DateOnly.FromDateTime(DateTime.UtcNow);

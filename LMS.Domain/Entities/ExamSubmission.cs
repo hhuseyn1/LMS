@@ -25,8 +25,6 @@ public class ExamSubmission : BaseEntity
     public Guid ExamId { get; set; }
     public Guid StudentId { get; set; }
 
-    // 1-based attempt sequence per student per exam. A retake creates a new row with the next
-    // number rather than overwriting history; the highest AttemptNumber is the current attempt.
     public int AttemptNumber { get; set; }
     public string FilePath { get; set; }
     public string? Note { get; set; }

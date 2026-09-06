@@ -78,7 +78,7 @@
         {
             _pending = await ReviewClient.GetPendingAsync();
         }
-        catch { /* silently skip if endpoint fails */ }
+        catch { }
     }
 
     private async Task SubmitAsync()

@@ -23,7 +23,6 @@ public class CourseConfiguration : IEntityTypeConfiguration<Course>
                .IsRequired()
                .HasDefaultValue(true);
 
-        // Groups deliver a course; deleting a course detaches its groups (no cascade).
         builder.HasMany(course => course.Groups)
                .WithOne(group => group.Course)
                .HasForeignKey(group => group.CourseId)

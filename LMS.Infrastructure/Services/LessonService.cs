@@ -106,7 +106,6 @@ public class LessonService(ApplicationDbContext context, IGroupService groupServ
             await using var transaction = await _context.Database.BeginTransactionAsync();
             await _context.Database.AcquireScheduleLocksAsync(teacherIds: [substituteTeacherId.Value]);
 
-            // The substitute must not already teach (as main or sub) an overlapping lesson that day.
             var endTime = lesson.StartTime + lesson.Duration;
             var conflict = await _context.Lessons
                 .Where(other => other.Id != lesson.Id

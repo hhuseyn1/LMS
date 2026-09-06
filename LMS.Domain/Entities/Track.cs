@@ -19,6 +19,5 @@ public class Track : BaseEntity
     public string? Description { get; set; }
     public bool IsActive { get; set; } = true;
 
-    // The ordered sequence of courses that make up this track.
     public ICollection<TrackCourse> Courses { get; set; }
 }

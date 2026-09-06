@@ -20,7 +20,6 @@ public class PaymentInstallmentConfiguration : IEntityTypeConfiguration<PaymentI
 
         builder.Property(installment => installment.CancelReason).HasMaxLength(500);
 
-        // Partial index for the reminder job's hot path (unpaid installments by due date).
         builder.HasIndex(installment => new { installment.DueDate, installment.PaidAt })
                .HasFilter("\"PaidAt\" IS NULL")
                .HasDatabaseName("IX_PaymentInstallments_DueDate_Unpaid");

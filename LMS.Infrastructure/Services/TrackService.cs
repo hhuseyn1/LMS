@@ -96,11 +96,6 @@ public class TrackService(ApplicationDbContext context) : ITrackService
         if (request.IsActive.HasValue)
             track.IsActive = request.IsActive.Value;
 
-        // Replace the ordered course sequence wholesale. The old rows must be DELETEd and
-        // committed before the new ones are INSERTed, otherwise reused (TrackId, Order)
-        // values collide with the unique index UX_TrackCourses_TrackId_Order within a single
-        // batch (EF Core does not guarantee delete-before-insert ordering for such rows).
-        // Two SaveChanges inside one transaction keep this atomic.
         await using var transaction = await _context.Database.BeginTransactionAsync();
 
         _context.TrackCourses.RemoveRange(track.Courses);
@@ -121,9 +116,6 @@ public class TrackService(ApplicationDbContext context) : ITrackService
         var track = await _context.Tracks.FirstOrDefaultAsync(track => track.Id == trackId)
             ?? throw new TrackNotFoundException(trackId);
 
-        // The StudentTrackEnrollment -> Track FK is Restrict, so deleting a track with active
-        // enrollments would surface as a raw DbUpdateException (HTTP 500). Guard it with a clean
-        // 400, mirroring the course-in-use guard in CourseService.DeleteAsync.
         var enrolledCount = await _context.StudentTrackEnrollments.CountAsync(enrollment => enrollment.TrackId == trackId);
         if (enrolledCount > 0)
             throw new ParameterValidationException("trackId",

@@ -19,8 +19,5 @@ public interface IPaymentService
 
     Task<Page<OverdueStudentModel>> GetOverdueStudentsAsync(int skip = 0, int take = 15, string? orderBy = null, bool isDescending = true, string? filterBy = null, string? filterValue = null);
 
-    // Batch policy used by the daily reminder job: auto-freeze students >= FreezeOverdueDays
-    // overdue (sending one notification each) and auto-unfreeze any frozen student who no
-    // longer has an overdue installment. Returns nothing; persists changes.
     Task ApplyOverdueFreezePolicyAsync(CancellationToken ct = default);
 }

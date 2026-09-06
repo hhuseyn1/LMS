@@ -19,8 +19,6 @@ public class AuthenticationApiClient(HttpClient http)
         {
             var error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
 
-            // 403 on login means the (valid-credentials) student is frozen — surface a typed
-            // signal so the login page can show the explanatory message.
             if (response.StatusCode == System.Net.HttpStatusCode.Forbidden)
                 throw new AccountFrozenException();
 
@@ -49,8 +47,7 @@ public class AuthenticationApiClient(HttpClient http)
 
     public async Task ResetPasswordAsync(Guid userId, ResetPasswordRequest request)
     {
-        // Auth is attached (and refreshed/retried on 401) by CustomAuthorizationMessageHandler,
-        // the same as every other authenticated client — no manual token handling here.
+
         var uri = $"/Api/V1.0/{userId}:Reset-password";
 
         var response = await _http.PostAsJsonAsync(uri, request);

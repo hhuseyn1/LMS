@@ -113,8 +113,7 @@
     {
         try
         {
-            // Reviews are loaded server-side by the Table via _reviewsDataSource;
-            // only the per-teacher ratings summary is fetched here.
+
             _ratings = await ReviewClient.GetRatingsAsync();
             _reviewsDataSource = new TeacherReviewTableDataSource(ReviewClient, reviewSearch);
         }

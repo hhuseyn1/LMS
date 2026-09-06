@@ -104,8 +104,7 @@ public class GlobalExceptionHandlingMiddleware(
         }
         catch (DbUpdateException ex) when (IsUniqueViolation(ex))
         {
-            // Backstop: a unique-constraint violation (e.g. duplicate email that slipped past
-            // the service-level guard) should surface as a clean 409, never a raw 500.
+
             LogWarning(_logger, ex);
             await WriteErrorAsync(context, StatusCodes.Status409Conflict,
                 "A record with the same unique value already exists.");
@@ -118,7 +117,6 @@ public class GlobalExceptionHandlingMiddleware(
         }
     }
 
-    // PostgreSQL "unique_violation" SQLSTATE.
     private static bool IsUniqueViolation(DbUpdateException ex) =>
         ex.InnerException is Npgsql.PostgresException { SqlState: "23505" };
 

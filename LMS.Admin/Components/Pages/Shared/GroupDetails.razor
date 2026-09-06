@@ -148,10 +148,6 @@ else
         _activeTab = InitialTab ?? 0;
         _studentsDataSource = new StudentTableDataSource(StudentApiClient, GroupId);
 
-        // Faculty/Course options must be in place before the group loads and its settings
-        // form renders — otherwise the Course/Faculty <select> briefly has no matching
-        // <option> for the persisted value and shows "-- No course --", risking that a
-        // save in that window silently clears a real selection.
         try { _faculties = (await FacultyApiClient.GetFacultiesAsync()).ToList(); } catch { }
         try { _courses = (await CourseApiClient.GetCoursesAsync()).ToList(); } catch { }
 

@@ -84,8 +84,8 @@ public class GroupService(
     public async Task<Page<GroupModel>> GetTeacherGroupsAsync(Guid teacherId, int skip = 0, int take = 15)
     {
         take = Math.Clamp(take, 0, AppConstants.MaxPageSize);
-        
-        if (take == 0) 
+
+        if (take == 0)
             return new Page<GroupModel>();
 
         var query = _context.Groups
@@ -354,10 +354,6 @@ public class GroupService(
         if (request.MaxStudent.HasValue)
             group.MaxStudent = request.MaxStudent.Value;
 
-        // FacultyId/CourseId omitted -> untouched; ClearFacultyId/ClearCourseId -> explicitly
-        // nulled (the "-- No faculty --" / "-- No course --" dropdown option); a supplied
-        // FacultyId/CourseId -> set to that value. Guid? alone can't distinguish "omitted"
-        // from "explicitly cleared", hence the explicit Clear flags.
         if (request.ClearFacultyId)
             group.FacultyId = null;
         else if (request.FacultyId.HasValue)

@@ -1,7 +1,5 @@
 using LMS.Application.Interfaces;
 using LMS.Infrastructure.Services;
-using LMS.Infrastructure.Settings;
-using Microsoft.Extensions.Options;
 
 namespace LMS.API.Configs;
 
