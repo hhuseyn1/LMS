@@ -13,7 +13,7 @@ import { useProfile } from '@/features/auth/AuthProvider'
 import { shortName } from '@/lib/format'
 import { t } from '@/i18n'
 
-function SidebarContent() {
+function SidebarContent({ showPreferences = false }: { showPreferences?: boolean }) {
   return (
     <>
       <div className="flex h-14 shrink-0 items-center px-5">
@@ -21,7 +21,7 @@ function SidebarContent() {
       </div>
       <SidebarNav />
       <div className="shrink-0 space-y-2 border-t border-line p-3">
-        <PreferenceControls />
+        {showPreferences && <PreferenceControls />}
         <UserMenu />
       </div>
     </>
@@ -58,7 +58,7 @@ function MobileDrawer({ open, onClose }: { open: boolean; onClose: () => void })
           <IconButton label={t('Close navigation')} size="sm" onClick={() => ref.current?.close()} className="absolute top-2 right-2">
             <X className="size-5" />
           </IconButton>
-          <SidebarContent />
+          <SidebarContent showPreferences />
         </div>
       )}
     </dialog>
@@ -102,8 +102,12 @@ export function AppShell() {
       </header>
       <MobileDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
 
+      <div className="mx-auto hidden w-full max-w-7xl justify-end px-10 pt-5 lg:flex">
+        <PreferenceControls />
+      </div>
+
       <main id="content" ref={main} tabIndex={-1} className="outline-none">
-        <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
+        <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-10 lg:pt-5 lg:pb-9">
           <Suspense fallback={<PageSkeleton />}>
             <Outlet />
           </Suspense>

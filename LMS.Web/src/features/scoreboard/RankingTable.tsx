@@ -4,6 +4,8 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { cn } from '@/lib/cn'
 import type { StudentRanking } from '@/types/models'
 import { GradeCategoryBadge } from './gradeCategory'
+import { useRole } from '@/features/auth/AuthProvider'
+import { Role } from '@/types/enums'
 import { t } from '@/i18n'
 
 interface RankingTableProps {
@@ -14,6 +16,8 @@ interface RankingTableProps {
 }
 
 export function RankingTable({ rows, caption, highlightId }: RankingTableProps) {
+  // Students only see their peers' points, never their level.
+  const showLevel = useRole() !== Role.Student
   const columns: Column<StudentRanking>[] = [
     {
       key: 'student',
@@ -30,7 +34,7 @@ export function RankingTable({ rows, caption, highlightId }: RankingTableProps) 
         </span>
       ),
     },
-    { key: 'category', header: t('Level'), cell: (entry) => <GradeCategoryBadge category={entry.gradeCategory} /> },
+    ...(showLevel ? [{ key: 'category', header: t('Level'), cell: (entry: StudentRanking) => <GradeCategoryBadge category={entry.gradeCategory} /> }] : []),
     { key: 'points', header: t('Points'), align: 'right', cell: (entry) => <span className="font-semibold text-ink tabular-nums">{entry.totalPoints}</span> },
   ]
 
