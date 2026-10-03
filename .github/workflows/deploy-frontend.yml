@@ -5,9 +5,7 @@ on:
     branches:
       - master
     paths:
-      - 'LMS.Admin/**'
-      - 'LMS.Application/**'
-      - 'LMS.Domain/**'
+      - 'LMS.Web/**'
       - '.github/workflows/deploy-frontend.yml'
   workflow_dispatch:
 
@@ -32,28 +30,25 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
         with:
-          dotnet-version: '10.0.x'
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: LMS.Web/package-lock.json
 
-      - name: Cache NuGet packages
-        uses: actions/cache@v4
-        with:
-          path: ~/.nuget/packages
-          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj') }}
+      - name: Install dependencies
+        working-directory: LMS.Web
+        run: npm ci
 
-      - name: Publish Blazor WASM
+      - name: Build
+        working-directory: LMS.Web
+        run: npm run build
+
+      - name: Verify build output
         run: |
-          dotnet publish LMS.Admin/LMS.Admin.csproj \
-            --configuration Release \
-            --output ./publish \
-            --nologo
-
-      - name: Verify publish output
-        run: |
-          [ -f "./publish/wwwroot/index.html" ] || { echo "::error::index.html missing"; exit 1; }
-          [ -d "./publish/wwwroot/_framework" ] || { echo "::error::_framework missing"; exit 1; }
+          [ -f "LMS.Web/dist/index.html" ] || { echo "::error::index.html missing"; exit 1; }
+          [ -d "LMS.Web/dist/assets" ] || { echo "::error::assets missing"; exit 1; }
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
@@ -63,81 +58,29 @@ jobs:
 
       - name: Sync files to S3
         run: |
-          aws s3 sync ./publish/wwwroot s3://${{ env.S3_BUCKET }} \
-            --exclude "*.gz" \
-            --exclude "*.br" \
-            --exclude "*.map" \
-            --delete
-
-      - name: Apply Content-Type and Cache-Control headers
-        run: |
-          PUBLISH="./publish/wwwroot"
+          DIST="LMS.Web/dist"
           BUCKET="s3://${{ env.S3_BUCKET }}"
 
-          upload() {
-            local file=$1 ct=$2 cc=$3
-            local key="${file#$PUBLISH/}"
-            aws s3 cp "$file" "$BUCKET/$key" \
-              --content-type "$ct" \
-              --cache-control "$cc" \
-              --metadata-directive REPLACE
-          }
+          # Hashed bundles — immutable
+          aws s3 sync "$DIST/assets" "$BUCKET/assets" \
+            --cache-control "public, max-age=31536000, immutable" \
+            --delete
 
-          # Framework — immutable (hash-named)
-          find "$PUBLISH/_framework" -name "*.wasm" | while read -r f; do
-            upload "$f" "application/wasm" "public, max-age=31536000, immutable"
-          done
-          find "$PUBLISH/_framework" -name "*.js" ! -name "*.gz" ! -name "*.br" | while read -r f; do
-            upload "$f" "application/javascript" "public, max-age=31536000, immutable"
-          done
-          find "$PUBLISH/_framework" -name "*.dat" | while read -r f; do
-            upload "$f" "application/octet-stream" "public, max-age=31536000, immutable"
-          done
+          # Other static files (favicon, ...) — week cache
+          aws s3 sync "$DIST" "$BUCKET" \
+            --exclude "assets/*" \
+            --exclude "index.html" \
+            --cache-control "public, max-age=604800" \
+            --delete
 
-          # Static assets — week cache
-          find "$PUBLISH" -name "*.css" ! -name "*.gz" ! -name "*.br" | while read -r f; do
-            upload "$f" "text/css" "public, max-age=604800"
-          done
-          find "$PUBLISH" -name "*.js" ! -path "*/_framework/*" ! -name "*.gz" ! -name "*.br" | while read -r f; do
-            upload "$f" "application/javascript" "public, max-age=604800"
-          done
-          find "$PUBLISH" -name "*.svg" ! -name "*.gz" ! -name "*.br" | while read -r f; do
-            upload "$f" "image/svg+xml" "public, max-age=604800"
-          done
-
-          # Fonts — immutable
-          find "$PUBLISH" -name "*.woff2" | while read -r f; do
-            upload "$f" "font/woff2" "public, max-age=31536000, immutable"
-          done
-          find "$PUBLISH" -name "*.woff" | while read -r f; do
-            upload "$f" "font/woff" "public, max-age=31536000, immutable"
-          done
-
-          # Critical files — no cache
-          aws s3 cp "$PUBLISH/index.html" "$BUCKET/index.html" \
+          # Entry point — no cache, uploaded last so it never references missing bundles
+          aws s3 cp "$DIST/index.html" "$BUCKET/index.html" \
             --content-type "text/html" \
-            --cache-control "no-store, no-cache, must-revalidate" \
-            --metadata-directive REPLACE
-
-          if [ -f "$PUBLISH/_framework/blazor.boot.json" ]; then
-            aws s3 cp "$PUBLISH/_framework/blazor.boot.json" "$BUCKET/_framework/blazor.boot.json" \
-              --content-type "application/json" \
-              --cache-control "no-store, no-cache, must-revalidate" \
-              --metadata-directive REPLACE
-          fi
-
-          for f in "$PUBLISH/appsettings.json" "$PUBLISH/appsettings.Production.json"; do
-            [ -f "$f" ] || continue
-            key="${f#$PUBLISH/}"
-            aws s3 cp "$f" "$BUCKET/$key" \
-              --content-type "application/json" \
-              --cache-control "no-store, no-cache, must-revalidate" \
-              --metadata-directive REPLACE
-          done
+            --cache-control "no-store, no-cache, must-revalidate"
 
       - name: Invalidate CloudFront cache
         if: env.CLOUDFRONT_DISTRIBUTION_ID != ''
         run: |
           aws cloudfront create-invalidation \
             --distribution-id "$CLOUDFRONT_DISTRIBUTION_ID" \
-            --paths "/index.html" "/_framework/blazor.boot.json" "/appsettings*.json"
+            --paths "/index.html"
