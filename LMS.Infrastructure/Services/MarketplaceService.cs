@@ -19,6 +19,8 @@ public class MarketplaceService(
     private readonly ApplicationDbContext _context = context;
     private readonly IFileStorageService _fileStorage = fileStorage;
 
+    private static readonly HashSet<string> AllowedImageExtensions = [".jpg", ".jpeg", ".png", ".webp"];
+
     public async Task<MarketItemModel[]> GetItemsAsync(bool includeInactive)
     {
         var query = _context.MarketItems.AsNoTracking();
@@ -82,6 +84,9 @@ public class MarketplaceService(
 
     public async Task<string> UploadImageAsync(Stream content, string fileName)
     {
+        if (!AllowedImageExtensions.Contains(Path.GetExtension(fileName).ToLowerInvariant()))
+            throw new ParameterValidationException("file", "Upload a JPG, PNG or WebP image.");
+
         return await _fileStorage.SaveAsync(content, "market-items", fileName);
     }
 
@@ -187,25 +192,35 @@ public class MarketplaceService(
 
     public async Task UpdateOrderStatusAsync(Guid orderId, UpdateMarketOrderStatusRequest request)
     {
+        var status = request.Status!.Value;
+
         await using var transaction = await _context.Database.BeginTransactionAsync();
 
-        var order = await _context.MarketOrders.FirstOrDefaultAsync(order => order.Id == orderId)
+        var order = await _context.MarketOrders
+            .AsNoTracking()
+            .Where(order => order.Id == orderId)
+            .Select(order => new { order.ItemId })
+            .FirstOrDefaultAsync()
             ?? throw new MarketOrderNotFoundException(orderId);
 
-        if (order.Status != MarketOrderStatus.Pending)
+        var processedAt = DateTime.UtcNow;
+
+        var updated = await _context.MarketOrders
+            .Where(order => order.Id == orderId && order.Status == MarketOrderStatus.Pending)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(order => order.Status, status)
+                .SetProperty(order => order.ProcessedAt, processedAt));
+
+        if (updated == 0)
             throw new ParameterValidationException("orderId", "Only pending orders can be updated.");
 
-        order.Status = request.Status!.Value;
-        order.ProcessedAt = DateTime.UtcNow;
-
-        if (order.Status == MarketOrderStatus.Cancelled)
+        if (status == MarketOrderStatus.Cancelled)
         {
             await _context.MarketItems
                 .Where(item => item.Id == order.ItemId && item.Stock != null)
                 .ExecuteUpdateAsync(set => set.SetProperty(item => item.Stock, item => item.Stock + 1));
         }
 
-        await _context.SaveChangesAsync();
         await transaction.CommitAsync();
     }
 

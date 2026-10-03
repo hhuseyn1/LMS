@@ -1,5 +1,6 @@
 using LMS.Application.Interfaces;
 using LMS.Domain.Enums;
+using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
 using Microsoft.AspNetCore.Authorization;
@@ -11,6 +12,8 @@ namespace LMS.API.Controllers;
 [Authorize(Roles = "Admin,Manager,Student")]
 public class MarketplaceController(IMarketplaceService marketplaceService) : BaseApiController
 {
+    private const long MaxImageBytes = 5 * 1024 * 1024;
+
     private readonly IMarketplaceService _marketplaceService = marketplaceService;
 
     [HttpGet("Items")]
@@ -46,6 +49,9 @@ public class MarketplaceController(IMarketplaceService marketplaceService) : Bas
     {
         if (file is null || file.Length == 0)
             return string.Empty;
+
+        if (file.Length > MaxImageBytes)
+            throw new ParameterValidationException("file", "The image must be 5 MB or smaller.");
 
         await using var stream = file.OpenReadStream();
         return await _marketplaceService.UploadImageAsync(stream, file.FileName);
