@@ -1,0 +1,16 @@
+{
+ "{{count}} review_one": "{{count}} review",
+ "{{count}} review_other": "{{count}} reviews",
+ "{{count}} attempts_one": "{{count}} attempt",
+ "{{count}} installment_one": "{{count}} installment",
+ "{{count}} installment_other": "{{count}} installments",
+ "{{count}} installments, every month_one": "{{count}} installment, every month",
+ "{{count}} installments, every {{interval}} months_one": "{{count}} installment, every {{interval}} months",
+ "Preview · {{count}} installments_one": "Preview · {{count}} installment",
+ "{{count}} students_one": "{{count}} student",
+ "{{count}} months_one": "{{count}} month",
+ "{{count}} rules created._one": "{{count}} rule created.",
+ "{{count}} students marked present._one": "{{count}} student marked present.",
+ "{{count}} absences in a row_one": "{{count}} absence in a row",
+ "{{label}}: {{count}} tickets_one": "{{label}}: {{count}} ticket"
+}
