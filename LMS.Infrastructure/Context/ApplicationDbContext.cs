@@ -41,6 +41,8 @@ public class ApplicationDbContext : DbContext
     public DbSet<GraduationSnapshot> GraduationSnapshots { get; set; } = null!;
     public DbSet<GraduationSnapshotCourse> GraduationSnapshotCourses { get; set; } = null!;
     public DbSet<TeacherReview> TeacherReviews { get; set; } = null!;
+    public DbSet<MarketItem> MarketItems { get; set; } = null!;
+    public DbSet<MarketOrder> MarketOrders { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

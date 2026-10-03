@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { CalendarClock, GraduationCap, Trophy } from 'lucide-react'
+import { CalendarClock, Coins, GraduationCap, Trophy } from 'lucide-react'
 import { attendanceApi } from '@/api/attendance'
 import { authApi } from '@/api/auth'
 import { examsApi } from '@/api/exams'
 import { lessonsApi } from '@/api/groups'
 import { homeworkApi } from '@/api/homework'
+import { marketplaceApi } from '@/api/marketplace'
 import { paymentsApi } from '@/api/payments'
 import { studentsApi } from '@/api/people'
 import { Alert } from '@/components/ui/Alert'
@@ -213,6 +214,7 @@ function TodoList({ enabled }: { enabled: boolean }) {
 
 function Standing({ studentId, enabled }: { studentId: string; enabled: boolean }) {
   const ranking = useQuery({ queryKey: ['students', 'my-ranking'], queryFn: studentsApi.myRanking, enabled, retry: false })
+  const coins = useQuery({ queryKey: ['marketplace', 'balance'], queryFn: marketplaceApi.balance, enabled })
   const history = useQuery({ queryKey: ['attendance', 'student', studentId], queryFn: () => attendanceApi.studentHistory(studentId) })
 
   const items = history.data ?? []
@@ -246,6 +248,16 @@ function Standing({ studentId, enabled }: { studentId: string; enabled: boolean 
               <dd className="mt-1 flex items-center gap-2.5">
                 <span className="text-2xl font-semibold tracking-tight text-ink tabular-nums">{ranking.data.totalPoints}</span>
                 <GradeCategoryBadge category={ranking.data.gradeCategory} />
+              </dd>
+            </div>
+            <div>
+              <dt className="flex items-baseline justify-between text-xs font-medium text-ink-3">
+                {t('Coins')}
+                <Link to="/marketplace" className="text-[13px] font-medium text-brand-700 hover:underline">{t('Marketplace')}</Link>
+              </dt>
+              <dd className="mt-1 flex items-center gap-2 text-2xl font-semibold tracking-tight text-ink tabular-nums">
+                <Coins className="size-5 text-star" aria-hidden="true" />
+                {coins.data ? coins.data.balance : '…'}
               </dd>
             </div>
             <div className="grid grid-cols-2 gap-4">

@@ -105,6 +105,15 @@ const routes: RouteObject[] = [
       { path: 'reviews', element: <RequireRole roles={STAFF}>{page(() => import('@/features/reviews/ReviewsPage'))}</RequireRole> },
       { path: 'roadmap', element: <RequireRole roles={[Role.Student]}>{page(() => import('@/features/roadmap/StudentRoadmapPage'))}</RequireRole> },
       { path: 'comments', element: <RequireRole roles={[Role.Student]}>{page(() => import('@/features/comments/StudentCommentsPage'))}</RequireRole> },
+      {
+        path: 'marketplace',
+        element: (
+          <RoleSwitch
+            staff={page(() => import('@/features/marketplace/ManageMarketplacePage'))}
+            student={page(() => import('@/features/marketplace/StudentMarketplacePage'))}
+          />
+        ),
+      },
       { path: 'news', element: page(() => import('@/features/news/NewsPage')) },
       { path: 'news/:newsId', element: page(() => import('@/features/news/NewsDetailPage')) },
       { path: 'support', element: page(() => import('@/features/support/SupportPage')) },

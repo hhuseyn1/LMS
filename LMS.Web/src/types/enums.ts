@@ -13,6 +13,9 @@ export type NewsType = (typeof NewsType)[keyof typeof NewsType]
 export const SubmissionStatus = { Pending: 0, Graded: 1, Rejected: 2 } as const
 export type SubmissionStatus = (typeof SubmissionStatus)[keyof typeof SubmissionStatus]
 
+export const MarketOrderStatus = { Pending: 0, Fulfilled: 1, Cancelled: 2 } as const
+export type MarketOrderStatus = (typeof MarketOrderStatus)[keyof typeof MarketOrderStatus]
+
 export const SupportCategory = {
   TechnicalError: 0,
   AboutTeacher: 1,

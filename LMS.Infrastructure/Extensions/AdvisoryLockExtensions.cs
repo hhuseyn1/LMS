@@ -9,6 +9,7 @@ public static class AdvisoryLockExtensions
     private const int TeacherLockClass = 1;
     private const int RoomLockClass = 2;
     private const int GroupLockClass = 3;
+    private const int StudentWalletLockClass = 4;
 
     public static async Task AcquireScheduleLocksAsync(
         this DatabaseFacade database,
@@ -35,5 +36,12 @@ public static class AdvisoryLockExtensions
             await database.ExecuteSqlInterpolatedAsync(
                 $"SELECT pg_advisory_xact_lock({GroupLockClass}, hashtext({key}))");
         }
+    }
+
+    public static async Task AcquireStudentWalletLockAsync(this DatabaseFacade database, Guid studentId)
+    {
+        var key = studentId.ToString();
+        await database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock({StudentWalletLockClass}, hashtext({key}))");
     }
 }

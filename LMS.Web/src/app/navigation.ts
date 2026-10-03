@@ -15,6 +15,7 @@ import {
   Route,
   Signpost,
   Star,
+  Store,
   TriangleAlert,
   Trophy,
   UserCog,
@@ -66,6 +67,7 @@ const staffNav: NavGroup[] = [
       { label: t('Courses'), to: '/courses', icon: BookOpen },
       { label: t('Tracks'), to: '/tracks', icon: Route },
       { label: t('Rooms'), to: '/rooms', icon: DoorOpen },
+      { label: t('Marketplace'), to: '/marketplace', icon: Store },
     ],
   },
   {
@@ -132,6 +134,7 @@ const studentNav: NavGroup[] = [
     label: t('Account'),
     items: [
       { label: t('Payments'), to: '/payments', icon: Wallet },
+      { label: t('Marketplace'), to: '/marketplace', icon: Store },
       { label: t('Teacher comments'), to: '/comments', icon: MessageSquareText },
       { label: t('News'), to: '/news', icon: Newspaper },
       { label: t('Support'), to: '/support', icon: LifeBuoy },

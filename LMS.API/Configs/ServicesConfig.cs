@@ -32,6 +32,7 @@ public static class ServicesConfig
         services.AddScoped<IStudentCommentService, StudentCommentService>();
         services.AddScoped<ITeacherReviewService, TeacherReviewService>();
         services.AddScoped<ITranscriptPdfService, TranscriptPdfService>();
+        services.AddScoped<IMarketplaceService, MarketplaceService>();
         services.AddScoped<ISupportService, SupportService>();
         services.AddScoped<IAiCategorizationService, OpenAiCategorizationService>();
         services.AddScoped<IEmailService, EmailService>();

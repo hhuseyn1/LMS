@@ -1,6 +1,7 @@
 import type {
   AttendanceStatus,
   CourseProgressStatus,
+  MarketOrderStatus,
   NewsType,
   Role,
   SubmissionStatus,
@@ -545,4 +546,36 @@ export interface SupportAnalytics {
   totalTickets: number
   categoryBreakdown: { category: SupportCategory; label: string; count: number; percentage: number }[]
   statusBreakdown: { status: SupportTicketStatus; count: number }[]
+}
+
+export interface MarketItem {
+  id: string
+  name: string | null
+  description: string | null
+  imageUrl: string | null
+  price: number
+  /** Units left; null means unlimited. */
+  stock: number | null
+  isActive: boolean
+  created: string
+}
+
+export interface MarketBalance {
+  earned: number
+  spent: number
+  balance: number
+}
+
+export interface MarketOrder {
+  id: string
+  studentId: string
+  studentName: string | null
+  groupName: string | null
+  itemId: string
+  itemName: string | null
+  itemImageUrl: string | null
+  price: number
+  status: MarketOrderStatus
+  created: string
+  processedAt: string | null
 }
