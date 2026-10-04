@@ -86,11 +86,10 @@ app.UseUploadsProtection();
 app.UseStaticFiles();
 app.EnableCorsPolicy();
 app.UseMiddleware<GlobalExceptionHandlingMiddleware>();
-app.EnableAuth();
-app.UseRateLimiter();
-
 if (app.Environment.IsDevelopment())
     app.EnableSwagger();
+app.EnableAuth();
+app.UseRateLimiter();
 
 using (var scope = app.Services.CreateScope())
 {
