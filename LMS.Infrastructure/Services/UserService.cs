@@ -1,4 +1,5 @@
 using LMS.Application.Constants;
+using LMS.Application.Helpers;
 using LMS.Application.Interfaces;
 using LMS.Application.Services;
 using LMS.Domain.Enums;
@@ -90,22 +91,18 @@ public class UserService(
         var user = await _context.Users.FirstOrDefaultAsync(user => user.Id == userId)
             ?? throw new UserNotFoundException(userId);
 
-        var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".webp" };
+        var validated = await ImageUploadHelper.ValidateAsync(photo, fileName, AppConstants.MaxPhotoBytes);
+
         var extension = Path.GetExtension(fileName).ToLowerInvariant();
-
-        if (!allowedExtensions.Contains(extension))
-            throw new ParameterValidationException(nameof(photo), "Only JPG, PNG, and WebP formats are supported.");
-
-        if (length > AppConstants.MaxPhotoBytes)
-            throw new ParameterValidationException(nameof(photo), $"Image size cannot exceed {AppConstants.MaxPhotoBytes / (1024 * 1024)} MB.");
-
         var storedOriginalName = $"{userId}_{DateTime.UtcNow:yyyyMMddHHmmss}{extension}";
 
-        if (!string.IsNullOrEmpty(user.PhotoUrl))
-            _fileStorage.Delete(user.PhotoUrl);
+        var previousPhoto = user.PhotoUrl;
 
-        user.PhotoUrl = await _fileStorage.SaveAsync(photo, "uploads/photos", storedOriginalName);
+        user.PhotoUrl = await _fileStorage.SaveAsync(validated, "uploads/photos", storedOriginalName);
         await _context.SaveChangesAsync();
+
+        if (!string.IsNullOrEmpty(previousPhoto))
+            _fileStorage.Delete(previousPhoto);
     }
 
     public async Task DeleteProfilePhotoAsync(Guid userId)

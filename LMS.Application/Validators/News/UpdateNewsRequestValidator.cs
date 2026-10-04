@@ -1,4 +1,5 @@
 using FluentValidation;
+using LMS.Application.Helpers;
 using LMS.Domain.Models.Requests;
 
 namespace LMS.Application.Validators.News;
@@ -23,7 +24,9 @@ public class UpdateNewsRequestValidator : AbstractValidator<UpdateNewsRequest>
             .When(request => !string.IsNullOrWhiteSpace(request.Description));
 
         RuleFor(request => request.Banner!)
-            .MaximumLength(2000)
+            .MaximumLength(500)
+            .Must(ImageUploadHelper.IsSafeImageReference)
+            .WithMessage("The banner must be an http(s) link or an uploaded image.")
             .When(request => !string.IsNullOrWhiteSpace(request.Banner));
     }
 }

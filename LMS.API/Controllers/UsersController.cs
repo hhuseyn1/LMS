@@ -1,4 +1,5 @@
 using LMS.Application.Interfaces;
+using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
 using LMS.API.Configs;
@@ -35,8 +36,11 @@ public class UserController(IUserService userService) : BaseApiController
     [EnableRateLimiting(RateLimitPolicies.Uploads)]
     [HttpPost("Self/Profile/Photo:Upload")]
     [RequestSizeLimit(5 * 1024 * 1024)]
-    public async Task UploadProfilePhotoAsync(IFormFile photo)
+    public async Task UploadProfilePhotoAsync(IFormFile? photo)
     {
+        if (photo is null || photo.Length == 0)
+            throw new ParameterValidationException(nameof(photo), "Choose an image to upload.");
+
         await using var stream = photo.OpenReadStream();
         await _userService.UploadProfilePhotoAsync(GetUserId(), stream, photo.FileName, photo.Length);
     }

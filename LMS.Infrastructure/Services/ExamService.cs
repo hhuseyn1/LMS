@@ -102,24 +102,38 @@ public class ExamService(
             if (now > exam.Deadline)
                 throw new ParameterValidationException("The deadline has passed; you cannot update your submission.");
 
-            if (!string.IsNullOrEmpty(latest.FilePath))
-                _fileStorage.Delete(latest.FilePath);
+            var previousPath = latest.FilePath;
 
             latest.FilePath = await _fileStorage.SaveAsync(fileStream, "uploads/exam-submissions", fileName);
             latest.Note = note;
             latest.SubmittedAt = now;
             await _context.SaveChangesAsync();
+
+            if (!string.IsNullOrEmpty(previousPath))
+                _fileStorage.Delete(previousPath);
+
             return latest.Id;
         }
 
-        if (latest is null && now > exam.Deadline)
-            throw new ParameterValidationException("The deadline has passed.");
+        if (now > exam.Deadline)
+            throw new ParameterValidationException("The deadline has passed; new attempts are no longer accepted.");
 
         var attemptNumber = (latest?.AttemptNumber ?? 0) + 1;
         var path = await _fileStorage.SaveAsync(fileStream, "uploads/exam-submissions", fileName);
         var submission = new ExamSubmission(examId, studentId, path, attemptNumber, note);
         _context.ExamSubmissions.Add(submission);
-        await _context.SaveChangesAsync();
+
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            // A concurrent attempt took this attempt number; don't leave the uploaded file behind.
+            _fileStorage.Delete(path);
+            throw;
+        }
+
         return submission.Id;
     }
 

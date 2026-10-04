@@ -1,6 +1,8 @@
+using LMS.Application.Constants;
 using LMS.Application.Helpers;
 using LMS.Application.Interfaces;
 using LMS.Application.Models.Requests;
+using LMS.Application.Validators.Support;
 using LMS.Domain.Entities;
 using LMS.Domain.Enums;
 using LMS.Domain.Exceptions;
@@ -60,6 +62,9 @@ public class SupportService(ApplicationDbContext context, IAiCategorizationServi
 
     public async Task<Page<SupportTicketModel>> GetTicketsAsync(Guid userId, Roles role, int skip = 0, int take = 20, SupportTicketStatus? status = null)
     {
+        skip = Math.Max(0, skip);
+        take = Math.Clamp(take, 1, AppConstants.MaxPageSize);
+
         var query = context.SupportTickets
             .Include(t => t.Messages)
             .AsQueryable();
@@ -141,11 +146,17 @@ public class SupportService(ApplicationDbContext context, IAiCategorizationServi
 
     public async Task<SupportMessageModel> SaveMessageAsync(Guid ticketId, Guid senderId, string content, bool isFromStaff)
     {
+        content = content?.Trim() ?? string.Empty;
+        if (content.Length == 0)
+            throw new ParameterValidationException("content", "Write a message first.");
+        if (content.Length > CreateSupportTicketRequestValidator.MaxMessageLength)
+            throw new ParameterValidationException("content", $"Messages can be at most {CreateSupportTicketRequestValidator.MaxMessageLength} characters.");
+
         var ticket = await context.SupportTickets.FindAsync(ticketId)
             ?? throw new SupportTicketNotFoundException(ticketId);
 
         if (ticket.Status == SupportTicketStatus.Closed)
-            throw new InvalidOperationException("Cannot send a message to a closed ticket.");
+            throw new ParameterValidationException("ticketId", "This ticket is closed.");
 
         if (isFromStaff && ticket.Status == SupportTicketStatus.Open)
             ticket.Status = SupportTicketStatus.InProgress;

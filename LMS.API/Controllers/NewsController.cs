@@ -1,4 +1,5 @@
 using LMS.Application.Interfaces;
+using LMS.Domain.Exceptions;
 using LMS.Domain.Enums;
 using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
@@ -54,10 +55,10 @@ public class NewsController(INewsService newsService) : BaseApiController
     [EnableRateLimiting(RateLimitPolicies.Uploads)]
     [HttpPost("Banner:Upload")]
     [Authorize(Roles = "Admin,Manager")]
-    public async Task<string> UploadBannerAsync(IFormFile file)
+    public async Task<string> UploadBannerAsync(IFormFile? file)
     {
         if (file is null || file.Length == 0)
-            return string.Empty;
+            throw new ParameterValidationException(nameof(file), "Choose an image to upload.");
 
         await using var stream = file.OpenReadStream();
         return await _newsService.UploadBannerAsync(stream, file.FileName);

@@ -154,9 +154,12 @@ public class HomeworkService(
 
         await EnforceTeacherGroupAccessAsync(teacherId, request.GroupId!.Value);
 
+        if (request.File is null)
+            throw new ParameterValidationException(nameof(request.File), "Attach the homework file.");
+
         FileValidationHelper.ValidateAttachment(request.FileName, request.FileLength);
 
-        var filePath = await _fileStorage.SaveAsync(request.File!, "uploads/homeworks", request.FileName!);
+        var filePath = await _fileStorage.SaveAsync(request.File, "uploads/homeworks", request.FileName!);
         var bannerPath = await SaveBannerAsync(request.Banner, request.BannerFileName);
 
         var homework = new Homework(
@@ -430,7 +433,9 @@ public class HomeworkService(
         if (bannerStream is null || string.IsNullOrWhiteSpace(bannerFileName))
             return _fileStorage.DefaultHomeworkBannerPath;
 
-        return await _fileStorage.SaveAsync(bannerStream, "uploads/homework-banners", bannerFileName);
+        var validated = await ImageUploadHelper.ValidateAsync(bannerStream, bannerFileName);
+
+        return await _fileStorage.SaveAsync(validated, "uploads/homework-banners", bannerFileName);
     }
 
     private (Stream FileStream, string FileName) OpenStoredFile(string? storedPath, string notFoundMessage)

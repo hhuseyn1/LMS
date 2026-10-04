@@ -1,5 +1,7 @@
 using LMS.Application.Interfaces;
 using LMS.Domain.Enums;
+using LMS.Domain.Exceptions;
+using LMS.Domain.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using System.IdentityModel.Tokens.Jwt;
@@ -7,8 +9,11 @@ using System.IdentityModel.Tokens.Jwt;
 namespace LMS.API.Hubs;
 
 [Authorize(AuthenticationSchemes = "AuthScheme")]
-public class SupportHub(ISupportService supportService) : Hub
+public class SupportHub(ISupportService supportService, IAttemptTracker attemptTracker) : Hub
 {
+    private const int MaxMessagesPerWindow = 20;
+    private static readonly TimeSpan MessageWindow = TimeSpan.FromSeconds(30);
+
     public async Task JoinTicket(Guid ticketId)
     {
         await EnsureTicketAccessAsync(ticketId);
@@ -24,7 +29,18 @@ public class SupportHub(ISupportService supportService) : Hub
         var role = GetUserRole();
         var isFromStaff = role is Roles.Admin or Roles.Manager;
 
-        var message = await supportService.SaveMessageAsync(ticketId, userId, content, isFromStaff);
+        if (await attemptTracker.AddAsync($"chat:{userId}", 1, MessageWindow) > MaxMessagesPerWindow)
+            throw new HubException("You are sending messages too quickly. Please wait a moment.");
+
+        SupportMessageModel message;
+        try
+        {
+            message = await supportService.SaveMessageAsync(ticketId, userId, content, isFromStaff);
+        }
+        catch (ParameterValidationException ex)
+        {
+            throw new HubException(ex.Message);
+        }
 
         await Clients.Group(ticketId.ToString()).SendAsync("ReceiveMessage", message);
     }

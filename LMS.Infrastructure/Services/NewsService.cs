@@ -1,4 +1,5 @@
 using LMS.Application.Constants;
+using LMS.Application.Helpers;
 using LMS.Application.Interfaces;
 using LMS.Application.Services;
 using LMS.Domain.Entities;
@@ -111,7 +112,9 @@ public class NewsService(
 
     public async Task<string> UploadBannerAsync(Stream content, string fileName)
     {
-        return await _fileStorage.SaveAsync(content, "news-banners", fileName);
+        var validated = await ImageUploadHelper.ValidateAsync(content, fileName);
+
+        return await _fileStorage.SaveAsync(validated, "news-banners", fileName);
     }
 
     public async Task UpdateNewsAsync(Guid newsId, UpdateNewsRequest request)

@@ -1,4 +1,5 @@
 using LMS.Application.Constants;
+using LMS.Application.Helpers;
 using LMS.Application.Interfaces;
 using LMS.Application.Services;
 using LMS.Domain.Entities;
@@ -18,8 +19,6 @@ public class MarketplaceService(
 {
     private readonly ApplicationDbContext _context = context;
     private readonly IFileStorageService _fileStorage = fileStorage;
-
-    private static readonly HashSet<string> AllowedImageExtensions = [".jpg", ".jpeg", ".png", ".webp"];
 
     public async Task<MarketItemModel[]> GetItemsAsync(bool includeInactive)
     {
@@ -84,10 +83,9 @@ public class MarketplaceService(
 
     public async Task<string> UploadImageAsync(Stream content, string fileName)
     {
-        if (!AllowedImageExtensions.Contains(Path.GetExtension(fileName).ToLowerInvariant()))
-            throw new ParameterValidationException("file", "Upload a JPG, PNG or WebP image.");
+        var validated = await ImageUploadHelper.ValidateAsync(content, fileName);
 
-        return await _fileStorage.SaveAsync(content, "market-items", fileName);
+        return await _fileStorage.SaveAsync(validated, "market-items", fileName);
     }
 
     public async Task<MarketBalanceModel> GetBalanceAsync(Guid studentId)

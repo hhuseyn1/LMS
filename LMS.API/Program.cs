@@ -32,7 +32,7 @@ builder.AddSerilogLogging();
 builder.WebHost.ConfigureKestrel(options =>
     options.Limits.MaxRequestBodySize = 25 * 1024 * 1024);
 
-builder.Services.AddControllers()
+builder.Services.AddControllers(options => options.Filters.Add<LMS.API.Filters.PaginationParametersFilter>())
     .SetupCustomModelValidationResponse()
     .AddNewtonsoftJson(options => options.SerializerSettings.ContractResolver = new DefaultContractResolver());
 builder.Services.AddEndpointsApiExplorer();

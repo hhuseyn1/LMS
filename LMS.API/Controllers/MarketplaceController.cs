@@ -48,10 +48,10 @@ public class MarketplaceController(IMarketplaceService marketplaceService) : Bas
     [EnableRateLimiting(RateLimitPolicies.Uploads)]
     [HttpPost("Items/Image:Upload")]
     [Authorize(Roles = "Admin,Manager")]
-    public async Task<string> UploadImage(IFormFile file)
+    public async Task<string> UploadImage(IFormFile? file)
     {
         if (file is null || file.Length == 0)
-            return string.Empty;
+            throw new ParameterValidationException(nameof(file), "Choose an image to upload.");
 
         if (file.Length > MaxImageBytes)
             throw new ParameterValidationException("file", "The image must be 5 MB or smaller.");
