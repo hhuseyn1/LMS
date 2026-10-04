@@ -7,7 +7,7 @@ RUN dotnet restore LMS.API
 RUN dotnet publish LMS.API -o out
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
-ENV ASPNETCORE_ENVIRONMENT=Development
+ENV ASPNETCORE_ENVIRONMENT=Production
 WORKDIR /App
 COPY --from=build /src/out .
 ENTRYPOINT ["dotnet", "LMS.API.dll"]

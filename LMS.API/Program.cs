@@ -37,10 +37,13 @@ builder.Services.AddControllers()
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddMemoryCache();
 
-if (builder.Environment.IsProduction())
+if (builder.Environment.IsDevelopment())
+    builder.Services.AddScoped<IFileStorageService, LocalDiskFileStorageService>();
+else if (!string.IsNullOrWhiteSpace(builder.Configuration["BlobStorageSettings:ConnectionString"]))
     builder.Services.AddScoped<IFileStorageService, AzureBlobFileStorageService>();
 else
-    builder.Services.AddScoped<IFileStorageService, LocalDiskFileStorageService>();
+    throw new InvalidOperationException(
+        "BlobStorageSettings:ConnectionString is required outside the Development environment.");
 
 builder.Services.AddInfrastructureServices();
 builder.Services.AddValidatorsFromAssembly(typeof(AppConstants).Assembly);
@@ -86,7 +89,7 @@ using (var scope = app.Services.CreateScope())
 
     await context.Database.MigrateAsync();
 
-    if (app.Environment.IsDevelopment())
+    if (app.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("ApiSettings:SeedDemoData"))
         await DbSeeder.SeedAsync(context, passwordService);
 }
 

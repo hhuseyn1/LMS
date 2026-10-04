@@ -12,7 +12,8 @@ public class AzureBlobFileStorageService : IFileStorageService
     {
         "uploads/photos",
         "news-banners",
-        "uploads/homework-banners"
+        "uploads/homework-banners",
+        "market-items"
     };
 
     private readonly BlobStorageSettings _settings;

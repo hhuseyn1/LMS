@@ -28,7 +28,7 @@ public class GroupService(
            .Include(group => group.Faculty)
            .Include(group => group.Course)
            .AsNoTracking()
-           .ApplyILikeFilter(filterBy, filterValue);
+           .ApplyILikeFilter(filterBy, filterValue, QueryFields.Group);
 
         if (facultyId.HasValue)
             query = query.Where(g => g.FacultyId == facultyId.Value);
@@ -36,7 +36,7 @@ public class GroupService(
         var count = await query.CountAsync();
 
         var items = await query
-            .ApplyOrderBy(orderBy, isDescending)
+            .ApplyOrderBy(orderBy, isDescending, QueryFields.Group)
             .Skip(skip)
             .Take(take)
             .Select(group => group.MapToModel())
@@ -152,7 +152,7 @@ public class GroupService(
 
         if (!string.IsNullOrWhiteSpace(orderBy))
         {
-            query = query.ApplyOrderBy(orderBy, isDescending);
+            query = query.ApplyOrderBy(orderBy, isDescending, QueryFields.Person);
         }
         else
         {

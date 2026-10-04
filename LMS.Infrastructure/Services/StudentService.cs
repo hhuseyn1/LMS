@@ -38,7 +38,7 @@ public class StudentService(
         var query = _context.Students
             .Include(student => student.Group)
             .AsNoTracking()
-            .ApplyILikeFilter(filterBy, filterValue);
+            .ApplyILikeFilter(filterBy, filterValue, QueryFields.Person);
 
         if (facultyId.HasValue)
             query = query.Where(s => s.Group != null && s.Group.FacultyId == facultyId.Value);
@@ -46,7 +46,7 @@ public class StudentService(
         var count = await query.CountAsync();
 
         var items = await query
-            .ApplyOrderBy(orderBy, isDescending)
+            .ApplyOrderBy(orderBy, isDescending, QueryFields.Person)
             .Skip(skip)
             .Take(take)
             .Select(student => student.MapToModel())

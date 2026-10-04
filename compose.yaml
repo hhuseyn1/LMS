@@ -12,6 +12,9 @@ networks:
     custom-network:
         driver: bridge
 
+volumes:
+    private-uploads:
+
 services:
     admin:
         container_name: ${APP_ENV}-lms.admin
@@ -36,6 +39,8 @@ services:
                 BASE_IMAGE: shared:${APP_ENV}
         ports:
             - "${API_HTTP_PORT}:8080"
+        volumes:
+            - private-uploads:/App/App_Data
         profiles:
             - backend
 

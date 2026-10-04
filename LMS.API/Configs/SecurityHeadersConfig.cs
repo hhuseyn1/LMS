@@ -30,7 +30,11 @@ public static class SecurityHeadersConfig
 
         app.Use(async (context, next) =>
         {
-            var path = context.Request.Path;
+            var path = new PathString("/" + string.Join('/',
+                Uri.UnescapeDataString(context.Request.Path.Value ?? string.Empty)
+                    .Replace('\\', '/')
+                    .Split('/', StringSplitOptions.RemoveEmptyEntries)));
+
             if (path.StartsWithSegments("/uploads/homeworks") ||
                 path.StartsWithSegments("/uploads/submissions") ||
                 path.StartsWithSegments("/uploads/exam-guides") ||

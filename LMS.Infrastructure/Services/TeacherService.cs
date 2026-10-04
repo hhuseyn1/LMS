@@ -31,7 +31,7 @@ public class TeacherService(
 
         if (!string.IsNullOrWhiteSpace(filterValue))
         {
-            var pattern = $"%{filterValue}%";
+            var pattern = $"%{QueryableExtensions.EscapeLikePattern(filterValue)}%";
 
             if (string.Equals(filterBy, "Email", StringComparison.OrdinalIgnoreCase))
             {
@@ -45,27 +45,16 @@ public class TeacherService(
                     EF.Functions.ILike(teacher.Name, pattern) ||
                     EF.Functions.ILike(teacher.Surname, pattern));
             }
-            else if (!string.IsNullOrWhiteSpace(filterBy) && typeof(Teacher).GetProperty(filterBy) is not null)
+            else
             {
-                ParameterExpression parameter = Expression.Parameter(typeof(Teacher), "teacher");
-                MemberExpression? memberExpression = Expression.Property(parameter, filterBy);
-
-                MethodInfo ilikeMethod = typeof(NpgsqlDbFunctionsExtensions)
-                    .GetMethod(nameof(NpgsqlDbFunctionsExtensions.ILike),
-                    BindingFlags.Public | BindingFlags.Static,
-                    [typeof(DbFunctions), typeof(string), typeof(string)])!;
-
-                MethodCallExpression ilikeMethodExpression = Expression.Call(null, ilikeMethod, Expression.Constant(EF.Functions), memberExpression, Expression.Constant(pattern));
-                var expr = Expression.Lambda<Func<Teacher, bool>>(ilikeMethodExpression, parameter);
-
-                query = query.Where(expr);
+                query = query.ApplyILikeFilter(filterBy, filterValue, QueryFields.Person);
             }
         }
 
         var count = await query.CountAsync();
 
         var items = await query
-            .ApplyOrderBy(orderBy, isDescending)
+            .ApplyOrderBy(orderBy, isDescending, QueryFields.Person)
             .Skip(skip)
             .Take(take)
             .Select(teacher => teacher.MapToModel())

@@ -28,7 +28,7 @@ public class NewsService(
 
         var query = _context.News
             .AsNoTracking()
-            .ApplyILikeFilter(filterBy, filterValue);
+            .ApplyILikeFilter(filterBy, filterValue, QueryFields.News);
 
         if (type.HasValue)
             query = query.Where(news => news.Type == type.Value);
@@ -36,7 +36,7 @@ public class NewsService(
         var count = await query.CountAsync();
 
         var items = await query
-            .ApplyOrderBy(orderBy, isDescending)
+            .ApplyOrderBy(orderBy, isDescending, QueryFields.News)
             .Skip(skip)
             .Take(take)
             .Select(news => news.MapToModel())
@@ -84,7 +84,7 @@ public class NewsService(
         var count = await query.CountAsync();
 
         var items = await query
-            .ApplyOrderBy(orderBy, isDescending)
+            .ApplyOrderBy(orderBy, isDescending, QueryFields.News)
             .Skip(skip)
             .Take(take)
             .Select(news => news.MapToModel())

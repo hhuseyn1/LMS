@@ -26,12 +26,12 @@ public class ManagerService(
 
         var query = _context.Managers
             .AsNoTracking()
-            .ApplyILikeFilter(filterBy, filterValue);
+            .ApplyILikeFilter(filterBy, filterValue, QueryFields.Person);
 
         var count = await query.CountAsync();
 
         var items = await query
-            .ApplyOrderBy(orderBy, isDescending)
+            .ApplyOrderBy(orderBy, isDescending, QueryFields.Person)
             .Skip(skip)
             .Take(take)
             .Select(manager => manager.MapToModel())
