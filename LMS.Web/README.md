@@ -1,6 +1,6 @@
 # LMS.Web
 
-React + TypeScript + Vite + Tailwind frontend for the LMS API. Replaces the Blazor `LMS.Admin` app (deployed to S3/CloudFront by `.github/workflows/deploy-frontend.yml`).
+React + TypeScript + Vite + Tailwind frontend for the LMS API. Deployed to S3/CloudFront by `.github/workflows/deploy-frontend.yml`.
 
     npm install
     npm run dev        # http://localhost:5173, API from .env.development

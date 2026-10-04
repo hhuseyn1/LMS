@@ -3,7 +3,7 @@
 Deployment requirements that code alone cannot enforce.
 
 ## Secrets
-- No secrets are tracked. Copy `.env.example` to `.env.<APP_ENV>` and fill it in, or use user-secrets / Key Vault.
+- No secrets are tracked. Keep them in the untracked `.env.<APP_ENV>` files (use `.env` as the list of variable names), or in user-secrets / Key Vault.
 - `AuthenticationSettings:SigningKey` must be at least 32 characters. The API refuses to start with a shorter key or with
   the key that was once committed to this repository (it remains in git history).
 - **Rotate every environment that ever used the old development signing key, database password or Redis password.**
