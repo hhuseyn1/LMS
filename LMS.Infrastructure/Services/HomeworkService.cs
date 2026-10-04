@@ -32,7 +32,6 @@ public class HomeworkService(
             .Include(homework => homework.Group)
             .Include(homework => homework.Lesson)
             .Include(homework => homework.CreatedByTeacher)
-            .Include(homework => homework.Submissions)
             .AsNoTracking();
 
         if (groupId.HasValue)
@@ -46,12 +45,14 @@ public class HomeworkService(
 
         var count = await query.CountAsync();
 
-        var items = await query
+        var page = await query
             .OrderByDescending(homework => homework.Created)
             .Skip(skip)
             .Take(take)
-            .Select(homework => homework.MapToModel())
             .ToArrayAsync();
+
+        var counts = await GetSubmissionCountsAsync(page.Select(homework => homework.Id).ToArray());
+        var items = page.Select(homework => homework.MapToModel(counts.GetValueOrDefault(homework.Id))).ToArray();
 
         return new Page<HomeworkModel> { Count = count, Items = items };
     }
@@ -104,7 +105,6 @@ public class HomeworkService(
             .Include(homework => homework.Group)
             .Include(homework => homework.Lesson)
             .Include(homework => homework.CreatedByTeacher)
-            .Include(homework => homework.Submissions)
             .AsNoTracking()
             .Where(homework => teacherGroupIds.Contains(homework.GroupId));
 
@@ -121,12 +121,14 @@ public class HomeworkService(
 
         var count = await query.CountAsync();
 
-        var items = await query
+        var page = await query
             .OrderByDescending(homework => homework.Created)
             .Skip(skip)
             .Take(take)
-            .Select(homework => homework.MapToModel())
             .ToArrayAsync();
+
+        var counts = await GetSubmissionCountsAsync(page.Select(homework => homework.Id).ToArray());
+        var items = page.Select(homework => homework.MapToModel(counts.GetValueOrDefault(homework.Id))).ToArray();
 
         return new Page<HomeworkModel> { Count = count, Items = items };
     }
@@ -426,6 +428,29 @@ public class HomeworkService(
             ?? throw new HomeworkSubmissionNotFoundException(homeworkId);
 
         return OpenStoredFile(submission.File, "Submission file not found");
+    }
+
+    private async Task<Dictionary<Guid, SubmissionCounts>> GetSubmissionCountsAsync(IReadOnlyCollection<Guid> homeworkIds)
+    {
+        if (homeworkIds.Count == 0)
+            return [];
+
+        var rows = await _context.HomeworkSubmissions
+            .AsNoTracking()
+            .Where(submission => homeworkIds.Contains(submission.HomeworkId))
+            .GroupBy(submission => new { submission.HomeworkId, submission.Status })
+            .Select(group => new { group.Key.HomeworkId, group.Key.Status, Count = group.Count() })
+            .ToArrayAsync();
+
+        return rows
+            .GroupBy(row => row.HomeworkId)
+            .ToDictionary(
+                group => group.Key,
+                group => new SubmissionCounts(
+                    group.Sum(row => row.Count),
+                    group.Where(row => row.Status == SubmissionStatus.Graded).Sum(row => row.Count),
+                    group.Where(row => row.Status == SubmissionStatus.Pending).Sum(row => row.Count),
+                    group.Where(row => row.Status == SubmissionStatus.Rejected).Sum(row => row.Count)));
     }
 
     private async Task<string> SaveBannerAsync(Stream? bannerStream, string? bannerFileName)

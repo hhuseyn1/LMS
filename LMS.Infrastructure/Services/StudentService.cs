@@ -24,6 +24,8 @@ public class StudentService(
     private readonly IPasswordService _passwordService = passwordService;
     private readonly ILogger<StudentService> _logger = logger;
 
+    private const int AbsenceStreakWindowDays = 180;
+
     private static readonly Action<ILogger, Guid, Guid, int, string, Exception?> LogPendingPaymentsCancelled =
         LoggerMessage.Define<Guid, Guid, int, string>(
             LogLevel.Warning,
@@ -446,13 +448,11 @@ public class StudentService(
             .Select(s => new { s.Id, s.Name, s.Surname, s.Patronymic, s.PhotoUrl })
             .ToArrayAsync();
 
-        var ranked = new List<(Guid Id, string Name, string Surname, string? Patronymic, string? Photo, int Total, double Avg)>();
+        var points = await CalculatePointsAsync(studentIds.Select(student => student.Id).ToArray());
 
-        foreach (var s in studentIds)
-        {
-            var (total, avg) = await CalculateStudentPointsAsync(s.Id);
-            ranked.Add((s.Id, s.Name, s.Surname, s.Patronymic, s.PhotoUrl, total, avg));
-        }
+        var ranked = studentIds
+            .Select(s => (s.Id, s.Name, s.Surname, s.Patronymic, Photo: s.PhotoUrl, points[s.Id].Total, points[s.Id].Avg))
+            .ToList();
 
         return ranked
             .OrderByDescending(x => x.Total)
@@ -480,13 +480,11 @@ public class StudentService(
             .Select(s => new { s.Id, s.Name, s.Surname, s.Patronymic, s.PhotoUrl })
             .ToArrayAsync();
 
-        var ranked = new List<(Guid Id, string Name, string Surname, string? Patronymic, string? Photo, int Total, double Avg)>();
+        var points = await CalculatePointsAsync(studentIds.Select(student => student.Id).ToArray());
 
-        foreach (var s in studentIds)
-        {
-            var (total, avg) = await CalculateStudentPointsAsync(s.Id);
-            ranked.Add((s.Id, s.Name, s.Surname, s.Patronymic, s.PhotoUrl, total, avg));
-        }
+        var ranked = studentIds
+            .Select(s => (s.Id, s.Name, s.Surname, s.Patronymic, Photo: s.PhotoUrl, points[s.Id].Total, points[s.Id].Avg))
+            .ToList();
 
         return ranked
             .OrderByDescending(x => x.Total)
@@ -687,11 +685,15 @@ public class StudentService(
             .Select(g => new { StudentId = g.Key, Sum = g.Sum(x => x.Mark!.Value), Count = g.Count() })
             .ToDictionaryAsync(x => x.StudentId, x => x);
 
+        // Only the latest months matter for an absence streak, and only the status is needed.
+        var streakWindowStart = BakuTimeConverter.Today.AddDays(-AbsenceStreakWindowDays);
+
         var attendanceHistory = await _context.LessonAttendances
-            .Where(la => studentIds.Contains(la.StudentId))
-            .Include(la => la.Lesson)
+            .AsNoTracking()
+            .Where(la => studentIds.Contains(la.StudentId) && la.Lesson.Date >= streakWindowStart)
             .OrderByDescending(la => la.Lesson.Date)
             .ThenByDescending(la => la.Lesson.StartTime)
+            .Select(la => new { la.StudentId, la.Status })
             .ToArrayAsync();
 
         var historyByStudent = attendanceHistory.ToLookup(la => la.StudentId);
@@ -752,26 +754,52 @@ public class StudentService(
 
     private async Task<(int Total, double Avg)> CalculateStudentPointsAsync(Guid studentId)
     {
-        var hwGrades = await _context.HomeworkSubmissions
-            .Where(h => h.StudentId == studentId && h.Point != null)
-            .Select(h => h.Point!.Value)
-            .ToArrayAsync();
+        var points = await CalculatePointsAsync([studentId]);
 
-        var examGrades = await _context.ExamSubmissions
-            .Where(e => e.StudentId == studentId && e.Grade != null)
-            .Select(e => e.Grade!.Value)
-            .ToArrayAsync();
+        return points.GetValueOrDefault(studentId);
+    }
 
-        var lessonGrades = await _context.LessonAttendances
-            .Where(la => la.StudentId == studentId && la.Mark != null)
-            .Select(la => la.Mark!.Value)
-            .ToArrayAsync();
+    /// <remarks>Three grouped queries for any number of students, instead of three per student.</remarks>
+    private async Task<Dictionary<Guid, (int Total, double Avg)>> CalculatePointsAsync(IReadOnlyCollection<Guid> studentIds)
+    {
+        if (studentIds.Count == 0)
+            return [];
 
-        var allGrades = hwGrades.Concat(examGrades).Concat(lessonGrades).ToArray();
-        var total = allGrades.Sum();
-        var avg = allGrades.Length > 0 ? allGrades.Average() : 0.0;
+        var homework = await _context.HomeworkSubmissions
+            .Where(h => studentIds.Contains(h.StudentId) && h.Point != null)
+            .GroupBy(h => h.StudentId)
+            .Select(g => new { StudentId = g.Key, Sum = g.Sum(x => x.Point!.Value), Count = g.Count() })
+            .ToListAsync();
 
-        return (total, avg);
+        var exams = await _context.ExamSubmissions
+            .Where(e => studentIds.Contains(e.StudentId) && e.Grade != null)
+            .GroupBy(e => e.StudentId)
+            .Select(g => new { StudentId = g.Key, Sum = g.Sum(x => x.Grade!.Value), Count = g.Count() })
+            .ToListAsync();
+
+        var lessons = await _context.LessonAttendances
+            .Where(la => studentIds.Contains(la.StudentId) && la.Mark != null)
+            .GroupBy(la => la.StudentId)
+            .Select(g => new { StudentId = g.Key, Sum = g.Sum(x => x.Mark!.Value), Count = g.Count() })
+            .ToListAsync();
+
+        var totals = new Dictionary<Guid, (int Sum, int Count)>();
+
+        foreach (var row in homework.Select(x => (x.StudentId, x.Sum, x.Count))
+                     .Concat(exams.Select(x => (x.StudentId, x.Sum, x.Count)))
+                     .Concat(lessons.Select(x => (x.StudentId, x.Sum, x.Count))))
+        {
+            var (sum, count) = totals.GetValueOrDefault(row.StudentId);
+            totals[row.StudentId] = (sum + row.Sum, count + row.Count);
+        }
+
+        return studentIds.ToDictionary(
+            id => id,
+            id =>
+            {
+                var (sum, count) = totals.GetValueOrDefault(id);
+                return (sum, count > 0 ? (double)sum / count : 0.0);
+            });
     }
 
     public async Task<PointsHistoryItemModel[]> GetPointsHistoryAsync(Guid studentId)

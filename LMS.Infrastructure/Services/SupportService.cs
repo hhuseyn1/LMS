@@ -65,9 +65,7 @@ public class SupportService(ApplicationDbContext context, IAiCategorizationServi
         skip = Math.Max(0, skip);
         take = Math.Clamp(take, 1, AppConstants.MaxPageSize);
 
-        var query = context.SupportTickets
-            .Include(t => t.Messages)
-            .AsQueryable();
+        var query = context.SupportTickets.AsNoTracking();
 
         if (role is Roles.Student or Roles.Teacher)
             query = query.Where(t => t.CreatorId == userId);

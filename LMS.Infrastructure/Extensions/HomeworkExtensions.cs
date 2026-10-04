@@ -5,19 +5,21 @@ using LMS.Domain.Models;
 
 namespace LMS.Infrastructure.Extensions;
 
+public readonly record struct SubmissionCounts(int Total, int Graded, int Pending, int Rejected);
+
 public static class HomeworkExtensions
 {
-    public static HomeworkModel MapToModel(this Homework homework)
+    public static HomeworkModel MapToModel(this Homework homework, SubmissionCounts? counts = null)
     {
-        return MapToModelInternal(homework, null);
+        return MapToModelInternal(homework, null, counts);
     }
 
     public static HomeworkModel MapToModelWithStudent(this Homework homework, Guid studentId)
     {
-        return MapToModelInternal(homework, studentId);
+        return MapToModelInternal(homework, studentId, null);
     }
 
-    private static HomeworkModel MapToModelInternal(Homework homework, Guid? studentId)
+    private static HomeworkModel MapToModelInternal(Homework homework, Guid? studentId, SubmissionCounts? counts)
     {
         var submissions = homework.Submissions?.ToList() ?? [];
 
@@ -52,10 +54,10 @@ public static class HomeworkExtensions
 
             Created = BakuTimeConverter.ToBaku(homework.Created),
 
-            TotalSubmissions = submissions.Count,
-            GradedSubmissions = submissions.Count(submission => submission.Status == SubmissionStatus.Graded),
-            PendingSubmissions = submissions.Count(submission => submission.Status == SubmissionStatus.Pending),
-            RejectedSubmissions = submissions.Count(submission => submission.Status == SubmissionStatus.Rejected),
+            TotalSubmissions = counts?.Total ?? submissions.Count,
+            GradedSubmissions = counts?.Graded ?? submissions.Count(submission => submission.Status == SubmissionStatus.Graded),
+            PendingSubmissions = counts?.Pending ?? submissions.Count(submission => submission.Status == SubmissionStatus.Pending),
+            RejectedSubmissions = counts?.Rejected ?? submissions.Count(submission => submission.Status == SubmissionStatus.Rejected),
 
             IsSubmitted = mySubmission is not null,
             MySubmissionStatus = mySubmission?.Status,
