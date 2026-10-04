@@ -1,7 +1,9 @@
 using LMS.Application.Interfaces;
 using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
+using LMS.API.Configs;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LMS.API.Controllers;
@@ -31,13 +33,15 @@ public class StudentsController(
         return await _studentService.GetStudentsAsync(skip, take, filterBy, filterValue, orderBy, isDescending, facultyId);
     }
 
+    [EnableRateLimiting(RateLimitPolicies.Expensive)]
     [HttpGet("Rankings/Group/{groupId:guid}")]
     [Authorize(Roles = "Admin,Manager,Teacher")]
     public async Task<StudentRankingModel[]> GetGroupRankingAsync(Guid groupId)
     {
-        return await _studentService.GetGroupRankingAsync(groupId);
+        return await _studentService.GetGroupRankingForCallerAsync(groupId, GetUserId(), GetUserRole());
     }
 
+    [EnableRateLimiting(RateLimitPolicies.Expensive)]
     [HttpGet("Rankings/Faculty/{facultyId:guid}")]
     [Authorize(Roles = "Admin,Manager")]
     public async Task<StudentRankingModel[]> GetFacultyRankingAsync(Guid facultyId)
@@ -45,6 +49,7 @@ public class StudentsController(
         return await _studentService.GetFacultyRankingAsync(facultyId);
     }
 
+    [EnableRateLimiting(RateLimitPolicies.Expensive)]
     [HttpGet("Me/Rankings")]
     [Authorize(Roles = "Student")]
     public async Task<MyRankingModel> GetMyRankingAsync()
@@ -52,6 +57,7 @@ public class StudentsController(
         return await _studentService.GetMyRankingAsync(GetUserId());
     }
 
+    [EnableRateLimiting(RateLimitPolicies.Expensive)]
     [HttpGet("Me/Rankings/Group")]
     [Authorize(Roles = "Student")]
     public async Task<StudentRankingModel[]> GetMyGroupRankingAsync()
@@ -59,6 +65,7 @@ public class StudentsController(
         return await _studentService.GetMyGroupRankingAsync(GetUserId());
     }
 
+    [EnableRateLimiting(RateLimitPolicies.Expensive)]
     [HttpGet("Me/Rankings/Faculty")]
     [Authorize(Roles = "Student")]
     public async Task<StudentRankingModel[]> GetMyFacultyRankingAsync()
@@ -73,6 +80,7 @@ public class StudentsController(
         return await _studentService.GetPointsHistoryAsync(GetUserId());
     }
 
+    [EnableRateLimiting(RateLimitPolicies.Expensive)]
     [HttpGet("Watchlist")]
     [Authorize(Roles = "Admin,Manager")]
     public async Task<Page<StudentWatchlistItemModel>> GetWatchlistAsync([FromQuery] Guid? groupId = null, int skip = 0, int take = 15)
@@ -80,6 +88,7 @@ public class StudentsController(
         return await _studentService.GetWatchlistAsync(groupId, skip, take);
     }
 
+    [EnableRateLimiting(RateLimitPolicies.Expensive)]
     [HttpGet("Watchlist/MyStudents")]
     [Authorize(Roles = "Teacher")]
     public async Task<Page<StudentWatchlistItemModel>> GetTeacherWatchlistAsync(int skip = 0, int take = 15)
@@ -166,6 +175,7 @@ public class StudentsController(
         return _studentService.GetGraduationSnapshotAsync(GetUserId());
     }
 
+    [EnableRateLimiting(RateLimitPolicies.Expensive)]
     [HttpGet("{studentId}/Transcript.pdf")]
     [Authorize(Roles = "Admin,Manager")]
     public async Task<FileContentResult> DownloadTranscriptPdfAsync(Guid studentId)

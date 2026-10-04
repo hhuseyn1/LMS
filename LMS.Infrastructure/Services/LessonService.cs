@@ -1,5 +1,6 @@
 using LMS.Application.Interfaces;
 using LMS.Domain.Entities;
+using LMS.Domain.Enums;
 using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
@@ -9,9 +10,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LMS.Infrastructure.Services;
 
-public class LessonService(ApplicationDbContext context, IGroupService groupService) : ILessonService
+public class LessonService(ApplicationDbContext context, IGroupService groupService, IAccessService accessService) : ILessonService
 {
     private readonly ApplicationDbContext _context = context;
+    private readonly IAccessService _accessService = accessService;
     private readonly IGroupService _groupService = groupService;
 
     public async Task<LessonModel[]> GetLessonsForGroupAsync(Guid groupId, DateOnly from, DateOnly to)
@@ -34,8 +36,10 @@ public class LessonService(ApplicationDbContext context, IGroupService groupServ
             .ToArrayAsync();
     }
 
-    public async Task<LessonModel[]> GetLessonsForStudentAsync(Guid studentId, DateOnly from, DateOnly to)
+    public async Task<LessonModel[]> GetLessonsForStudentAsync(Guid studentId, DateOnly from, DateOnly to, Guid callerId, Roles callerRole)
     {
+        await _accessService.EnsureStudentAccessAsync(studentId, callerId, callerRole);
+
         var student = await _context.Students
             .AsNoTracking()
             .FirstOrDefaultAsync(student => student.Id == studentId);
@@ -59,8 +63,10 @@ public class LessonService(ApplicationDbContext context, IGroupService groupServ
             .ToArrayAsync();
     }
 
-    public async Task<LessonModel[]> GetLessonsForTeacherAsync(Guid teacherId, DateOnly from, DateOnly to)
+    public async Task<LessonModel[]> GetLessonsForTeacherAsync(Guid teacherId, DateOnly from, DateOnly to, Guid callerId, Roles callerRole)
     {
+        await _accessService.EnsureTeacherAccessAsync(teacherId, callerId, callerRole);
+
         var teacherExists = await _context.Teachers
             .AsNoTracking()
             .AnyAsync(teacher => teacher.Id == teacherId);

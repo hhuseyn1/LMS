@@ -23,14 +23,14 @@ public class LessonsController(ILessonService lessonService) : BaseApiController
     [Authorize(Roles = "Admin,Manager,Student")]
     public async Task<LessonModel[]> GetForStudent(Guid studentId, [FromQuery] DateOnly from, [FromQuery] DateOnly to)
     {
-        return await _lessonService.GetLessonsForStudentAsync(studentId, from, to);
+        return await _lessonService.GetLessonsForStudentAsync(studentId, from, to, GetUserId(), GetUserRole());
     }
 
     [HttpGet("Teacher/{teacherId}")]
     [Authorize(Roles = "Admin,Manager,Teacher")]
     public async Task<LessonModel[]> GetForTeacher(Guid teacherId, [FromQuery] DateOnly from, [FromQuery] DateOnly to)
     {
-        return await _lessonService.GetLessonsForTeacherAsync(teacherId, from, to);
+        return await _lessonService.GetLessonsForTeacherAsync(teacherId, from, to, GetUserId(), GetUserRole());
     }
 
     [HttpPatch("{lessonId:guid}/Substitute")]

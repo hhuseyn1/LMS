@@ -19,12 +19,14 @@ public class ExamService(
     IFileStorageService fileStorage,
     IEmailService emailService,
     ITrackEnrollmentService trackEnrollmentService,
+    IAccessService accessService,
     ILogger<ExamService> logger) : IExamService
 {
     private readonly ApplicationDbContext _context = context;
     private readonly IFileStorageService _fileStorage = fileStorage;
     private readonly IEmailService _emailService = emailService;
     private readonly ITrackEnrollmentService _trackEnrollmentService = trackEnrollmentService;
+    private readonly IAccessService _accessService = accessService;
     private readonly ILogger<ExamService> _logger = logger;
 
     public async Task<Guid> CreateExamAsync(CreateExamRequest request, Guid createdByUserId)
@@ -186,8 +188,10 @@ public class ExamService(
         return exam.MapToModel();
     }
 
-    public async Task<Page<ExamModel>> GetExamsForGroupAsync(Guid groupId, int skip = 0, int take = 15)
+    public async Task<Page<ExamModel>> GetExamsForGroupAsync(Guid groupId, Guid callerId, Roles callerRole, int skip = 0, int take = 15)
     {
+        await _accessService.EnsureGroupAccessAsync(groupId, callerId, callerRole);
+
         take = Math.Clamp(take, 0, 30);
         if (take == 0)
             return new Page<ExamModel>();
@@ -263,14 +267,16 @@ public class ExamService(
         return new Page<ExamModel> { Count = count, Items = rows.Select(exam => exam.MapToModel()).ToArray() };
     }
 
-    public async Task<Page<ExamSubmissionModel>> GetExamSubmissionsAsync(Guid examId, int skip = 0, int take = 15)
+    public async Task<Page<ExamSubmissionModel>> GetExamSubmissionsAsync(Guid examId, Guid callerId, int skip = 0, int take = 15)
     {
         take = Math.Clamp(take, 0, 50);
         if (take == 0)
             return new Page<ExamSubmissionModel>();
 
-        if (await _context.Exams.FirstOrDefaultAsync(exam => exam.Id == examId) is null)
-            throw new ExamNotFoundException(examId);
+        var exam = await _context.Exams.AsNoTracking().FirstOrDefaultAsync(exam => exam.Id == examId)
+            ?? throw new ExamNotFoundException(examId);
+
+        await EnsureExamAccessAsync(exam, callerId);
 
         var query = _context.ExamSubmissions
             .AsNoTracking()
@@ -391,34 +397,13 @@ public class ExamService(
 
     private async Task EnsureExamAccessAsync(Exam exam, Guid userId)
     {
-        var user = await _context.Users.AsNoTracking()
-            .FirstOrDefaultAsync(dbUser => dbUser.Id == userId)
+        var role = await _context.Users.AsNoTracking()
+            .Where(dbUser => dbUser.Id == userId)
+            .Select(dbUser => (Roles?)dbUser.Role)
+            .FirstOrDefaultAsync()
             ?? throw new UserNotFoundException(userId);
 
-        switch (user.Role)
-        {
-            case Roles.Admin:
-            case Roles.Manager:
-                return;
-            case Roles.Teacher:
-                {
-                    var ok = await _context.Groups.AnyAsync(
-                        group => group.Id == exam.GroupId && group.Teachers.Any(teacher => teacher.Id == userId));
-                    if (!ok)
-                        throw new ForbiddenException();
-                    return;
-                }
-            case Roles.Student:
-                {
-                    var student = await _context.Students.AsNoTracking()
-                        .FirstOrDefaultAsync(dbStudent => dbStudent.Id == userId);
-                    if (student?.GroupId != exam.GroupId)
-                        throw new ForbiddenException();
-                    return;
-                }
-            default:
-                throw new ForbiddenException();
-        }
+        await _accessService.EnsureGroupAccessAsync(exam.GroupId, userId, role);
     }
 
     public async Task ResetExamSubmissionAsync(Guid submissionId, bool confirmDeleteAllAttempts)

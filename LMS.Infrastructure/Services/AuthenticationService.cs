@@ -21,41 +21,52 @@ public class AuthenticationService(
     ApplicationDbContext context,
     IOptions<AuthenticationSettings> authOptions,
     IPasswordService passwordService,
+    IAttemptTracker attemptTracker,
     IDistributedCache cache) : IAuthenticationService
 {
     private readonly ApplicationDbContext _context = context;
     private readonly AuthenticationSettings _settings = authOptions.Value;
     private readonly IPasswordService _passwordService = passwordService;
+    private readonly IAttemptTracker _attemptTracker = attemptTracker;
     private readonly IDistributedCache _cache = cache;
 
-    private const int MaxFailedAttempts = 5;
+    private const int MaxAttemptsPerAccountAndIp = 5;
+    private const int MaxFailuresPerIp = 40;
     private static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
 
-    public async Task<TokenResponse> LoginAsync(LoginRequest request)
-    {
-        var lockoutKey = LockoutKey(request.Email!);
-        var (failCount, lockedUntil) = ParseLockout(await _cache.GetStringAsync(lockoutKey));
+    private const string TokenUseClaim = "token_use";
+    private const string AccessTokenUse = "access";
+    private const string RefreshTokenUse = "refresh";
 
-        if (lockedUntil > DateTime.UtcNow)
+    private static readonly Lazy<string> DummyPasswordHash = new(() => new PasswordHasher().HashPassword(Guid.NewGuid().ToString("N")));
+
+    public async Task<TokenResponse> LoginAsync(LoginRequest request, string? clientIp = null)
+    {
+        var email = request.Email!.Trim();
+        var ip = string.IsNullOrWhiteSpace(clientIp) ? "unknown" : clientIp;
+
+        var accountKey = $"login:{email.ToLowerInvariant()}|{ip}";
+        var ipKey = $"login-ip:{ip}";
+
+        // Count the attempt before checking the password so concurrent guesses cannot slip past the limit.
+        var accountAttempts = await _attemptTracker.AddAsync(accountKey, 1, LockoutDuration);
+        var ipAttempts = await _attemptTracker.AddAsync(ipKey, 1, LockoutDuration);
+
+        if (accountAttempts > MaxAttemptsPerAccountAndIp || ipAttempts > MaxFailuresPerIp)
             throw new TooManyRequestsException();
 
         var user = await _context.Users
-            .FirstOrDefaultAsync(user => user.Email == request.Email);
+            .FirstOrDefaultAsync(user => user.Email == email);
 
-        if (user is null || user.Disabled.HasValue)
-        {
-            await RegisterFailedAttemptAsync(lockoutKey, failCount);
+        // Verify against a dummy hash for unknown/disabled users so response time does not reveal which emails exist.
+        var passwordHash = user is null || user.Disabled.HasValue ? DummyPasswordHash.Value : user.Password;
+        var isPasswordValid = _passwordService.VerifyPassword(passwordHash, request.Password!);
+
+        if (user is null || user.Disabled.HasValue || !isPasswordValid)
             throw new UnauthorizedAccessException();
-        }
 
-        var isPasswordValid = _passwordService.VerifyPassword(user.Password, request.Password!);
-        if (!isPasswordValid)
-        {
-            await RegisterFailedAttemptAsync(lockoutKey, failCount);
-            throw new UnauthorizedAccessException();
-        }
-
-        await _cache.RemoveAsync(lockoutKey);
+        await _attemptTracker.ResetAsync(accountKey);
+        await _attemptTracker.AddAsync(ipKey, -1, LockoutDuration);
 
         if (user is Student { IsFrozen: true })
             throw new AccountFrozenException();
@@ -131,6 +142,9 @@ public class AuthenticationService(
         if (accessPrincipal is null || refreshPrincipal is null)
             throw new UnauthorizedAccessException();
 
+        if (!IsTokenUse(accessPrincipal, AccessTokenUse) || !IsTokenUse(refreshPrincipal, RefreshTokenUse))
+            throw new UnauthorizedAccessException();
+
         var accessSub = accessPrincipal.FindFirst(JwtRegisteredClaimNames.Sub)?.Value
                      ?? accessPrincipal.FindFirst("sub")?.Value
                      ?? accessPrincipal.FindFirst(ClaimTypes.NameIdentifier)?.Value;
@@ -196,33 +210,6 @@ public class AuthenticationService(
             await _cache.RemoveAsync(AppConstants.SessionCacheKey(id));
     }
 
-    private async Task RegisterFailedAttemptAsync(string lockoutKey, int failCount)
-    {
-        var newCount = failCount + 1;
-        var newLockedUntil = newCount >= MaxFailedAttempts
-            ? DateTime.UtcNow.Add(LockoutDuration)
-            : DateTime.MinValue;
-
-        await _cache.SetStringAsync(lockoutKey, SerializeLockout(newCount, newLockedUntil),
-            new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = LockoutDuration });
-    }
-
-    private static string LockoutKey(string email) => $"lockout:{email.ToLowerInvariant()}";
-
-    private static (int Count, DateTime LockedUntil) ParseLockout(string? data)
-    {
-        if (string.IsNullOrEmpty(data))
-            return (0, DateTime.MinValue);
-
-        var parts = data.Split(':');
-        if (parts.Length == 2 && int.TryParse(parts[0], out var count) && long.TryParse(parts[1], out var ticks))
-            return (count, new DateTime(ticks, DateTimeKind.Utc));
-
-        return (0, DateTime.MinValue);
-    }
-
-    private static string SerializeLockout(int count, DateTime lockedUntil) => $"{count}:{lockedUntil.Ticks}";
-
     private async Task ValidateRegisterRequestAsync(RegisterRequestBase request)
     {
         var emailExists = await _context.Users.AnyAsync(user => user.Email == request.Email);
@@ -258,6 +245,7 @@ public class AuthenticationService(
             new Claim("role", user.Role.ToString()),
             new Claim(JwtRegisteredClaimNames.Sid, session.Id.ToString()),
             new Claim(JwtRegisteredClaimNames.Jti, session.AccessTokenId.ToString()),
+            new Claim(TokenUseClaim, AccessTokenUse),
         };
 
         var refreshClaims = new[]
@@ -265,6 +253,7 @@ public class AuthenticationService(
             new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
             new Claim(JwtRegisteredClaimNames.Sid, session.Id.ToString()),
             new Claim(JwtRegisteredClaimNames.Jti, session.RefreshTokenId.ToString()),
+            new Claim(TokenUseClaim, RefreshTokenUse),
         };
 
         var accessTokenExpires = DateTime.UtcNow.AddMinutes(_settings.AccessTokenExpiresInMinutes);
@@ -294,6 +283,18 @@ public class AuthenticationService(
             AccessTokenExpires = accessTokenExpires,
             RefreshTokenExpires = session.Expires
         };
+    }
+
+    private static bool IsTokenUse(ClaimsPrincipal principal, string expected)
+    {
+        var use = principal.FindFirst(TokenUseClaim)?.Value;
+
+        if (use is not null)
+            return use == expected;
+
+        // Tokens issued before the claim existed: only access tokens carry a role.
+        var hasRole = principal.FindFirst("role") is not null;
+        return expected == AccessTokenUse ? hasRole : !hasRole;
     }
 
     private ClaimsPrincipal? GetPrincipalFromToken(string token)

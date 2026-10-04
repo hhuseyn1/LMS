@@ -1,3 +1,4 @@
+using LMS.Domain.Enums;
 using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
 
@@ -15,13 +16,13 @@ public interface IExamService
 
     Task<ExamModel> GetExamByIdAsync(Guid examId, Guid userId);
 
-    Task<Page<ExamModel>> GetExamsForGroupAsync(Guid groupId, int skip = 0, int take = 15);
+    Task<Page<ExamModel>> GetExamsForGroupAsync(Guid groupId, Guid callerId, Roles callerRole, int skip = 0, int take = 15);
 
     Task<Page<ExamModel>> GetExamsForTeacherAsync(Guid teacherId, int skip = 0, int take = 15, Guid? groupId = null);
 
     Task<Page<ExamModel>> GetExamsForStudentAsync(Guid studentId, int skip = 0, int take = 15);
 
-    Task<Page<ExamSubmissionModel>> GetExamSubmissionsAsync(Guid examId, int skip = 0, int take = 15);
+    Task<Page<ExamSubmissionModel>> GetExamSubmissionsAsync(Guid examId, Guid callerId, int skip = 0, int take = 15);
 
     Task<Page<ExamSubmissionModel>> GetExamSubmissionsForStudentAsync(Guid studentId, int skip = 0, int take = 15);
 

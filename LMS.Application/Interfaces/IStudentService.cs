@@ -33,6 +33,7 @@ public interface IStudentService
     Task<GraduationSnapshotModel> GetGraduationSnapshotAsync(Guid studentId);
 
     Task<StudentRankingModel[]> GetGroupRankingAsync(Guid groupId);
+    Task<StudentRankingModel[]> GetGroupRankingForCallerAsync(Guid groupId, Guid callerId, Roles callerRole);
     Task<StudentRankingModel[]> GetFacultyRankingAsync(Guid facultyId);
     Task<MyRankingModel> GetMyRankingAsync(Guid studentId);
     Task<StudentRankingModel[]> GetMyGroupRankingAsync(Guid studentId);

@@ -420,7 +420,8 @@ export interface StudentRanking {
   photoUrl: string | null
   totalPoints: number
   rank: number
-  gradeCategory: string
+  /** Null in student-facing rankings: peers' levels are not exposed. */
+  gradeCategory: string | null
 }
 
 export interface MyRanking {

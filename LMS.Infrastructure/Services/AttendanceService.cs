@@ -12,12 +12,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace LMS.Infrastructure.Services;
 
-public class AttendanceService(ApplicationDbContext context) : IAttendanceService
+public class AttendanceService(ApplicationDbContext context, IAccessService accessService) : IAttendanceService
 {
     private readonly ApplicationDbContext _context = context;
+    private readonly IAccessService _accessService = accessService;
 
-    public async Task<TeacherLessonCardModel[]> GetLessonsByDateAsync(Guid teacherId, DateOnly date)
+    public async Task<TeacherLessonCardModel[]> GetLessonsByDateAsync(Guid teacherId, DateOnly date, Guid callerId, Roles callerRole)
     {
+        await _accessService.EnsureTeacherAccessAsync(teacherId, callerId, callerRole);
+
         var teacherExists = await _context.Teachers
             .AsNoTracking()
             .AnyAsync(teacher => teacher.Id == teacherId);
@@ -40,8 +43,10 @@ public class AttendanceService(ApplicationDbContext context) : IAttendanceServic
             .ToArrayAsync();
     }
 
-    public async Task<LessonAttendanceDetailsModel> GetLessonDetailsAsync(Guid lessonId)
+    public async Task<LessonAttendanceDetailsModel> GetLessonDetailsAsync(Guid lessonId, Guid callerId, Roles callerRole)
     {
+        await _accessService.EnsureLessonAccessAsync(lessonId, callerId, callerRole);
+
         var lesson = await _context.Lessons
             .AsNoTracking()
             .Include(lesson => lesson.Group)
@@ -92,8 +97,10 @@ public class AttendanceService(ApplicationDbContext context) : IAttendanceServic
         return lesson;
     }
 
-    public async Task UpdateLessonTopicAsync(Guid lessonId, string topic)
+    public async Task UpdateLessonTopicAsync(Guid lessonId, string topic, Guid callerId, Roles callerRole)
     {
+        await _accessService.EnsureLessonAccessAsync(lessonId, callerId, callerRole);
+
         var lesson = await _context.Lessons
             .FirstOrDefaultAsync(lesson => lesson.Id == lessonId)
             ?? throw new LessonNotFoundException(lessonId);
@@ -190,8 +197,10 @@ public class AttendanceService(ApplicationDbContext context) : IAttendanceServic
         await _context.SaveChangesAsync();
     }
 
-    public async Task<StudentAttendanceHistoryItemModel[]> GetStudentAttendanceHistoryAsync(Guid studentId)
+    public async Task<StudentAttendanceHistoryItemModel[]> GetStudentAttendanceHistoryAsync(Guid studentId, Guid callerId, Roles callerRole)
     {
+        await _accessService.EnsureStudentAccessAsync(studentId, callerId, callerRole);
+
         var studentExists = await _context.Students
             .AsNoTracking()
             .AnyAsync(student => student.Id == studentId);

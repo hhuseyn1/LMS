@@ -7,6 +7,7 @@ public static class ServicesConfig
 {
     public static IServiceCollection AddInfrastructureServices(this IServiceCollection services)
     {
+        services.AddScoped<IAccessService, AccessService>();
         services.AddScoped<IStudentService, StudentService>();
         services.AddScoped<ITeacherService, TeacherService>();
         services.AddScoped<IManagerService, ManagerService>();

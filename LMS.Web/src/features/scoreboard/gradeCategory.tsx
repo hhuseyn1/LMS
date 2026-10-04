@@ -20,6 +20,8 @@ const LABELS: Record<string, () => string> = {
 }
 
 /** The server labels students by average grade: Excellent / Good / Average / Poor. */
-export function GradeCategoryBadge({ category }: { category: string }) {
+export function GradeCategoryBadge({ category }: { category: string | null }) {
+  if (!category) return null
+
   return <Badge tone={TONES[category.toLowerCase()] ?? 'neutral'}>{LABELS[category.toLowerCase()]?.() ?? category}</Badge>
 }

@@ -16,8 +16,10 @@ namespace LMS.Infrastructure.Services;
 
 public class HomeworkService(
     ApplicationDbContext context,
-    IFileStorageService fileStorage) : IHomeworkService
+    IFileStorageService fileStorage,
+    IAccessService accessService) : IHomeworkService
 {
+    private readonly IAccessService _accessService = accessService;
     private readonly ApplicationDbContext _context = context;
     private readonly IFileStorageService _fileStorage = fileStorage;
 
@@ -69,6 +71,9 @@ public class HomeworkService(
             ?? throw new HomeworkNotFoundException(homeworkId);
 
         await EnsureHomeworkAccessAsync(homework.GroupId, userId, role);
+
+        if (role == Roles.Student)
+            homework.Submissions = homework.Submissions.Where(submission => submission.StudentId == userId).ToList();
 
         return homework.MapToDetailModel();
     }
@@ -147,6 +152,8 @@ public class HomeworkService(
         if (!teacherExists)
             throw new TeacherNotFoundException(teacherId);
 
+        await EnforceTeacherGroupAccessAsync(teacherId, request.GroupId!.Value);
+
         FileValidationHelper.ValidateAttachment(request.FileName, request.FileLength);
 
         var filePath = await _fileStorage.SaveAsync(request.File!, "uploads/homeworks", request.FileName!);
@@ -186,7 +193,19 @@ public class HomeworkService(
             homework.Deadline = ToUtc(DeadlineHelper.ToEndOfDay(request.Deadline.Value));
 
         if (request.LessonId.HasValue)
+        {
+            var lessonGroupId = await _context.Lessons
+                .AsNoTracking()
+                .Where(lesson => lesson.Id == request.LessonId.Value)
+                .Select(lesson => (Guid?)lesson.GroupId)
+                .FirstOrDefaultAsync()
+                ?? throw new LessonNotFoundException(request.LessonId.Value);
+
+            if (lessonGroupId != homework.GroupId)
+                throw new ParameterValidationException(nameof(request.LessonId), "Lesson does not belong to this group.");
+
             homework.LessonId = request.LessonId.Value;
+        }
 
         if (request.File is not null)
         {
@@ -227,8 +246,17 @@ public class HomeworkService(
         await _context.SaveChangesAsync();
     }
 
-    public async Task<Page<HomeworkSubmissionModel>> GetSubmissionsAsync(Guid homeworkId, int skip = 0, int take = 15, SubmissionStatus? status = null)
+    public async Task<Page<HomeworkSubmissionModel>> GetSubmissionsAsync(Guid homeworkId, Guid callerId, Roles callerRole, int skip = 0, int take = 15, SubmissionStatus? status = null)
     {
+        var groupId = await _context.Homeworks
+            .AsNoTracking()
+            .Where(homework => homework.Id == homeworkId)
+            .Select(homework => (Guid?)homework.GroupId)
+            .FirstOrDefaultAsync()
+            ?? throw new HomeworkNotFoundException(homeworkId);
+
+        await EnsureHomeworkAccessAsync(groupId, callerId, callerRole);
+
         take = Math.Clamp(take, 0, AppConstants.MaxPageSize);
         if (take == 0) return new Page<HomeworkSubmissionModel>();
 
@@ -427,29 +455,8 @@ public class HomeworkService(
         _fileStorage.Delete(storedPath);
     }
 
-    private async Task EnsureHomeworkAccessAsync(Guid groupId, Guid userId, Roles role)
-    {
-        switch (role)
-        {
-            case Roles.Admin:
-            case Roles.Manager:
-                return;
-            case Roles.Teacher:
-                var teacherOk = await _context.Groups.AnyAsync(
-                    g => g.Id == groupId && g.Teachers.Any(t => t.Id == userId));
-                if (!teacherOk)
-                    throw new ForbiddenException();
-                return;
-            case Roles.Student:
-                var student = await _context.Students.AsNoTracking()
-                    .FirstOrDefaultAsync(s => s.Id == userId);
-                if (student?.GroupId != groupId)
-                    throw new ForbiddenException();
-                return;
-            default:
-                throw new ForbiddenException();
-        }
-    }
+    private Task EnsureHomeworkAccessAsync(Guid groupId, Guid userId, Roles role) =>
+        _accessService.EnsureGroupAccessAsync(groupId, userId, role);
 
     private async Task EnforceTeacherGroupAccessAsync(Guid userId, Guid groupId)
     {

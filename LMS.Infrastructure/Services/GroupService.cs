@@ -1,6 +1,7 @@
 using LMS.Application.Constants;
 using LMS.Application.Interfaces;
 using LMS.Domain.Entities;
+using LMS.Domain.Enums;
 using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
@@ -11,9 +12,11 @@ using Microsoft.EntityFrameworkCore;
 namespace LMS.Infrastructure.Services;
 
 public class GroupService(
-    ApplicationDbContext context) : IGroupService
+    ApplicationDbContext context,
+    IAccessService accessService) : IGroupService
 {
     private readonly ApplicationDbContext _context = context;
+    private readonly IAccessService _accessService = accessService;
 
     public async Task<Page<GroupModel>> GetGroupsAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false, Guid? facultyId = null)
     {
@@ -49,8 +52,10 @@ public class GroupService(
         };
     }
 
-    public async Task<GroupModel> GetGroupByIdAsync(Guid groupId)
+    public async Task<GroupModel> GetGroupByIdAsync(Guid groupId, Guid callerId, Roles callerRole)
     {
+        await _accessService.EnsureGroupAccessAsync(groupId, callerId, callerRole);
+
         var group = await _context.Groups
             .Include(group => group.Students)
             .Include(group => group.Teachers)
@@ -78,7 +83,21 @@ public class GroupService(
         if (student.GroupId is null || student.Group is null)
             throw new GroupNotFoundException();
 
-        return student.Group.MapToModel();
+        var group = student.Group.MapToModel();
+
+        group.Students = student.Group.Students?
+            .Select(peer => new StudentModel
+            {
+                Id = peer.Id,
+                Name = peer.Name,
+                Surname = peer.Surname,
+                Patronymic = peer.Patronymic,
+                PhotoUrl = peer.PhotoUrl,
+                GroupId = peer.GroupId
+            })
+            .ToList() ?? [];
+
+        return group;
     }
 
     public async Task<Page<GroupModel>> GetTeacherGroupsAsync(Guid teacherId, int skip = 0, int take = 15)
@@ -123,12 +142,14 @@ public class GroupService(
         return group ?? throw new GroupNotFoundException(groupId);
     }
 
-    public async Task<Page<StudentModel>> GetGroupStudentsAsync(Guid groupId, int skip = 0, int take = 15, string? search = null, string? orderBy = null, bool isDescending = false)
+    public async Task<Page<StudentModel>> GetGroupStudentsAsync(Guid groupId, Guid callerId, Roles callerRole, int skip = 0, int take = 15, string? search = null, string? orderBy = null, bool isDescending = false)
     {
         take = Math.Clamp(take, 0, AppConstants.MaxPageSize);
 
         if (take == 0)
             return new Page<StudentModel>();
+
+        await _accessService.EnsureGroupAccessAsync(groupId, callerId, callerRole);
 
         var groupExists = await _context.Groups.AnyAsync(group => group.Id == groupId);
         if (!groupExists)
@@ -141,7 +162,7 @@ public class GroupService(
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var term = $"%{search}%";
+            var term = $"%{QueryableExtensions.EscapeLikePattern(search)}%";
             query = query.Where(student =>
                 EF.Functions.ILike(student.Name, term) ||
                 EF.Functions.ILike(student.Surname, term) ||

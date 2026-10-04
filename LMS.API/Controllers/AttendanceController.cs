@@ -16,21 +16,21 @@ public class AttendanceController(IAttendanceService attendanceService) : BaseAp
     [Authorize(Roles = "Admin,Manager,Teacher")]
     public async Task<TeacherLessonCardModel[]> GetLessonsByDate(Guid teacherId, [FromQuery] DateOnly date)
     {
-        return await _attendanceService.GetLessonsByDateAsync(teacherId, date);
+        return await _attendanceService.GetLessonsByDateAsync(teacherId, date, GetUserId(), GetUserRole());
     }
 
     [HttpGet("Lesson/{lessonId}/Details")]
     [Authorize(Roles = "Admin,Manager,Teacher")]
     public async Task<LessonAttendanceDetailsModel> GetLessonDetails(Guid lessonId)
     {
-        return await _attendanceService.GetLessonDetailsAsync(lessonId);
+        return await _attendanceService.GetLessonDetailsAsync(lessonId, GetUserId(), GetUserRole());
     }
 
     [HttpPut("Lesson/{lessonId}/Topic")]
     [Authorize(Roles = "Admin,Manager,Teacher")]
     public async Task UpdateLessonTopic(Guid lessonId, [FromBody] UpdateLessonTopicRequest request)
     {
-        await _attendanceService.UpdateLessonTopicAsync(lessonId, request.Topic ?? string.Empty);
+        await _attendanceService.UpdateLessonTopicAsync(lessonId, request.Topic ?? string.Empty, GetUserId(), GetUserRole());
     }
 
     [HttpPut("Lesson/{lessonId}/Student/{studentId}")]
@@ -45,6 +45,6 @@ public class AttendanceController(IAttendanceService attendanceService) : BaseAp
     [Authorize(Roles = "Admin,Manager,Student")]
     public async Task<StudentAttendanceHistoryItemModel[]> GetStudentHistory(Guid studentId)
     {
-        return await _attendanceService.GetStudentAttendanceHistoryAsync(studentId);
+        return await _attendanceService.GetStudentAttendanceHistoryAsync(studentId, GetUserId(), GetUserRole());
     }
 }

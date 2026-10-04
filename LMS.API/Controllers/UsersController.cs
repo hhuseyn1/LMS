@@ -1,7 +1,9 @@
 using LMS.Application.Interfaces;
 using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
+using LMS.API.Configs;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LMS.API.Controllers;
@@ -30,6 +32,7 @@ public class UserController(IUserService userService) : BaseApiController
         await _userService.UpdateSelfProfileAsync(GetUserId(), request);
     }
 
+    [EnableRateLimiting(RateLimitPolicies.Uploads)]
     [HttpPost("Self/Profile/Photo:Upload")]
     [RequestSizeLimit(5 * 1024 * 1024)]
     public async Task UploadProfilePhotoAsync(IFormFile photo)

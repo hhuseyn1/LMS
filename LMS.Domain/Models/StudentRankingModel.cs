@@ -23,5 +23,5 @@ public class StudentRankingModel
     public int Rank { get; set; }
 
     [JsonPropertyName("GradeCategory")]
-    public string GradeCategory { get; set; } = null!;
+    public string? GradeCategory { get; set; }
 }

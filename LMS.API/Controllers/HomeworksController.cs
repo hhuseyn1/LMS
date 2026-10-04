@@ -5,7 +5,9 @@ using LMS.Domain.Enums;
 using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
 using LMS.Infrastructure.Helpers;
+using LMS.API.Configs;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LMS.API.Controllers;
@@ -51,6 +53,7 @@ public class HomeworksController(IHomeworkService homeworkService) : BaseApiCont
         return await _homeworkService.GetHomeworksForTeacherAsync(teacherId, skip, take, groupId, activeOnly);
     }
 
+    [EnableRateLimiting(RateLimitPolicies.Uploads)]
     [HttpPost]
     [Authorize(Roles = "Admin,Manager,Teacher")]
     [Consumes("multipart/form-data")]
@@ -80,6 +83,7 @@ public class HomeworksController(IHomeworkService homeworkService) : BaseApiCont
         return await _homeworkService.CreateHomeworkAsync(request, teacherId);
     }
 
+    [EnableRateLimiting(RateLimitPolicies.Uploads)]
     [HttpPut("{homeworkId}")]
     [Authorize(Roles = "Admin,Manager,Teacher")]
     [Consumes("multipart/form-data")]
@@ -144,7 +148,7 @@ public class HomeworksController(IHomeworkService homeworkService) : BaseApiCont
     [Authorize(Roles = "Admin,Manager,Teacher")]
     public async Task<Page<HomeworkSubmissionModel>> GetSubmissionsAsync(Guid homeworkId, int skip = 0, int take = 15, SubmissionStatus? status = null)
     {
-        return await _homeworkService.GetSubmissionsAsync(homeworkId, skip, take, status);
+        return await _homeworkService.GetSubmissionsAsync(homeworkId, GetUserId(), GetUserRole(), skip, take, status);
     }
 
     [HttpPost("Submissions/{submissionId}:Grade")]
@@ -186,6 +190,7 @@ public class HomeworksController(IHomeworkService homeworkService) : BaseApiCont
         return await _homeworkService.GetMySubmissionAsync(studentId, homeworkId);
     }
 
+    [EnableRateLimiting(RateLimitPolicies.Uploads)]
     [HttpPost("{homeworkId}:Submit")]
     [Authorize(Roles = "Student")]
     [Consumes("multipart/form-data")]

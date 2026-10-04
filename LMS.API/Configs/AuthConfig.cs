@@ -44,10 +44,22 @@ public static class AuthConfig
                  },
                  OnTokenValidated = async context =>
                  {
+                     var tokenUse = context.Principal?.FindFirst("token_use")?.Value;
+                     var hasRole = context.Principal?.FindFirst("role") is not null;
+
+                     if (tokenUse == "refresh" || (tokenUse is null && !hasRole))
+                     {
+                         context.Fail("Refresh tokens cannot be used to access the API");
+                         return;
+                     }
+
                      var sidValue = context.Principal?.FindFirst(JwtRegisteredClaimNames.Sid)?.Value;
 
                      if (string.IsNullOrEmpty(sidValue) || !Guid.TryParse(sidValue, out var sessionId))
+                     {
+                         context.Fail("Token is not bound to a session");
                          return;
+                     }
 
                      var services = context.HttpContext.RequestServices;
                      var cache = services.GetRequiredService<IDistributedCache>();

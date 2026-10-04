@@ -2,7 +2,9 @@ using LMS.Application.Interfaces;
 using LMS.Application.Models.Requests;
 using LMS.Domain.Enums;
 using LMS.Domain.Models;
+using LMS.API.Configs;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LMS.API.Controllers;
@@ -11,6 +13,7 @@ namespace LMS.API.Controllers;
 [Authorize(AuthenticationSchemes = "AuthScheme")]
 public class SupportController(ISupportService supportService) : BaseApiController
 {
+    [EnableRateLimiting(RateLimitPolicies.Support)]
     [HttpPost("Tickets")]
     [Authorize(Roles = "Student,Teacher")]
     public async Task<Guid> CreateTicketAsync([FromBody] CreateSupportTicketRequest request)

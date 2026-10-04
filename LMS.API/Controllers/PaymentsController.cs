@@ -3,6 +3,7 @@ using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Stripe;
 
 namespace LMS.API.Controllers;
@@ -57,6 +58,7 @@ public class PaymentsController(IPaymentService paymentService, ILogger<Payments
 
     [HttpPost("Stripe/Webhook")]
     [AllowAnonymous]
+    [DisableRateLimiting]
     public async Task<IActionResult> StripeWebhookAsync()
     {
         var payload = await new StreamReader(Request.Body).ReadToEndAsync();

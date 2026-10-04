@@ -3,7 +3,9 @@ using LMS.Domain.Enums;
 using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
+using LMS.API.Configs;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LMS.API.Controllers;
@@ -43,6 +45,7 @@ public class MarketplaceController(IMarketplaceService marketplaceService) : Bas
         await _marketplaceService.DeleteItemAsync(itemId);
     }
 
+    [EnableRateLimiting(RateLimitPolicies.Uploads)]
     [HttpPost("Items/Image:Upload")]
     [Authorize(Roles = "Admin,Manager")]
     public async Task<string> UploadImage(IFormFile file)

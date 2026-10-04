@@ -57,6 +57,7 @@ builder.Services.AddCacheServices(builder.Configuration);
 builder.Services.AddSignalRServices(builder.Configuration, builder.Environment);
 
 builder.Services.SetupAuth(authSettings);
+builder.Services.AddRateLimitingServices();
 builder.Services.SetupCorsPolicy(builder.Configuration, builder.Environment.IsDevelopment());
 
 if (builder.Environment.IsDevelopment())
@@ -78,6 +79,7 @@ app.UseStaticFiles();
 app.EnableCorsPolicy();
 app.UseMiddleware<GlobalExceptionHandlingMiddleware>();
 app.EnableAuth();
+app.UseRateLimiter();
 
 if (app.Environment.IsDevelopment())
     app.EnableSwagger();

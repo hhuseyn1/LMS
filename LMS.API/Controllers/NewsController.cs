@@ -2,7 +2,9 @@ using LMS.Application.Interfaces;
 using LMS.Domain.Enums;
 using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
+using LMS.API.Configs;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LMS.API.Controllers;
@@ -49,6 +51,7 @@ public class NewsController(INewsService newsService) : BaseApiController
         await _newsService.CreateNewsAsync(request);
     }
 
+    [EnableRateLimiting(RateLimitPolicies.Uploads)]
     [HttpPost("Banner:Upload")]
     [Authorize(Roles = "Admin,Manager")]
     public async Task<string> UploadBannerAsync(IFormFile file)

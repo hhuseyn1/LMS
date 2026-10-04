@@ -14,7 +14,7 @@ public interface IHomeworkService
     Task<Guid> CreateHomeworkAsync(CreateHomeworkRequest request, Guid teacherId);
     Task UpdateHomeworkAsync(Guid homeworkId, UpdateHomeworkRequest request, Guid currentUserId);
     Task DeleteHomeworkAsync(Guid homeworkId, Guid currentUserId);
-    Task<Page<HomeworkSubmissionModel>> GetSubmissionsAsync(Guid homeworkId, int skip = 0, int take = 15, SubmissionStatus? status = null);
+    Task<Page<HomeworkSubmissionModel>> GetSubmissionsAsync(Guid homeworkId, Guid callerId, Roles callerRole, int skip = 0, int take = 15, SubmissionStatus? status = null);
     Task<Guid> SubmitHomeworkAsync(Guid studentId, Guid homeworkId, SubmitHomeworkRequest request);
     Task GradeSubmissionAsync(Guid submissionId, GradeSubmissionRequest request, Guid teacherId);
     Task RejectSubmissionAsync(Guid submissionId, RejectSubmissionRequest request, Guid teacherId);

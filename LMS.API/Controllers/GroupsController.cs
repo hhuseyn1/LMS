@@ -23,7 +23,7 @@ public class GroupsController(IGroupService groupService) : BaseApiController
     [Authorize(Roles = "Admin,Manager,Teacher")]
     public async Task<GroupModel> GetGroupByIdAsync(Guid groupId)
     {
-        return await _groupService.GetGroupByIdAsync(groupId);
+        return await _groupService.GetGroupByIdAsync(groupId, GetUserId(), GetUserRole());
     }
 
     [HttpGet("Student")]
@@ -61,7 +61,7 @@ public class GroupsController(IGroupService groupService) : BaseApiController
     [Authorize(Roles = "Admin,Manager,Teacher")]
     public async Task<Page<StudentModel>> GetGroupStudentsAsync(Guid groupId, int skip = 0, int take = 15)
     {
-        return await _groupService.GetGroupStudentsAsync(groupId, skip, take);
+        return await _groupService.GetGroupStudentsAsync(groupId, GetUserId(), GetUserRole(), skip, take);
     }
 
     [HttpPost]

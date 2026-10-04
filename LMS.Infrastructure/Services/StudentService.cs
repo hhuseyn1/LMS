@@ -16,8 +16,10 @@ namespace LMS.Infrastructure.Services;
 public class StudentService(
     ApplicationDbContext context,
     IPasswordService passwordService,
+    IAccessService accessService,
     ILogger<StudentService> logger) : IStudentService
 {
+    private readonly IAccessService _accessService = accessService;
     private readonly ApplicationDbContext _context = context;
     private readonly IPasswordService _passwordService = passwordService;
     private readonly ILogger<StudentService> _logger = logger;
@@ -429,6 +431,13 @@ public class StudentService(
         return snapshot;
     }
 
+    public async Task<StudentRankingModel[]> GetGroupRankingForCallerAsync(Guid groupId, Guid callerId, Roles callerRole)
+    {
+        await _accessService.EnsureGroupAccessAsync(groupId, callerId, callerRole);
+
+        return await GetGroupRankingAsync(groupId);
+    }
+
     public async Task<StudentRankingModel[]> GetGroupRankingAsync(Guid groupId)
     {
         var studentIds = await _context.Students
@@ -508,7 +517,7 @@ public class StudentService(
         if (student?.GroupId == null)
             return [];
 
-        return await GetGroupRankingAsync(student.GroupId.Value);
+        return WithoutLevels(await GetGroupRankingAsync(student.GroupId.Value));
     }
 
     public async Task<StudentRankingModel[]> GetMyFacultyRankingAsync(Guid studentId)
@@ -522,7 +531,15 @@ public class StudentService(
         if (facultyId == null)
             return [];
 
-        return await GetFacultyRankingAsync(facultyId.Value);
+        return WithoutLevels(await GetFacultyRankingAsync(facultyId.Value));
+    }
+
+    private static StudentRankingModel[] WithoutLevels(StudentRankingModel[] ranking)
+    {
+        foreach (var entry in ranking)
+            entry.GradeCategory = null;
+
+        return ranking;
     }
 
     public async Task<MyRankingModel> GetMyRankingAsync(Guid studentId)

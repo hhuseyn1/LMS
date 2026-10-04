@@ -2,7 +2,9 @@ using LMS.Application.Interfaces;
 using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
+using LMS.API.Configs;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
 
 namespace LMS.API.Controllers;
@@ -31,7 +33,7 @@ public class ExamsController(IExamService examService) : BaseApiController
     [Authorize(Roles = "Admin,Manager,Teacher")]
     public async Task<Page<ExamModel>> GetExamsForGroupAsync(Guid groupId, int skip = 0, int take = 15)
     {
-        return await _examService.GetExamsForGroupAsync(groupId, skip, take);
+        return await _examService.GetExamsForGroupAsync(groupId, GetUserId(), GetUserRole(), skip, take);
     }
 
     [HttpGet("Teacher")]
@@ -50,6 +52,7 @@ public class ExamsController(IExamService examService) : BaseApiController
         return await _examService.GetExamsForStudentAsync(studentId, skip, take);
     }
 
+    [EnableRateLimiting(RateLimitPolicies.Uploads)]
     [HttpPost("{examId:guid}/ProjectGuide")]
     [Authorize(Roles = "Teacher")]
     [Consumes("multipart/form-data")]
@@ -75,7 +78,7 @@ public class ExamsController(IExamService examService) : BaseApiController
     [Authorize(Roles = "Admin,Manager,Teacher")]
     public async Task<Page<ExamSubmissionModel>> GetExamSubmissionsAsync(Guid examId, int skip = 0, int take = 15)
     {
-        return await _examService.GetExamSubmissionsAsync(examId, skip, take);
+        return await _examService.GetExamSubmissionsAsync(examId, GetUserId(), skip, take);
     }
 
     [HttpGet("MySubmissions")]
@@ -106,6 +109,7 @@ public class ExamsController(IExamService examService) : BaseApiController
         return await _examService.GetExamAttemptsAsync(examId, GetUserId(), GetUserId());
     }
 
+    [EnableRateLimiting(RateLimitPolicies.Uploads)]
     [HttpPost("{examId:guid}/Submissions")]
     [Authorize(Roles = "Student")]
     [Consumes("multipart/form-data")]
