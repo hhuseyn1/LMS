@@ -1,4 +1,5 @@
 using FluentValidation;
+using LMS.Application.Validators;
 using LMS.Application.Constants;
 using LMS.Domain.Models.Requests;
 
@@ -8,8 +9,6 @@ public class ResetPasswordRequestValidator : AbstractValidator<ResetPasswordRequ
 {
     public ResetPasswordRequestValidator()
     {
-        RuleFor(request => request.NewPassword)
-            .NotEmpty()
-            .MinimumLength(AppConstants.MinPasswordLength);
+        RuleFor(request => request.NewPassword!).StrongPassword();
     }
 }

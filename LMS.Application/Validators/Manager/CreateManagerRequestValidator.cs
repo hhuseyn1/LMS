@@ -1,4 +1,5 @@
 using FluentValidation;
+using LMS.Application.Validators;
 using LMS.Application.Constants;
 using LMS.Domain.Constants;
 using LMS.Domain.Models.Requests;
@@ -12,9 +13,7 @@ public class CreateManagerRequestValidator : AbstractValidator<CreateManagerRequ
         RuleFor(request => request.Name).NotEmpty();
         RuleFor(request => request.Surname).NotEmpty();
         RuleFor(request => request.Email).NotEmpty().EmailAddress();
-        RuleFor(request => request.Password)
-            .NotEmpty()
-            .MinimumLength(AppConstants.MinPasswordLength);
+        RuleFor(request => request.Password!).StrongPassword();
 
         RuleFor(request => request.PhoneNumber!)
             .Matches(ValidationConstants.AzerbaijaniMobilePhone)

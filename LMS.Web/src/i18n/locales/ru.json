@@ -1155,5 +1155,13 @@
  "will be removed from the shop. Items that already have orders can only be hidden.": "будет удалён из магазина. Товары, по которым есть заказы, можно только скрыть.",
  "will cost {{price}} coins.": "будет стоить {{price}} монет.",
  "will get {{price}} coins back for {{item}}.": "получит обратно {{price}} монет за «{{item}}».",
- "{{count}} left": "Осталось: {{count}}"
+ "{{count}} left": "Осталось: {{count}}",
+ "Change password": "Сменить пароль",
+ "Confirm new password": "Подтвердите новый пароль",
+ "Current password": "Текущий пароль",
+ "Enter your current password.": "Введите текущий пароль.",
+ "Include at least one letter and one number.": "Добавьте хотя бы одну букву и одну цифру.",
+ "Password changed. Other devices were signed out.": "Пароль изменён. На других устройствах выполнен выход.",
+ "The passwords do not match.": "Пароли не совпадают.",
+ "Use at least {{minPasswordLength}} characters with a letter and a number.": "Не менее {{minPasswordLength}} символов, с буквой и цифрой."
 }

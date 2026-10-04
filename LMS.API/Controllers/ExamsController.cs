@@ -141,7 +141,7 @@ public class ExamsController(IExamService examService) : BaseApiController
     [Authorize(Roles = "Admin")]
     public async Task ResetExamSubmissionAsync(Guid submissionId, [FromQuery] bool confirm = false)
     {
-        await _examService.ResetExamSubmissionAsync(submissionId, confirm);
+        await _examService.ResetExamSubmissionAsync(submissionId, confirm, GetUserId());
     }
 
     [HttpDelete("MySubmissions/{submissionId:guid}")]

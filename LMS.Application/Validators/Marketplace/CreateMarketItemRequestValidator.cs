@@ -6,6 +6,9 @@ namespace LMS.Application.Validators.Marketplace;
 
 public class CreateMarketItemRequestValidator : AbstractValidator<CreateMarketItemRequest>
 {
+    private const int MaxPrice = 1_000_000;
+    private const int MaxStock = 1_000_000;
+
     public CreateMarketItemRequestValidator()
     {
         RuleFor(request => request.Name).NotEmpty().MaximumLength(150);
@@ -15,7 +18,7 @@ public class CreateMarketItemRequestValidator : AbstractValidator<CreateMarketIt
             .Must(ImageUploadHelper.IsSafeImageReference)
             .WithMessage("The image must be an http(s) link or an uploaded image.")
             .When(request => request.ImageUrl is not null);
-        RuleFor(request => request.Price).NotNull().GreaterThan(0);
-        RuleFor(request => request.Stock!.Value).GreaterThanOrEqualTo(0).When(request => request.Stock.HasValue);
+        RuleFor(request => request.Price).NotNull().InclusiveBetween(1, MaxPrice);
+        RuleFor(request => request.Stock!.Value).InclusiveBetween(0, MaxStock).When(request => request.Stock.HasValue);
     }
 }

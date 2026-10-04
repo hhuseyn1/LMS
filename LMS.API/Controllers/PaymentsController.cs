@@ -80,6 +80,11 @@ public class PaymentsController(IPaymentService paymentService, ILogger<Payments
             _logger.LogWarning(ex, "Stripe webhook rejected (signature verification or processing failed).");
             return BadRequest();
         }
+        catch (Exception ex) when (ex is Newtonsoft.Json.JsonException or NullReferenceException or ArgumentException)
+        {
+            _logger.LogWarning(ex, "Stripe webhook rejected (malformed payload).");
+            return BadRequest();
+        }
     }
 
     [HttpPost("Students/{studentId:guid}/Freeze")]

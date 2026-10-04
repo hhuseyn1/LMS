@@ -154,6 +154,13 @@ public class StudentsController(
         await _trackEnrollmentService.CreateGraduationSnapshotAsync(studentId);
     }
 
+    [HttpGet("{studentId}/GradeHistory")]
+    [Authorize(Roles = "Admin,Manager")]
+    public Task<GradeAuditModel[]> GetGradeHistoryAsync(Guid studentId)
+    {
+        return _studentService.GetGradeHistoryAsync(studentId);
+    }
+
     [HttpGet("{studentId}/GroupHistory")]
     [Authorize(Roles = "Admin,Manager")]
     public Task<GroupHistoryItemModel[]> GetGroupHistoryAsync(Guid studentId)

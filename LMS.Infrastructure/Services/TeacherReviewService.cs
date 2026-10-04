@@ -6,6 +6,7 @@ using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
 using LMS.Infrastructure.Context;
+using LMS.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace LMS.Infrastructure.Services;
@@ -148,7 +149,7 @@ public class TeacherReviewService(ApplicationDbContext context, IEmailService em
         if (!string.IsNullOrWhiteSpace(filterValue) &&
             (string.IsNullOrWhiteSpace(filterBy) || string.Equals(filterBy, "TeacherName", StringComparison.OrdinalIgnoreCase)))
         {
-            var pattern = $"%{filterValue}%";
+            var pattern = $"%{QueryableExtensions.EscapeLikePattern(filterValue)}%";
             query = query.Where(r => EF.Functions.ILike(r.Teacher.Name + " " + r.Teacher.Surname, pattern));
         }
 

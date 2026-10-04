@@ -177,6 +177,8 @@ public class AttendanceService(ApplicationDbContext context, IAccessService acce
 
         if (attendance is null)
         {
+            _context.RecordGradeChange(GradeAuditKind.Lesson, lessonId, studentId, currentUserId, null, request.Mark);
+
             attendance = new LessonAttendance
             {
                 LessonId = lessonId,
@@ -190,6 +192,8 @@ public class AttendanceService(ApplicationDbContext context, IAccessService acce
         }
         else
         {
+            _context.RecordGradeChange(GradeAuditKind.Lesson, lessonId, studentId, currentUserId, attendance.Mark, request.Mark);
+
             attendance.Status = request.Status;
             attendance.Mark = request.Mark;
         }

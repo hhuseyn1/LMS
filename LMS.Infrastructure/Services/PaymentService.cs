@@ -23,11 +23,13 @@ public class PaymentService(
     ApplicationDbContext context,
     IOptions<StripeSettings> stripeOptions,
     IEmailService emailService,
+    IUserService userService,
     ILogger<PaymentService> logger) : IPaymentService
 {
     private readonly ApplicationDbContext _context = context;
     private readonly StripeSettings _stripe = stripeOptions.Value;
     private readonly IEmailService _email = emailService;
+    private readonly IUserService _users = userService;
     private readonly ILogger<PaymentService> _logger = logger;
 
     public async Task<PaymentScheduleModel[]> GetSchedulesAsync(Guid studentId, Guid currentUserId, Roles currentUserRole)
@@ -593,6 +595,7 @@ public class PaymentService(
 
         student.IsFrozen = true;
         await _context.SaveChangesAsync();
+        await _users.DeleteUserSessionsAsync(studentId);
     }
 
     public async Task UnfreezeStudentAsync(Guid studentId)
@@ -641,7 +644,7 @@ public class PaymentService(
 
         if (!string.IsNullOrWhiteSpace(filterBy) && !string.IsNullOrWhiteSpace(filterValue))
         {
-            var pattern = $"%{filterValue.Trim()}%";
+            var pattern = $"%{QueryableExtensions.EscapeLikePattern(filterValue.Trim())}%";
             joined = filterBy.ToLowerInvariant() switch
             {
                 "fullname" => joined.Where(x => EF.Functions.ILike(x.Name + " " + x.Surname, pattern)),
@@ -714,6 +717,9 @@ public class PaymentService(
 
         if (toFreeze.Count > 0 || toUnfreeze.Count > 0)
             await _context.SaveChangesAsync(ct);
+
+        foreach (var student in toFreeze)
+            await _users.DeleteUserSessionsAsync(student.Id);
 
         if (emails.Count > 0)
         {

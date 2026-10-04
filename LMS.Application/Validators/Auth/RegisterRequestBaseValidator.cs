@@ -1,4 +1,5 @@
 using FluentValidation;
+using LMS.Application.Validators;
 using LMS.Application.Constants;
 using LMS.Domain.Models.Requests;
 
@@ -11,8 +12,6 @@ public class RegisterAdminRequestValidator : AbstractValidator<RegisterAdminRequ
         RuleFor(request => request.Name).NotEmpty();
         RuleFor(request => request.Surname).NotEmpty();
         RuleFor(request => request.Email).NotEmpty().EmailAddress();
-        RuleFor(request => request.Password)
-            .NotEmpty()
-            .MinimumLength(AppConstants.MinPasswordLength);
+        RuleFor(request => request.Password!).StrongPassword();
     }
 }

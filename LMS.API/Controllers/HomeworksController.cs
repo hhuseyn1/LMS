@@ -171,7 +171,7 @@ public class HomeworksController(IHomeworkService homeworkService) : BaseApiCont
     [Authorize(Roles = "Admin,Manager")]
     public async Task DeleteSubmissionAsync(Guid submissionId)
     {
-        await _homeworkService.DeleteSubmissionAsync(submissionId);
+        await _homeworkService.DeleteSubmissionAsync(submissionId, GetUserId());
     }
 
     [HttpGet("My")]

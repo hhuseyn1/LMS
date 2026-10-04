@@ -6,6 +6,7 @@ using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
 using LMS.Infrastructure.Context;
+using LMS.Infrastructure.Extensions;
 using Microsoft.EntityFrameworkCore;
 
 namespace LMS.Infrastructure.Services;
@@ -42,7 +43,7 @@ public class FacultyService(ApplicationDbContext context) : IFacultyService
         if (!string.IsNullOrWhiteSpace(filterValue) &&
             (string.IsNullOrWhiteSpace(filterBy) || filterBy.Equals("Name", StringComparison.OrdinalIgnoreCase)))
         {
-            var pattern = $"%{filterValue.Trim()}%";
+            var pattern = $"%{QueryableExtensions.EscapeLikePattern(filterValue.Trim())}%";
             query = query.Where(f => EF.Functions.ILike(f.Name, pattern));
         }
 

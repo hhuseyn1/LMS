@@ -244,6 +244,7 @@ public class HomeworkService(
 
         foreach (var submission in homework.Submissions)
         {
+            _context.RecordGradeChange(GradeAuditKind.Homework, submission.Id, submission.StudentId, currentUserId, submission.Point, null, "Homework deleted");
             DeletePhysicalFile(submission.File);
         }
 
@@ -355,6 +356,8 @@ public class HomeworkService(
 
         await EnforceTeacherGroupAccessAsync(teacherId, submission.Homework!.GroupId);
 
+        _context.RecordGradeChange(GradeAuditKind.Homework, submission.Id, submission.StudentId, teacherId, submission.Point, request.Point!.Value);
+
         submission.Point = request.Point!.Value;
         submission.TeacherNote = request.Note;
         submission.Status = SubmissionStatus.Graded;
@@ -374,6 +377,8 @@ public class HomeworkService(
 
         await EnforceTeacherGroupAccessAsync(teacherId, submission.Homework!.GroupId);
 
+        _context.RecordGradeChange(GradeAuditKind.Homework, submission.Id, submission.StudentId, teacherId, submission.Point, null, "Rejected");
+
         submission.Status = SubmissionStatus.Rejected;
         submission.RejectionReason = request.Reason;
         submission.RejectedAt = DateTime.UtcNow;
@@ -386,11 +391,13 @@ public class HomeworkService(
         await _context.SaveChangesAsync();
     }
 
-    public async Task DeleteSubmissionAsync(Guid submissionId)
+    public async Task DeleteSubmissionAsync(Guid submissionId, Guid callerId)
     {
         var submission = await _context.HomeworkSubmissions
             .FirstOrDefaultAsync(submission => submission.Id == submissionId)
             ?? throw new HomeworkSubmissionNotFoundException(submissionId);
+
+        _context.RecordGradeChange(GradeAuditKind.Homework, submission.Id, submission.StudentId, callerId, submission.Point, null, "Submission deleted");
 
         DeletePhysicalFile(submission.File);
 

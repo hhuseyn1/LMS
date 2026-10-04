@@ -58,6 +58,8 @@ builder.Services.AddCacheServices(builder.Configuration);
 builder.Services.AddSignalRServices(builder.Configuration, builder.Environment);
 
 builder.Services.SetupAuth(authSettings);
+builder.Services.AddAuthorizationBuilder()
+    .SetFallbackPolicy(new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 builder.Services.AddRateLimitingServices();
 builder.Services.SetupCorsPolicy(builder.Configuration, builder.Environment.IsDevelopment());
 

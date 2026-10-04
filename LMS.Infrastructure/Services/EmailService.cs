@@ -15,6 +15,8 @@ public class EmailService(IOptions<EmailSettings> options, ILogger<EmailService>
     private readonly EmailSettings _settings = options.Value;
     private readonly ILogger<EmailService> _logger = logger;
 
+    private static string Html(string? value) => System.Net.WebUtility.HtmlEncode(value ?? string.Empty);
+
     public async Task SendExamGradeNotificationAsync(
         string toEmail,
         string studentName,
@@ -27,8 +29,8 @@ public class EmailService(IOptions<EmailSettings> options, ILogger<EmailService>
         var body = $"""
             <html><body style="font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:24px;">
               <h2 style="color:#4f46e5;">Your Exam Result Has Been Announced</h2>
-              <p>Hello, <strong>{studentName}</strong>!</p>
-              <p>Your grade for the <strong>{examTitle}</strong> exam is as follows:</p>
+              <p>Hello, <strong>{Html(studentName)}</strong>!</p>
+              <p>Your grade for the <strong>{Html(examTitle)}</strong> exam is as follows:</p>
               <table style="border-collapse:collapse;width:100%;margin:16px 0;">
                 <tr>
                   <td style="padding:10px;border:1px solid #e5e7eb;font-weight:bold;">Grade</td>
@@ -41,7 +43,7 @@ public class EmailService(IOptions<EmailSettings> options, ILogger<EmailService>
                 {(string.IsNullOrWhiteSpace(teacherNote) ? "" : $"""
                 <tr>
                   <td style="padding:10px;border:1px solid #e5e7eb;font-weight:bold;">Teacher Note</td>
-                  <td style="padding:10px;border:1px solid #e5e7eb;">{teacherNote}</td>
+                  <td style="padding:10px;border:1px solid #e5e7eb;">{Html(teacherNote)}</td>
                 </tr>
                 """)}
               </table>
@@ -76,7 +78,7 @@ public class EmailService(IOptions<EmailSettings> options, ILogger<EmailService>
         var body = $"""
             <html><body style="font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:24px;">
               <h2 style="color:#f59e0b;">Payment Reminder</h2>
-              <p>Hello, <strong>{studentName}</strong>!</p>
+              <p>Hello, <strong>{Html(studentName)}</strong>!</p>
               <p>The following payment is coming up:</p>
               <table style="border-collapse:collapse;width:100%;margin:16px 0;">
                 <tr>
@@ -114,7 +116,7 @@ public class EmailService(IOptions<EmailSettings> options, ILogger<EmailService>
         var body = $"""
             <html><body style="font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:24px;">
               <h2 style="color:#dc2626;">Overdue Payment Notice</h2>
-              <p>Hello, <strong>{studentName}</strong>!</p>
+              <p>Hello, <strong>{Html(studentName)}</strong>!</p>
               <p>The following payment is overdue:</p>
               <table style="border-collapse:collapse;width:100%;margin:16px 0;">
                 <tr>
@@ -144,7 +146,7 @@ public class EmailService(IOptions<EmailSettings> options, ILogger<EmailService>
         var body = $"""
             <html><body style="font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:24px;">
               <h2 style="color:#dc2626;">Account Frozen</h2>
-              <p>Hello, <strong>{studentName}</strong>!</p>
+              <p>Hello, <strong>{Html(studentName)}</strong>!</p>
               <p>Your account has been <strong>frozen</strong> because a payment is more than {AppConstants.FreezeOverdueDays} days overdue.</p>
               <p>While frozen, you will not be able to sign in and your attendance cannot be recorded normally. Your account is unfrozen automatically once the overdue balance is paid.</p>
               <p>Please settle your outstanding balance or contact the office for assistance.</p>
@@ -186,7 +188,7 @@ public class EmailService(IOptions<EmailSettings> options, ILogger<EmailService>
         var body = $"""
             <html><body style="font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:24px;">
               <h2 style="color:#dc3545;">Anonymous Student Feedback</h2>
-              <p>Hello, <strong>{teacherName}</strong>!</p>
+              <p>Hello, <strong>{Html(teacherName)}</strong>!</p>
               <p>A student has left an anonymous review after one of your recent lessons:</p>
               <table style="border-collapse:collapse;width:100%;margin:16px 0;">
                 <tr>

@@ -217,6 +217,46 @@ namespace LMS.Infrastructure.Migrations
                     b.ToTable("Faculties", (string)null);
                 });
 
+            modelBuilder.Entity("LMS.Domain.Entities.GradeAudit", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ChangedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("Created")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("NewValue")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("OldValue")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TargetId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StudentId", "Created");
+
+                    b.ToTable("GradeAudits", (string)null);
+                });
+
             modelBuilder.Entity("LMS.Domain.Entities.GraduationSnapshot", b =>
                 {
                     b.Property<Guid>("Id")
@@ -928,6 +968,9 @@ namespace LMS.Infrastructure.Migrations
 
                     b.Property<DateTime>("Expires")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("PreviousRefreshTokenId")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid>("RefreshTokenId")
                         .HasColumnType("uuid");

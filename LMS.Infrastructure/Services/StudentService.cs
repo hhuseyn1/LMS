@@ -17,9 +17,11 @@ public class StudentService(
     ApplicationDbContext context,
     IPasswordService passwordService,
     IAccessService accessService,
+    IUserService userService,
     ILogger<StudentService> logger) : IStudentService
 {
     private readonly IAccessService _accessService = accessService;
+    private readonly IUserService _users = userService;
     private readonly ApplicationDbContext _context = context;
     private readonly IPasswordService _passwordService = passwordService;
     private readonly ILogger<StudentService> _logger = logger;
@@ -110,23 +112,30 @@ public class StudentService(
 
     public async Task CreateStudentAsync(CreateStudentRequest request, Guid createdById)
     {
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        await _context.Database.AcquireEmailLockAsync(request.Email!);
+        await _context.Database.AcquireScheduleLocksAsync(groupId: request.GroupId ?? Guid.Empty);
+
         var group = await _context.Groups
             .Include(g => g.Faculty)
             .FirstOrDefaultAsync(g => g.Id == request.GroupId);
 
         if (group is not null)
+        {
             await EnsureGroupHasCapacityAsync(group.Id, group.MaxStudent);
+        }
         else
+        {
             group = await ResolveTargetGroupForNewStudentAsync(request.GroupId);
+            await _context.Database.AcquireScheduleLocksAsync(groupId: group.Id);
+        }
 
         if (group.Faculty?.BasePrice == null)
             throw new ParameterValidationException("GroupId",
                 "The faculty for this group does not have a base price configured. Please set it in Faculty settings.");
 
-        var existing = await _context.Users
-            .IgnoreQueryFilters()
+        var existing = await _context.WithEmail(request.Email!)
             .AsNoTracking()
-            .Where(user => user.Email == request.Email)
             .Select(user => new { user.IsDeleted, user.Role })
             .FirstOrDefaultAsync();
 
@@ -195,6 +204,7 @@ public class StudentService(
         });
 
         await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
     }
 
     private static string BuildInstallmentLabel(int num, int total, int intervalMonths)
@@ -269,6 +279,7 @@ public class StudentService(
         student.IsDeleted = true;
         student.DeletedAt = DateTime.UtcNow;
         await _context.SaveChangesAsync();
+        await _users.DeleteUserSessionsAsync(studentId);
     }
 
     public async Task ReactivateStudentAsync(string email)
@@ -288,6 +299,9 @@ public class StudentService(
 
     public async Task AssignStudentToGroupAsync(Guid studentId, Guid groupId)
     {
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        await _context.Database.AcquireScheduleLocksAsync(groupId: groupId);
+
         var student = await _context.Students.FirstOrDefaultAsync(student => student.Id == studentId)
             ?? throw new StudentNotFoundException(studentId);
 
@@ -299,6 +313,7 @@ public class StudentService(
         student.GroupId = groupId;
         await RecordGroupChangeAsync(studentId, groupId);
         await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
     }
 
     private async Task EnsureGroupHasCapacityAsync(Guid groupId, int maxStudent, Guid? excludeStudentId = null)
@@ -315,10 +330,16 @@ public class StudentService(
         var student = await _context.Students.FirstOrDefaultAsync(student => student.Id == studentId)
             ?? throw new StudentNotFoundException(studentId);
 
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        await _context.Database.AcquireScheduleLocksAsync(groupId: Guid.Empty);
+
         var defaultGroup = await EnsureDefaultGroupWithCapacityAsync();
+        await _context.Database.AcquireScheduleLocksAsync(groupId: defaultGroup.Id);
+
         student.GroupId = defaultGroup.Id;
         await RecordGroupChangeAsync(studentId, defaultGroup.Id);
         await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
     }
 
     private async Task RecordGroupChangeAsync(Guid studentId, Guid? newGroupId)
@@ -431,6 +452,31 @@ public class StudentService(
             ?? throw new GraduationSnapshotNotFoundException(studentId);
 
         return snapshot;
+    }
+
+    public async Task<GradeAuditModel[]> GetGradeHistoryAsync(Guid studentId)
+    {
+        if (!await _context.Students.AnyAsync(student => student.Id == studentId))
+            throw new StudentNotFoundException(studentId);
+
+        var rows = await _context.GradeAudits
+            .AsNoTracking()
+            .Where(audit => audit.StudentId == studentId)
+            .OrderByDescending(audit => audit.Created)
+            .Take(500)
+            .ToArrayAsync();
+
+        return rows.Select(audit => new GradeAuditModel
+        {
+            Id = audit.Id,
+            Kind = audit.Kind,
+            TargetId = audit.TargetId,
+            ChangedById = audit.ChangedById,
+            OldValue = audit.OldValue,
+            NewValue = audit.NewValue,
+            Reason = audit.Reason,
+            Created = BakuTimeConverter.ToBaku(audit.Created)
+        }).ToArray();
     }
 
     public async Task<StudentRankingModel[]> GetGroupRankingForCallerAsync(Guid groupId, Guid callerId, Roles callerRole)
@@ -674,7 +720,8 @@ public class StudentService(
             .ToDictionaryAsync(x => x.StudentId, x => x);
 
         var examPoints = await _context.ExamSubmissions
-            .Where(e => studentIds.Contains(e.StudentId) && e.Grade != null)
+            .Where(e => studentIds.Contains(e.StudentId))
+            .CountedForPoints(_context)
             .GroupBy(e => e.StudentId)
             .Select(g => new { StudentId = g.Key, Sum = g.Sum(x => x.Grade!.Value), Count = g.Count() })
             .ToDictionaryAsync(x => x.StudentId, x => x);
@@ -772,7 +819,8 @@ public class StudentService(
             .ToListAsync();
 
         var exams = await _context.ExamSubmissions
-            .Where(e => studentIds.Contains(e.StudentId) && e.Grade != null)
+            .Where(e => studentIds.Contains(e.StudentId))
+            .CountedForPoints(_context)
             .GroupBy(e => e.StudentId)
             .Select(g => new { StudentId = g.Key, Sum = g.Sum(x => x.Grade!.Value), Count = g.Count() })
             .ToListAsync();
@@ -816,7 +864,8 @@ public class StudentService(
             .ToListAsync();
 
         var examEvents = await _context.ExamSubmissions
-            .Where(e => e.StudentId == studentId && e.Grade != null)
+            .Where(e => e.StudentId == studentId)
+            .CountedForPoints(_context)
             .Select(e => new PointsHistoryItemModel
             {
                 Source = "Exam",

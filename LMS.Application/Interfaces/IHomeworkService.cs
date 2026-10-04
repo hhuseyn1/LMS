@@ -18,7 +18,7 @@ public interface IHomeworkService
     Task<Guid> SubmitHomeworkAsync(Guid studentId, Guid homeworkId, SubmitHomeworkRequest request);
     Task GradeSubmissionAsync(Guid submissionId, GradeSubmissionRequest request, Guid teacherId);
     Task RejectSubmissionAsync(Guid submissionId, RejectSubmissionRequest request, Guid teacherId);
-    Task DeleteSubmissionAsync(Guid submissionId);
+    Task DeleteSubmissionAsync(Guid submissionId, Guid callerId);
     Task<(Stream FileStream, string FileName)> DownloadHomeworkFileAsync(Guid homeworkId, Guid userId, Roles role);
     Task<(Stream FileStream, string FileName)> DownloadSubmissionFileAsync(Guid submissionId, Guid userId, Roles role);
     Task<(Stream FileStream, string FileName)> DownloadMySubmissionFileAsync(Guid studentId, Guid homeworkId);

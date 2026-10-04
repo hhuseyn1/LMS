@@ -6,6 +6,7 @@ using LMS.Domain.Exceptions;
 using LMS.Domain.Models.Requests;
 using LMS.Domain.Models.Responses;
 using LMS.Infrastructure.Context;
+using LMS.Infrastructure.Extensions;
 using LMS.Infrastructure.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
@@ -82,6 +83,9 @@ public class AuthenticationService(
 
     public async Task<TokenResponse> RegisterAdminAsync(RegisterAdminRequest request)
     {
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        await _context.Database.AcquireEmailLockAsync(request.Email);
+
         await ValidateRegisterRequestAsync(request);
 
         var hashedPassword = _passwordService.HashPassword(request.Password);
@@ -89,6 +93,7 @@ public class AuthenticationService(
 
         _context.Admins.Add(newAdmin);
         await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
 
         return await CreateNewSessionAsync(newAdmin);
     }
@@ -164,16 +169,24 @@ public class AuthenticationService(
         if (!Guid.TryParse(sidClaim, out var sessionId))
             throw new UnauthorizedAccessException();
 
-        var session = await _context.Sessions
-            .FirstOrDefaultAsync(session => session.Id == sessionId);
-
-        if (session is null || session.Expires < DateTime.UtcNow)
+        var refreshJti = refreshPrincipal.FindFirst(JwtRegisteredClaimNames.Jti)?.Value;
+        if (!Guid.TryParse(refreshJti, out var refreshTokenId))
             throw new UnauthorizedAccessException();
 
-        var refreshJti = refreshPrincipal.FindFirst(JwtRegisteredClaimNames.Jti)?.Value;
-        if (!Guid.TryParse(refreshJti, out var refreshTokenId) ||
-            refreshTokenId != session.RefreshTokenId)
+        var now = DateTime.UtcNow;
+
+        var session = await _context.Sessions
+            .AsNoTracking()
+            .Include(session => session.User)
+            .FirstOrDefaultAsync(session => session.Id == sessionId);
+
+        if (session is null || session.Expires < now)
+            throw new UnauthorizedAccessException();
+
+        // A session cannot be extended forever by refreshing.
+        if (session.Created.AddDays(AppConstants.SessionMaxAgeDays) < now)
         {
+            await RevokeSessionAsync(sessionId);
             throw new UnauthorizedAccessException();
         }
 
@@ -186,15 +199,90 @@ public class AuthenticationService(
         if (user is Student { IsFrozen: true })
             throw new AccountFrozenException();
 
-        session.AccessTokenId = Guid.NewGuid();
-        session.RefreshTokenId = Guid.NewGuid();
-        session.Refreshed = DateTime.UtcNow;
+        if (refreshTokenId == session.RefreshTokenId)
+        {
+            var newExpires = Min(now.AddDays(_settings.RefreshTokenExpiresInDays), session.Created.AddDays(AppConstants.SessionMaxAgeDays));
 
-        session.Expires = DateTime.UtcNow.AddDays(_settings.RefreshTokenExpiresInDays);
+            // Conditional on the presented token still being current, so two parallel refreshes cannot both rotate it.
+            var rotated = await _context.Sessions
+                .Where(candidate => candidate.Id == sessionId && candidate.RefreshTokenId == refreshTokenId)
+                .ExecuteUpdateAsync(set => set
+                    .SetProperty(candidate => candidate.AccessTokenId, Guid.NewGuid())
+                    .SetProperty(candidate => candidate.PreviousRefreshTokenId, refreshTokenId)
+                    .SetProperty(candidate => candidate.RefreshTokenId, Guid.NewGuid())
+                    .SetProperty(candidate => candidate.Refreshed, now)
+                    .SetProperty(candidate => candidate.Expires, newExpires));
 
-        await _context.SaveChangesAsync();
+            if (rotated == 0)
+                return await RefreshAfterConcurrentRotationAsync(user, sessionId, refreshTokenId, now);
+        }
+        else
+        {
+            return await RefreshAfterConcurrentRotationAsync(user, sessionId, refreshTokenId, now);
+        }
+
+        var current = await _context.Sessions.AsNoTracking().FirstAsync(candidate => candidate.Id == sessionId);
+
+        return CreateSessionTokens(user, current);
+    }
+
+    /// <remarks>
+    /// The presented refresh token is not the current one. If it was the previous one and was rotated moments ago,
+    /// this is a parallel refresh (for example two browser tabs) and gets the current tokens. Otherwise an old token
+    /// is being replayed, so the whole session is revoked.
+    /// </remarks>
+    private async Task<TokenResponse> RefreshAfterConcurrentRotationAsync(User user, Guid sessionId, Guid presentedTokenId, DateTime now)
+    {
+        var session = await _context.Sessions.AsNoTracking().FirstOrDefaultAsync(candidate => candidate.Id == sessionId)
+            ?? throw new UnauthorizedAccessException();
+
+        var isRecentPrevious = session.PreviousRefreshTokenId == presentedTokenId
+            && session.Refreshed.HasValue
+            && now - session.Refreshed.Value <= AppConstants.RefreshReuseGrace;
+
+        if (!isRecentPrevious)
+        {
+            await RevokeSessionAsync(sessionId);
+            throw new UnauthorizedAccessException();
+        }
 
         return CreateSessionTokens(user, session);
+    }
+
+    private async Task RevokeSessionAsync(Guid sessionId)
+    {
+        await _context.Sessions.Where(session => session.Id == sessionId).ExecuteDeleteAsync();
+        await _cache.RemoveAsync(AppConstants.SessionCacheKey(sessionId));
+    }
+
+    private static DateTime Min(DateTime first, DateTime second) => first < second ? first : second;
+
+    public async Task ChangePasswordAsync(Guid userId, Guid currentSessionId, ChangePasswordRequest request)
+    {
+        var attemptsKey = $"password-change:{userId}";
+        if (await _attemptTracker.AddAsync(attemptsKey, 1, LockoutDuration) > MaxAttemptsPerAccountAndIp)
+            throw new TooManyRequestsException();
+
+        var user = await _context.Users.FirstOrDefaultAsync(user => user.Id == userId)
+            ?? throw new UserNotFoundException(userId);
+
+        if (!_passwordService.VerifyPassword(user.Password, request.CurrentPassword!))
+            throw new ParameterValidationException("CurrentPassword", "The current password is incorrect.");
+
+        user.Password = _passwordService.HashPassword(request.NewPassword!);
+        await _context.SaveChangesAsync();
+        await _attemptTracker.ResetAsync(attemptsKey);
+
+        // Sign out everywhere else; this session stays signed in.
+        var otherSessionIds = await _context.Sessions
+            .Where(session => session.UserId == userId && session.Id != currentSessionId)
+            .Select(session => session.Id)
+            .ToListAsync();
+
+        await _context.Sessions.Where(session => session.UserId == userId && session.Id != currentSessionId).ExecuteDeleteAsync();
+
+        foreach (var id in otherSessionIds)
+            await _cache.RemoveAsync(AppConstants.SessionCacheKey(id));
     }
 
     public async Task LogoutAllAsync(Guid userId)
@@ -212,7 +300,7 @@ public class AuthenticationService(
 
     private async Task ValidateRegisterRequestAsync(RegisterRequestBase request)
     {
-        var emailExists = await _context.Users.AnyAsync(user => user.Email == request.Email);
+        var emailExists = await _context.WithEmail(request.Email).AnyAsync();
 
         if (emailExists)
             throw new UserAlreadyExistsException(request.Email);

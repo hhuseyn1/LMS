@@ -53,7 +53,10 @@ public class MarketplaceService(
 
     public async Task UpdateItemAsync(Guid itemId, UpdateMarketItemRequest request)
     {
-        var item = await _context.MarketItems.FirstOrDefaultAsync(item => item.Id == itemId)
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+
+        // Lock the row so a concurrent purchase cannot be overwritten by this edit (and vice versa).
+        var item = await LockItemAsync(itemId)
             ?? throw new MarketItemNotFoundException(itemId);
 
         item.Name = request.Name!.Trim();
@@ -64,11 +67,14 @@ public class MarketplaceService(
         item.IsActive = request.IsActive;
 
         await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
     }
 
     public async Task DeleteItemAsync(Guid itemId)
     {
-        var item = await _context.MarketItems.FirstOrDefaultAsync(item => item.Id == itemId);
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+
+        var item = await LockItemAsync(itemId);
 
         if (item is null)
             return;
@@ -79,6 +85,7 @@ public class MarketplaceService(
 
         _context.MarketItems.Remove(item);
         await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
     }
 
     public async Task<string> UploadImageAsync(Stream content, string fileName)
@@ -93,11 +100,12 @@ public class MarketplaceService(
         var earned = await GetEarnedPointsAsync(studentId);
         var spent = await GetSpentCoinsAsync(studentId);
 
+        // The balance can go negative if grades are lowered after coins were spent.
         return new MarketBalanceModel
         {
             Earned = earned,
-            Spent = spent,
-            Balance = earned - spent,
+            Spent = (int)Math.Min(spent, int.MaxValue),
+            Balance = (int)Math.Clamp(earned - spent, int.MinValue, int.MaxValue),
         };
     }
 
@@ -116,11 +124,12 @@ public class MarketplaceService(
         await using var transaction = await _context.Database.BeginTransactionAsync();
         await _context.Database.AcquireStudentWalletLockAsync(studentId);
 
-        var item = await _context.MarketItems
-            .FirstOrDefaultAsync(item => item.Id == itemId && item.IsActive)
-            ?? throw new MarketItemNotFoundException(itemId);
+        var item = await LockItemAsync(itemId);
 
-        var balance = await GetEarnedPointsAsync(studentId) - await GetSpentCoinsAsync(studentId);
+        if (item is null || !item.IsActive)
+            throw new MarketItemNotFoundException(itemId);
+
+        var balance = (long)await GetEarnedPointsAsync(studentId) - await GetSpentCoinsAsync(studentId);
 
         if (balance < item.Price)
             throw new ParameterValidationException("itemId", "You don't have enough coins for this item.");
@@ -163,7 +172,8 @@ public class MarketplaceService(
         if (take == 0)
             return new Page<MarketOrderModel>();
 
-        var query = _context.MarketOrders.AsNoTracking();
+        // Orders of soft-deleted students must stay visible so they can still be fulfilled or cancelled.
+        var query = _context.MarketOrders.IgnoreQueryFilters().AsNoTracking();
 
         if (status.HasValue)
             query = query.Where(order => order.Status == status.Value);
@@ -229,7 +239,8 @@ public class MarketplaceService(
             .SumAsync(submission => submission.Point!.Value);
 
         var exams = await _context.ExamSubmissions
-            .Where(submission => submission.StudentId == studentId && submission.Grade != null)
+            .Where(submission => submission.StudentId == studentId)
+            .CountedForPoints(_context)
             .SumAsync(submission => submission.Grade!.Value);
 
         var lessons = await _context.LessonAttendances
@@ -239,12 +250,17 @@ public class MarketplaceService(
         return homework + exams + lessons;
     }
 
-    private async Task<int> GetSpentCoinsAsync(Guid studentId)
+    private async Task<long> GetSpentCoinsAsync(Guid studentId)
     {
         return await _context.MarketOrders
             .Where(order => order.StudentId == studentId && order.Status != MarketOrderStatus.Cancelled)
-            .SumAsync(order => order.Price);
+            .SumAsync(order => (long)order.Price);
     }
+
+    private Task<MarketItem?> LockItemAsync(Guid itemId) =>
+        _context.MarketItems
+            .FromSqlInterpolated($"SELECT * FROM \"MarketItems\" WHERE \"Id\" = {itemId} FOR UPDATE")
+            .FirstOrDefaultAsync();
 
     private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

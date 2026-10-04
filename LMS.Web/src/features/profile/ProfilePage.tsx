@@ -7,7 +7,9 @@ import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
 import { DescriptionList } from '@/components/ui/DescriptionList'
+import { Field } from '@/components/ui/Field'
 import { PageHeader } from '@/components/ui/PageHeader'
+import { PasswordInput } from '@/components/ui/PasswordInput'
 import { QueryBoundary } from '@/components/ui/QueryBoundary'
 import { Section } from '@/components/ui/Section'
 import { useToast } from '@/components/ui/Toast'
@@ -42,7 +44,10 @@ export default function ProfilePage() {
         {(profile) => (
           <div className="grid items-start gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
             <PhotoSection profile={profile} />
-            <DetailsSection profile={profile} />
+            <div className="space-y-6">
+              <DetailsSection profile={profile} />
+              <PasswordSection />
+            </div>
           </div>
         )}
       </QueryBoundary>
@@ -157,6 +162,55 @@ function DetailsSection({ profile }: { profile: UserProfile }) {
           </div>
         </form>
       </FormProvider>
+    </Section>
+  )
+}
+
+interface PasswordValues {
+  currentPassword: string
+  newPassword: string
+  confirmPassword: string
+}
+
+function PasswordSection() {
+  const { register, handleSubmit, reset, getValues, formState } = useForm<PasswordValues>({
+    defaultValues: { currentPassword: '', newPassword: '', confirmPassword: '' },
+  })
+  const { errors } = formState
+
+  const change = useAppMutation((values: PasswordValues) => authApi.changePassword({ currentPassword: values.currentPassword, newPassword: values.newPassword }), {
+    success: t('Password changed. Other devices were signed out.'),
+    onSuccess: () => reset(),
+  })
+
+  return (
+    <Section title={t('Password')} description={t('Use at least {{minPasswordLength}} characters with a letter and a number.', { minPasswordLength: LIMITS.minPasswordLength })}>
+      <form noValidate onSubmit={handleSubmit((values) => change.mutate(values))} className="space-y-4">
+        <Field label={t('Current password')} required error={errors.currentPassword?.message}>
+          <PasswordInput autoComplete="current-password" {...register('currentPassword', { required: t('Enter your current password.') })} />
+        </Field>
+        <Field label={t('New password')} required error={errors.newPassword?.message}>
+          <PasswordInput
+            autoComplete="new-password"
+            {...register('newPassword', {
+              required: t('Enter a new password.'),
+              minLength: { value: LIMITS.minPasswordLength, message: t('Use at least {{minPasswordLength}} characters.', { minPasswordLength: LIMITS.minPasswordLength }) },
+              validate: (value) => (/\p{L}/u.test(value) && /\d/.test(value)) || t('Include at least one letter and one number.'),
+            })}
+          />
+        </Field>
+        <Field label={t('Confirm new password')} required error={errors.confirmPassword?.message}>
+          <PasswordInput
+            autoComplete="new-password"
+            {...register('confirmPassword', { validate: (value) => value === getValues('newPassword') || t('The passwords do not match.') })}
+          />
+        </Field>
+        <div className="flex justify-end border-t border-line pt-4">
+          <Button type="submit" variant="primary" loading={change.isPending}>
+            {t('Change password')}
+          </Button>
+        </div>
+      </form>
     </Section>
   )
 }

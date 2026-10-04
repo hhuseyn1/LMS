@@ -11,7 +11,7 @@ export const LIMITS = {
   maxGroupCapacity: 100,
   maxPhotoBytes: 5 * 1024 * 1024,
   maxAttachmentBytes: 20 * 1024 * 1024,
-  minPasswordLength: 6,
+  minPasswordLength: 10,
   refreshWindowMinutes: 2,
   freezeOverdueDays: 10,
 } as const

@@ -151,6 +151,8 @@ public class ExamService(
         if (!inGroup)
             throw new ForbiddenException();
 
+        _context.RecordGradeChange(GradeAuditKind.Exam, submission.Id, submission.StudentId, teacherId, submission.Grade, request.Grade);
+
         submission.Grade = request.Grade;
         submission.TeacherNote = request.TeacherNote;
         submission.GradedByTeacherId = teacherId;
@@ -420,7 +422,7 @@ public class ExamService(
         await _accessService.EnsureGroupAccessAsync(exam.GroupId, userId, role);
     }
 
-    public async Task ResetExamSubmissionAsync(Guid submissionId, bool confirmDeleteAllAttempts)
+    public async Task ResetExamSubmissionAsync(Guid submissionId, bool confirmDeleteAllAttempts, Guid callerId)
     {
         var submission = await _context.ExamSubmissions
             .FirstOrDefaultAsync(s => s.Id == submissionId)
@@ -436,6 +438,7 @@ public class ExamService(
 
         foreach (var attempt in attempts)
         {
+            _context.RecordGradeChange(GradeAuditKind.Exam, attempt.Id, attempt.StudentId, callerId, attempt.Grade, null, "Attempts reset");
             if (!string.IsNullOrEmpty(attempt.FilePath))
                 _fileStorage.Delete(attempt.FilePath);
         }

@@ -11,6 +11,7 @@ public static class AdvisoryLockExtensions
     private const int GroupLockClass = 3;
     private const int StudentWalletLockClass = 4;
     private const int StudentScheduleLockClass = 5;
+    private const int EmailLockClass = 6;
 
     public static async Task AcquireScheduleLocksAsync(
         this DatabaseFacade database,
@@ -51,5 +52,16 @@ public static class AdvisoryLockExtensions
         var key = studentId.ToString();
         await database.ExecuteSqlInterpolatedAsync(
             $"SELECT pg_advisory_xact_lock({StudentScheduleLockClass}, hashtext({key}))");
+    }
+
+    /// <summary>
+    /// Emails are unique across students, teachers, managers and admins, but each role has its own table,
+    /// so the check-then-insert is serialised per address.
+    /// </summary>
+    public static async Task AcquireEmailLockAsync(this DatabaseFacade database, string email)
+    {
+        var key = email.Trim().ToLowerInvariant();
+        await database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock({EmailLockClass}, hashtext({key}))");
     }
 }

@@ -33,6 +33,7 @@ export const authApi = {
     return http.post('/Self/Profile/Photo:Upload', { form })
   },
   removePhoto: () => http.delete('/Self/Profile/Photo:Remove'),
+  changePassword: (body: { currentPassword: string; newPassword: string }) => http.post('/Self/Password:Change', { body }),
 
   resetPassword: (userId: string, newPassword: string) =>
     http.post(`/${userId}:Reset-password`, { body: { newPassword } }),

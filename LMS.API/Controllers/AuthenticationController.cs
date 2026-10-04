@@ -14,6 +14,7 @@ public class AuthenticationController(IAuthenticationService authenticationServi
     private readonly IAuthenticationService _authenticationService = authenticationService;
 
     [HttpPost("Login")]
+    [AllowAnonymous]
     [EnableRateLimiting(RateLimitPolicies.Login)]
     public async Task<TokenResponse> LoginAsync(LoginRequest request)
     {
@@ -32,6 +33,14 @@ public class AuthenticationController(IAuthenticationService authenticationServi
     public async Task ResetPasswordAsync(Guid userId, [FromBody] ResetPasswordRequest request)
     {
         await _authenticationService.ResetPasswordAsync(userId, request, GetUserId());
+    }
+
+    [HttpPost("Self/Password:Change")]
+    [Authorize]
+    [EnableRateLimiting(RateLimitPolicies.Login)]
+    public async Task ChangePasswordAsync([FromBody] ChangePasswordRequest request)
+    {
+        await _authenticationService.ChangePasswordAsync(GetUserId(), GetSessionId(), request);
     }
 
     [HttpPost("Refresh")]

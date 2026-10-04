@@ -80,11 +80,10 @@ public class TeacherService(
 
     public async Task CreateTeacherAsync(CreateTeacherRequest request)
     {
-        var emailExists = await _context.Users
-            .AsNoTracking()
-            .AnyAsync(user => user.Email == request.Email);
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        await _context.Database.AcquireEmailLockAsync(request.Email!);
 
-        if (emailExists)
+        if (await _context.WithEmail(request.Email!).AnyAsync())
             throw new TeacherAlreadyExistsException(request.Email!);
 
         string hashedPassword = _passwordService.HashPassword(request.Password!);
@@ -96,6 +95,7 @@ public class TeacherService(
 
         _context.Teachers.Add(newTeacher);
         await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
     }
 
     public async Task UpdateTeacherAsync(Guid teacherId, UpdateTeacherRequest request)

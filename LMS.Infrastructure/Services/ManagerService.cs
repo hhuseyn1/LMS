@@ -57,11 +57,10 @@ public class ManagerService(
 
     public async Task CreateManagerAsync(CreateManagerRequest request)
     {
-        var emailExists = await _context.Users
-            .AsNoTracking()
-            .AnyAsync(user => user.Email == request.Email);
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        await _context.Database.AcquireEmailLockAsync(request.Email!);
 
-        if (emailExists)
+        if (await _context.WithEmail(request.Email!).AnyAsync())
             throw new ManagerAlreadyExistsException(request.Email!);
 
         var hashedPassword = _passwordService.HashPassword(request.Password!);
@@ -73,6 +72,7 @@ public class ManagerService(
 
         _context.Managers.Add(newManager);
         await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
     }
 
     public async Task UpdateManagerAsync(Guid managerId, UpdateManagerRequest request)

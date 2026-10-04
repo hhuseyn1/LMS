@@ -14,6 +14,7 @@ public class Session : BaseEntity
 
     public Guid AccessTokenId { get; set; }
     public Guid RefreshTokenId { get; set; }
+    public Guid? PreviousRefreshTokenId { get; set; }
     public DateTime? Refreshed { get; set; }
     public DateTime Expires { get; set; }
 }

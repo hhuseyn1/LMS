@@ -13,7 +13,7 @@ public class TeachersController(ITeacherService teacherService) : BaseApiControl
     private readonly ITeacherService _teacherService = teacherService;
 
     [HttpGet]
-    [Authorize(Roles = "Admin,Manager,Teacher")]
+    [Authorize(Roles = "Admin,Manager")]
     public async Task<Page<TeacherModel>> GetAllTeachersAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false)
     {
         return await _teacherService.GetTeachersAsync(skip, take, filterBy, filterValue, orderBy, isDescending);

@@ -1143,5 +1143,13 @@
  "will be removed from the shop. Items that already have orders can only be hidden.": "mağazadan silinəcək. Sifarişi olan məhsulları yalnız gizlətmək olar.",
  "will cost {{price}} coins.": "{{price}} koin başa gələcək.",
  "will get {{price}} coins back for {{item}}.": "{{item}} üçün {{price}} koin geri alacaq.",
- "{{count}} left": "{{count}} qalıb"
+ "{{count}} left": "{{count}} qalıb",
+ "Change password": "Şifrəni dəyiş",
+ "Confirm new password": "Yeni şifrəni təsdiqləyin",
+ "Current password": "Cari şifrə",
+ "Enter your current password.": "Cari şifrənizi daxil edin.",
+ "Include at least one letter and one number.": "Ən azı bir hərf və bir rəqəm daxil edin.",
+ "Password changed. Other devices were signed out.": "Şifrə dəyişdirildi. Digər cihazlardan çıxış edildi.",
+ "The passwords do not match.": "Şifrələr uyğun gəlmir.",
+ "Use at least {{minPasswordLength}} characters with a letter and a number.": "Ən azı {{minPasswordLength}} simvol, hərf və rəqəm istifadə edin."
 }

@@ -57,7 +57,7 @@ export function suggestEmail(name?: string, surname?: string, patronymic?: strin
   return parts.length ? `${parts.join('.')}@lms.edu` : ''
 }
 
-export function generatePassword(length = 10): string {
+export function generatePassword(length = 14): string {
   const lower = 'abcdefghijkmnpqrstuvwxyz'
   const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ'
   const digits = '23456789'
