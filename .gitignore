@@ -484,3 +484,5 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+# Public frontend settings (no secrets) must be tracked so CI builds see them
+!LMS.Web/.env.Production

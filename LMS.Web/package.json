@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -p . --noEmit && vite build",
+    "build": "tsc -p . --noEmit && vite build --mode Production",
     "preview": "vite preview",
     "typecheck": "tsc -p . --noEmit"
   },

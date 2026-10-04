@@ -5,7 +5,7 @@ React + TypeScript + Vite + Tailwind frontend for the LMS API. Deployed to S3/Cl
     npm install
     npm run dev        # http://localhost:5173, API from .env.development
     npm run typecheck
-    npm run build      # outputs dist/, API from .env.production
+    npm run build      # outputs dist/, API from .env.Production
 
 `VITE_API_BASE_URL` selects the API. Docker: `docker build -t lms-web .` (nginx with SPA fallback).
 
