@@ -38,7 +38,7 @@ public class PaymentsController(IPaymentService paymentService, ILogger<Payments
     [HttpDelete("Schedules/{scheduleId:guid}")]
     [Authorize(Roles = "Admin,Manager")]
     public async Task DeleteScheduleAsync(Guid scheduleId)
-        => await _paymentService.DeleteScheduleAsync(scheduleId);
+        => await _paymentService.DeleteScheduleAsync(scheduleId, GetUserId());
 
     [HttpPost("Installments/{installmentId:guid}/Checkout")]
     [Authorize(Roles = "Student")]

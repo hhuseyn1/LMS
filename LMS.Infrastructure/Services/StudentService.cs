@@ -155,14 +155,14 @@ public class StudentService(
         var discountedTotal = basePrice * (1m - plan.DiscountPercentage / 100m);
         var startDate = DateOnly.FromDateTime(DateTime.UtcNow);
         var count = (int)Math.Ceiling((double)plan.TotalDurationMonths / plan.IntervalMonths);
-        var installmentAmount = Math.Round(discountedTotal / count, 2);
+        var installmentAmounts = InstallmentMath.Split(discountedTotal, count);
 
         var installments = Enumerable.Range(0, count)
             .Select(i => new PaymentInstallment
             {
                 Id = Guid.NewGuid(),
                 DueDate = startDate.AddMonths(i * plan.IntervalMonths),
-                Amount = installmentAmount,
+                Amount = installmentAmounts[i],
                 Label = BuildInstallmentLabel(i + 1, count, plan.IntervalMonths),
                 Created = DateTime.UtcNow
             })
