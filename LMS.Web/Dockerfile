@@ -9,5 +9,6 @@ RUN npm run build
 
 FROM nginx:alpine AS runtime
 COPY nginx.conf /etc/nginx/nginx.conf
+COPY security-headers.conf /etc/nginx/security-headers.conf
 COPY --from=build /src/dist /usr/share/nginx/html
 ENTRYPOINT ["nginx", "-g", "daemon off;"]

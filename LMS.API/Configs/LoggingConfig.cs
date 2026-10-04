@@ -16,6 +16,10 @@ public static class LoggingConfig
             throw new MissingSettingException(nameof(appSettings.ElasticsearchBaseAddress));
 
         Log.Logger = new LoggerConfiguration()
+            .MinimumLevel.Information()
+            .MinimumLevel.Override("Microsoft", Serilog.Events.LogEventLevel.Warning)
+            .MinimumLevel.Override("System", Serilog.Events.LogEventLevel.Warning)
+            .Enrich.FromLogContext()
             .WriteTo.Console()
             .WriteTo.Elasticsearch([new Uri(appSettings.ElasticsearchBaseAddress)],
                 options => options.DataStream = new DataStreamName("logs", builder.Environment.ApplicationName,

@@ -12,6 +12,7 @@ using LMS.Infrastructure.Services;
 using LMS.Infrastructure.Settings;
 using Microsoft.EntityFrameworkCore;
 using Newtonsoft.Json.Serialization;
+using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -51,7 +52,7 @@ builder.Services.AddFluentValidationAutoValidation();
 builder.Services.AddHostedService<PaymentReminderBackgroundService>();
 builder.Services.AddTransient<GlobalExceptionHandlingMiddleware>();
 
-builder.Services.SetupForwardedHeaders();
+builder.Services.SetupForwardedHeaders(builder.Configuration);
 builder.Services.AddDatabase(builder.Configuration);
 builder.Services.AddCacheServices(builder.Configuration);
 builder.Services.AddSignalRServices(builder.Configuration, builder.Environment);
@@ -74,6 +75,11 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseSecurityHeaders();
+
+// Logs method and path only: query strings can carry SignalR access tokens.
+app.UseSerilogRequestLogging(options =>
+    options.MessageTemplate = "HTTP {RequestMethod} {RequestPath} responded {StatusCode} in {Elapsed:0.0000} ms");
+
 app.UseUploadsProtection();
 app.UseStaticFiles();
 app.EnableCorsPolicy();
