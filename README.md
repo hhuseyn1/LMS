@@ -13,7 +13,7 @@
   <a href="https://github.com/luxpeu1/LMS/actions/workflows/deploy-frontend.yml">
     <img src="https://img.shields.io/github/actions/workflow/status/luxpeu1/LMS/deploy-frontend.yml?style=flat-square&label=frontend%20deploy" alt="Frontend deploy">
   </a>
-  <a href="https://github.com/hhuseyn1/LMS/commits/master">
+  <a href="https://github.com/luxpeu1/LMS/commits/master">
     <img src="https://img.shields.io/github/last-commit/luxpeu1/LMS?style=flat-square" alt="Last commit">
   </a>
   <a href="./LICENSE">
