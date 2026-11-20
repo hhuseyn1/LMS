@@ -10,9 +10,9 @@ public class CreateStudentRequestValidator : AbstractValidator<CreateStudentRequ
 {
     public CreateStudentRequestValidator()
     {
-        RuleFor(request => request.Name).NotEmpty();
-        RuleFor(request => request.Surname).NotEmpty();
-        RuleFor(request => request.Email).NotEmpty().EmailAddress();
+        RuleFor(request => request.Name).NotEmpty().MaximumLength(FieldLimits.PersonName);
+        RuleFor(request => request.Surname).NotEmpty().MaximumLength(FieldLimits.PersonName);
+        RuleFor(request => request.Email).NotEmpty().MaximumLength(FieldLimits.Email).EmailAddress();
         RuleFor(request => request.Password!).StrongPassword();
 
         RuleFor(request => request.PhoneNumber!)

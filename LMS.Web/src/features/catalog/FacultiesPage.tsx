@@ -24,6 +24,8 @@ import { formatDate } from '@/lib/dates'
 import { formatMoney } from '@/lib/format'
 import type { Faculty } from '@/types/models'
 import { t } from '@/i18n'
+import { NumberInput } from '@/components/ui/NumberInput'
+import { MAX_LENGTH, MAX_MONEY, numberRule, parseNumber, requiredText } from '@/lib/validation'
 
 export default function FacultiesPage() {
   const confirm = useConfirm()
@@ -134,7 +136,7 @@ function FacultyDialog({ target, onClose }: { target: Faculty | 'new' | null; on
   const save = useAppMutation(
     (values: FacultyValues) =>
       faculty
-        ? facultiesApi.update(faculty.id, { name: values.name.trim(), basePrice: values.basePrice ? Number(values.basePrice) : null })
+        ? facultiesApi.update(faculty.id, { name: values.name.trim(), basePrice: parseNumber(values.basePrice, 2) })
         : facultiesApi.create(values.name.trim()),
     { success: faculty ? t('Faculty updated.') : t('Faculty created.'), invalidate: [['faculties']], onSuccess: onClose },
   )
@@ -144,11 +146,11 @@ function FacultyDialog({ target, onClose }: { target: Faculty | 'new' | null; on
       <DialogForm onSubmit={handleSubmit((values) => save.mutate(values))}>
         <DialogBody className="space-y-4">
           <Field label={t('Name')} required error={formState.errors.name?.message}>
-            <Input autoFocus autoComplete="off" {...register('name', { validate: (value) => value.trim().length > 0 || t('Enter a name.') })} />
+            <Input autoFocus autoComplete="off" maxLength={MAX_LENGTH.catalogName} {...register('name', { validate: requiredText(t('Enter a name.')) })} />
           </Field>
           {faculty ? (
             <Field label={t('Base price (AZN)')} hint={t('Used as the default course price when creating payment schedules.')} error={formState.errors.basePrice?.message}>
-              <Input type="number" min={0} step="0.01" inputMode="decimal" placeholder={t('e.g. 4000')} {...register('basePrice', { min: { value: 0, message: t('The price can’t be negative.') } })} />
+              <NumberInput decimals={2} placeholder={t('e.g. 4000')} {...register('basePrice', { validate: numberRule({ decimals: 2, min: 0.01, max: MAX_MONEY, rangeMessage: t('Enter a price from 0.01 to {{max}}.', { max: MAX_MONEY }) }) })} />
             </Field>
           ) : (
             <p className="text-[13px] text-ink-3">{t('Set the base price after creating the faculty.')}</p>

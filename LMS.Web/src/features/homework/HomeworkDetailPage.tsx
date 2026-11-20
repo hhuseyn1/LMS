@@ -10,7 +10,7 @@ import { DescriptionList } from '@/components/ui/DescriptionList'
 import { Dialog, DialogBody, DialogFooter, DialogForm } from '@/components/ui/Dialog'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Field } from '@/components/ui/Field'
-import { Input, Select, Textarea } from '@/components/ui/controls'
+import { Select, Textarea } from '@/components/ui/controls'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { QueryBoundary } from '@/components/ui/QueryBoundary'
 import { Section } from '@/components/ui/Section'
@@ -22,6 +22,8 @@ import { Role, SubmissionStatus } from '@/types/enums'
 import type { HomeworkSubmission } from '@/types/models'
 import { SubmissionStatusBadge } from './status'
 import { t } from '@/i18n'
+import { NumberInput } from '@/components/ui/NumberInput'
+import { MAX_LENGTH, parseNumber } from '@/lib/validation'
 
 export default function HomeworkDetailPage() {
   const { homeworkId = '' } = useParams()
@@ -174,10 +176,10 @@ function GradeDialog({ submission, onClose }: { submission: HomeworkSubmission |
     }
   }, [submission])
 
-  const value = Number(point)
-  const invalid = !Number.isInteger(value) || value < LIMITS.minMark || value > LIMITS.maxMark
+  const value = parseNumber(point)
+  const invalid = value === null || Number.isNaN(value) || value < LIMITS.minMark || value > LIMITS.maxMark
 
-  const grade = useAppMutation(() => homeworkApi.grade(submission!.id, value, note.trim() || null), {
+  const grade = useAppMutation(() => homeworkApi.grade(submission!.id, value as number, note.trim() || null), {
     success: t('Grade saved.'),
     invalidate: [['homework'], ['watchlist'], ['scoreboard']],
     onSuccess: onClose,
@@ -194,10 +196,10 @@ function GradeDialog({ submission, onClose }: { submission: HomeworkSubmission |
       >
         <DialogBody className="space-y-4">
           <Field label={t('Grade ({{minMark}}–{{maxMark}})', { minMark: LIMITS.minMark, maxMark: LIMITS.maxMark })} required error={touched && invalid ? t('Enter a whole number from {{minMark}} to {{maxMark}}.', { minMark: LIMITS.minMark, maxMark: LIMITS.maxMark }) : undefined}>
-            <Input type="number" inputMode="numeric" min={LIMITS.minMark} max={LIMITS.maxMark} autoFocus value={point} onChange={(event) => setPoint(event.target.value)} />
+            <NumberInput maxLength={2} autoFocus value={point} onChange={(event) => setPoint(event.target.value)} />
           </Field>
           <Field label={t('Note to the student')} hint={t('Optional.')}>
-            <Textarea rows={3} maxLength={2000} value={note} onChange={(event) => setNote(event.target.value)} />
+            <Textarea rows={3} maxLength={MAX_LENGTH.teacherNote} value={note} onChange={(event) => setNote(event.target.value)} />
           </Field>
         </DialogBody>
         <DialogFooter>
@@ -232,7 +234,7 @@ function RejectDialog({ submission, onClose }: { submission: HomeworkSubmission 
       >
         <DialogBody>
           <Field label={t('Reason')} hint={t('Optional. The student sees this and can submit again.')}>
-            <Textarea rows={3} maxLength={2000} autoFocus value={reason} onChange={(event) => setReason(event.target.value)} placeholder={t('What needs to change?')} />
+            <Textarea rows={3} maxLength={MAX_LENGTH.rejectionReason} autoFocus value={reason} onChange={(event) => setReason(event.target.value)} placeholder={t('What needs to change?')} />
           </Field>
         </DialogBody>
         <DialogFooter>

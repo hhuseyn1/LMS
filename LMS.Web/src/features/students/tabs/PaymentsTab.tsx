@@ -20,6 +20,8 @@ import { addDays, formatDate, today } from '@/lib/dates'
 import { formatMoney } from '@/lib/format'
 import { InstallmentBadge, orderedInstallments, summarize } from '../../payments/shared'
 import { t } from '@/i18n'
+import { NumberInput } from '@/components/ui/NumberInput'
+import { MAX_LENGTH, MAX_MONEY, numberRule, parseNumber, requiredText } from '@/lib/validation'
 
 export function PaymentsTab({ student, isAdmin }: { student: Student; isAdmin: boolean }) {
   const [planOpen, setPlanOpen] = useState(false)
@@ -166,6 +168,12 @@ function installmentLabel(index: number, total: number, interval: number): strin
   return `${unit} ${index}/${total}`
 }
 
+/** The number typed into a field, or null while it's empty or not a valid number yet. */
+function numberOrNull(raw: string, decimals = 0): number | null {
+  const value = parseNumber(raw, decimals)
+  return value === null || Number.isNaN(value) ? null : value
+}
+
 /** Mirrors the server's schedule maths so the preview matches what will be created. */
 export function previewSchedule(plan: PaymentPlanType | undefined, basePrice: number | null, startDate: string, durationOverride: number | null, extraDiscount: number | null) {
   if (!plan || !basePrice || basePrice <= 0) return null
@@ -197,20 +205,20 @@ function PlanScheduleDialog({ open, onClose, student, plans }: { open: boolean; 
   const plan = plans.find((candidate) => candidate.id === values.planId)
   const preview = previewSchedule(
     plan,
-    values.basePrice ? Number(values.basePrice) : null,
+    numberOrNull(values.basePrice, 2),
     values.startDate || today(),
-    values.duration ? Number(values.duration) : null,
-    values.discount ? Number(values.discount) : null,
+    numberOrNull(values.duration),
+    numberOrNull(values.discount, 2),
   )
 
   const create = useAppMutation(
     (v: PlanValues) =>
       paymentsApi.createFromPlan(student.id, {
         paymentPlanTypeId: v.planId,
-        baseCoursePrice: v.basePrice ? Number(v.basePrice) : null,
+        baseCoursePrice: parseNumber(v.basePrice, 2),
         startDate: v.startDate,
-        overrideDurationMonths: v.duration ? Number(v.duration) : null,
-        discountPercentage: v.discount ? Number(v.discount) : null,
+        overrideDurationMonths: parseNumber(v.duration),
+        discountPercentage: parseNumber(v.discount, 2),
         description: v.description.trim() || null,
       }),
     { success: t('Payment schedule created.'), invalidate: [['students']], onSuccess: onClose },
@@ -237,19 +245,19 @@ function PlanScheduleDialog({ open, onClose, student, plans }: { open: boolean; 
               hint={student.facultyBasePrice ? t('Defaults to the faculty price.') : t('The faculty has no base price, so enter one.')}
               error={errors.basePrice?.message}
             >
-              <Input type="number" min={0} step="0.01" inputMode="decimal" {...register('basePrice', { required: t('Enter the course price.'), min: { value: 0.01, message: t('The price must be above zero.') } })} />
+              <NumberInput decimals={2} {...register('basePrice', { validate: numberRule({ required: true, decimals: 2, min: 0.01, max: MAX_MONEY, requiredMessage: t('Enter the course price.'), rangeMessage: t('Enter a price from 0.01 to {{max}}.', { max: MAX_MONEY }) }) })} />
             </Field>
             <Field label={t('Start date')} required error={errors.startDate?.message}>
               <Input type="date" {...register('startDate', { required: t('Choose a start date.') })} />
             </Field>
-            <Field label={t('Override duration (months)')} hint={plan ? t('The plan runs {{totalDurationMonths}} months.', { totalDurationMonths: plan.totalDurationMonths }) : undefined}>
-              <Input type="number" min={1} inputMode="numeric" {...register('duration')} />
+            <Field label={t('Override duration (months)')} hint={plan ? t('The plan runs {{totalDurationMonths}} months.', { totalDurationMonths: plan.totalDurationMonths }) : undefined} error={errors.duration?.message}>
+              <NumberInput {...register('duration', { validate: numberRule({ min: 1, max: 120 }) })} />
             </Field>
             <Field label={t('Extra discount (%)')} error={errors.discount?.message}>
-              <Input type="number" min={0} max={100} step="0.01" inputMode="decimal" {...register('discount', { min: { value: 0, message: t('Use 0–100.') }, max: { value: 100, message: t('Use 0–100.') } })} />
+              <NumberInput decimals={2} {...register('discount', { validate: numberRule({ decimals: 2, min: 0, max: 100, rangeMessage: t('Use 0–100.') }) })} />
             </Field>
             <Field label={t('Description')} className="sm:col-span-2">
-              <Input placeholder={t('e.g. Development course 2026')} {...register('description')} />
+              <Input placeholder={t('e.g. Development course 2026')} maxLength={MAX_LENGTH.shortText} {...register('description')} />
             </Field>
           </div>
 
@@ -304,7 +312,7 @@ function ManualScheduleDialog({ open, onClose, studentId }: { open: boolean; onC
     (v: ManualValues) =>
       paymentsApi.createManual(studentId, {
         description: v.description.trim() || null,
-        installments: v.installments.map((row) => ({ dueDate: row.dueDate, amount: Number(row.amount), label: row.label.trim() || null })),
+        installments: v.installments.map((row) => ({ dueDate: row.dueDate, amount: parseNumber(row.amount, 2) as number, label: row.label.trim() || null })),
       }),
     { success: t('Payment schedule created.'), invalidate: [['students']], onSuccess: onClose },
   )
@@ -314,7 +322,7 @@ function ManualScheduleDialog({ open, onClose, studentId }: { open: boolean; onC
       <DialogForm onSubmit={handleSubmit((v) => create.mutate(v))}>
         <DialogBody className="space-y-5">
           <Field label={t('Description')}>
-            <Input placeholder={t('e.g. Course payment 2026')} {...register('description')} />
+            <Input placeholder={t('e.g. Course payment 2026')} maxLength={MAX_LENGTH.shortText} {...register('description')} />
           </Field>
 
           <fieldset>
@@ -326,10 +334,10 @@ function ManualScheduleDialog({ open, onClose, studentId }: { open: boolean; onC
                     <Input type="date" {...register(`installments.${index}.dueDate`, { required: t('Required.') })} />
                   </Field>
                   <Field label={t('Amount (AZN)')} required error={errors.installments?.[index]?.amount?.message}>
-                    <Input type="number" min={0} step="0.01" inputMode="decimal" {...register(`installments.${index}.amount`, { required: t('Required.'), min: { value: 0.01, message: t('Above zero.') } })} />
+                    <NumberInput decimals={2} {...register(`installments.${index}.amount`, { validate: numberRule({ required: true, decimals: 2, min: 0.01, max: MAX_MONEY, requiredMessage: t('Required.'), rangeMessage: t('0.01 to {{max}}.', { max: MAX_MONEY }) }) })} />
                   </Field>
                   <Field label={t('Label')}>
-                    <Input placeholder={t('e.g. 1st installment')} {...register(`installments.${index}.label`)} />
+                    <Input placeholder={t('e.g. 1st installment')} maxLength={200} {...register(`installments.${index}.label`)} />
                   </Field>
                   <IconButton label={t('Remove installment {{value}}', { value: index + 1 })} variant="secondary" disabled={fields.length === 1} onClick={() => remove(index)}>
                     <Trash2 className="size-4" />
@@ -373,7 +381,7 @@ function SwitchPlanDialog({ schedule, onClose, studentId, plans }: { schedule: P
       paymentsApi.switchPlan(studentId, schedule!.id, {
         newPaymentPlanTypeId: v.planId,
         newStartDate: v.startDate,
-        discountPercentage: v.discount ? Number(v.discount) : null,
+        discountPercentage: parseNumber(v.discount, 2),
         reason: v.reason.trim(),
       }),
     { success: t('Payment plan switched.'), invalidate: [['students']], onSuccess: onClose },
@@ -398,12 +406,12 @@ function SwitchPlanDialog({ schedule, onClose, studentId, plans }: { schedule: P
             <Field label={t('Start date')} required error={errors.startDate?.message}>
               <Input type="date" {...register('startDate', { required: t('Choose a start date.') })} />
             </Field>
-            <Field label={t('Extra discount (%)')}>
-              <Input type="number" min={0} max={100} step="0.01" inputMode="decimal" {...register('discount')} />
+            <Field label={t('Extra discount (%)')} error={errors.discount?.message}>
+              <NumberInput decimals={2} {...register('discount', { validate: numberRule({ decimals: 2, min: 0, max: 100, rangeMessage: t('Use 0–100.') }) })} />
             </Field>
           </div>
           <Field label={t('Reason')} required error={errors.reason?.message}>
-            <Textarea rows={2} maxLength={500} placeholder={t('Why is the plan being switched?')} {...register('reason', { validate: (value) => value.trim().length > 0 || t('A reason is required.') })} />
+            <Textarea rows={2} maxLength={500} placeholder={t('Why is the plan being switched?')} {...register('reason', { validate: requiredText(t('A reason is required.')) })} />
           </Field>
         </DialogBody>
         <DialogFooter>

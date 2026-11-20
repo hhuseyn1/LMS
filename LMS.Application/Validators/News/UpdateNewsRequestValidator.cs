@@ -1,3 +1,4 @@
+using LMS.Application.Constants;
 using FluentValidation;
 using LMS.Application.Helpers;
 using LMS.Domain.Models.Requests;
@@ -10,6 +11,7 @@ public class UpdateNewsRequestValidator : AbstractValidator<UpdateNewsRequest>
     {
         RuleFor(request => request.Title!)
             .NotEmpty()
+            .MaximumLength(FieldLimits.NewsTitle)
             .When(request => request.Title is not null);
 
         When(request => request.Type.HasValue, () =>
@@ -20,7 +22,7 @@ public class UpdateNewsRequestValidator : AbstractValidator<UpdateNewsRequest>
         });
 
         RuleFor(request => request.Description!)
-            .MaximumLength(10000)
+            .MaximumLength(FieldLimits.NewsDescription)
             .When(request => !string.IsNullOrWhiteSpace(request.Description));
 
         RuleFor(request => request.Banner!)

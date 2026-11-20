@@ -1,3 +1,4 @@
+﻿using LMS.Application.Constants;
 using LMS.Application.Interfaces;
 using LMS.Domain.Exceptions;
 using LMS.Domain.Models;
@@ -118,6 +119,8 @@ public class ExamsController(IExamService examService) : BaseApiController
     {
         if (file is null || file.Length == 0)
             throw new ParameterValidationException(nameof(file));
+        if (note is not null && note.Length > FieldLimits.SubmissionNote)
+            throw new ParameterValidationException(nameof(note), $"The note can be at most {FieldLimits.SubmissionNote} characters.");
 
         await using var stream = file.OpenReadStream();
         return await _examService.SubmitExamAsync(GetUserId(), examId, stream, file.FileName, note);

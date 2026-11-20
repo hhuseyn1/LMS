@@ -1151,5 +1151,16 @@
  "Include at least one letter and one number.": "Ən azı bir hərf və bir rəqəm daxil edin.",
  "Password changed. Other devices were signed out.": "Şifrə dəyişdirildi. Digər cihazlardan çıxış edildi.",
  "The passwords do not match.": "Şifrələr uyğun gəlmir.",
- "Use at least {{minPasswordLength}} characters with a letter and a number.": "Ən azı {{minPasswordLength}} simvol, hərf və rəqəm istifadə edin."
+ "Use at least {{minPasswordLength}} characters with a letter and a number.": "Ən azı {{minPasswordLength}} simvol, hərf və rəqəm istifadə edin.",
+ "Enter a whole number.": "Tam ədəd daxil edin.",
+ "Enter a number with up to {{decimals}} decimal places.": "Ən çox {{decimals}} onluq rəqəmli ədəd daxil edin.",
+ "Enter a number from {{min}} to {{max}}.": "{{min}} ilə {{max}} arasında ədəd daxil edin.",
+ "Enter {{min}} or more.": "{{min}} və ya daha çox daxil edin.",
+ "Enter {{max}} or less.": "{{max}} və ya daha az daxil edin.",
+ "Enter a price from 1 to {{max}}.": "1 ilə {{max}} arasında qiymət daxil edin.",
+ "Enter a stock from 0 to {{max}}.": "0 ilə {{max}} arasında say daxil edin.",
+ "Enter a price from 0.01 to {{max}}.": "0.01 ilə {{max}} arasında qiymət daxil edin.",
+ "0.01 to {{max}}.": "0.01 – {{max}}.",
+ "Use 1 to 12 months.": "1 ilə 12 ay arasında olmalıdır.",
+ "Use 1 to 120 months.": "1 ilə 120 ay arasında olmalıdır."
 }

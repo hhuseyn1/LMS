@@ -12,6 +12,8 @@ import { LIMITS } from '@/lib/config'
 import { mediaUrl } from '@/lib/format'
 import type { MarketItem } from '@/types/models'
 import { t } from '@/i18n'
+import { NumberInput } from '@/components/ui/NumberInput'
+import { MAX_LENGTH, MAX_MONEY, numberRule, parseNumber, requiredText } from '@/lib/validation'
 
 interface Values {
   name: string
@@ -63,8 +65,8 @@ export function MarketItemDialog({ target, onClose }: MarketItemDialogProps) {
         name: values.name.trim(),
         description: values.description.trim() || null,
         imageUrl: image,
-        price: Number(values.price),
-        stock: values.stock.trim() === '' ? null : Number(values.stock),
+        price: parseNumber(values.price) as number,
+        stock: parseNumber(values.stock),
         isActive: values.isActive,
       }
       return item ? marketplaceApi.updateItem(item.id, body) : marketplaceApi.createItem(body)
@@ -77,7 +79,7 @@ export function MarketItemDialog({ target, onClose }: MarketItemDialogProps) {
       <DialogForm onSubmit={handleSubmit((values) => save.mutate(values))}>
         <DialogBody className="space-y-5">
           <Field label={t('Name')} required error={errors.name?.message}>
-            <Input autoFocus autoComplete="off" maxLength={150} {...register('name', { validate: (value) => value.trim().length > 0 || t('Enter an item name.') })} />
+            <Input autoFocus autoComplete="off" maxLength={MAX_LENGTH.marketItemName} {...register('name', { validate: requiredText(t('Enter an item name.')) })} />
           </Field>
 
           <Field label={t('Description')} error={errors.description?.message}>
@@ -86,22 +88,14 @@ export function MarketItemDialog({ target, onClose }: MarketItemDialogProps) {
 
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={t('Price (coins)')} required error={errors.price?.message}>
-              <Input
-                type="number"
-                inputMode="numeric"
-                min={1}
-                step={1}
-                {...register('price', { validate: (value) => (Number.isInteger(Number(value)) && Number(value) > 0) || t('Enter a price above 0.') })}
+              <NumberInput
+                {...register('price', {
+                  validate: numberRule({ required: true, min: 1, max: MAX_MONEY, requiredMessage: t('Enter a price above 0.'), rangeMessage: t('Enter a price from 1 to {{max}}.', { max: MAX_MONEY }) }),
+                })}
               />
             </Field>
             <Field label={t('Stock')} hint={t('Leave empty for unlimited.')} error={errors.stock?.message}>
-              <Input
-                type="number"
-                inputMode="numeric"
-                min={0}
-                step={1}
-                {...register('stock', { validate: (value) => value.trim() === '' || (Number.isInteger(Number(value)) && Number(value) >= 0) || t('Enter 0 or more.') })}
-              />
+              <NumberInput {...register('stock', { validate: numberRule({ min: 0, max: MAX_MONEY, rangeMessage: t('Enter a stock from 0 to {{max}}.', { max: MAX_MONEY }) }) })} />
             </Field>
           </div>
 
@@ -120,7 +114,7 @@ export function MarketItemDialog({ target, onClose }: MarketItemDialogProps) {
             </div>
             {imageMode === 'link' ? (
               <Field label={t('Image URL')} hideLabel>
-                <Input type="text" placeholder="https://…" {...register('imageUrl')} />
+                <Input type="text" placeholder="https://…" maxLength={MAX_LENGTH.shortText} {...register('imageUrl')} />
               </Field>
             ) : (
               <Field label={t('Image file')} hideLabel>
