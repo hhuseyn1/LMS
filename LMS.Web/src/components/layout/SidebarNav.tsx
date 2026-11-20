@@ -8,27 +8,27 @@ export function SidebarNav() {
   const groups = navFor(useRole())
 
   return (
-    <nav aria-label={t('Main')} className="flex-1 overflow-y-auto px-3 py-2 scrollbar-thin">
+    <nav aria-label={t('Main')} className="scrollbar-nav flex-1 overflow-y-auto px-4 py-2">
       {groups.map((group, index) => (
-        <div key={group.label ?? index} className={cn(index > 0 && 'mt-5')}>
+        <div key={group.label ?? index} className={cn(index > 0 && 'mt-6')}>
           {group.label && (
-            <p className="mb-1 px-2.5 text-[11px] font-semibold tracking-wider text-ink-3 uppercase">{group.label}</p>
+            <p className="mb-1.5 px-3 text-[11px] font-semibold tracking-[0.06em] text-nav-ink-muted uppercase">{group.label}</p>
           )}
-          <ul className="space-y-0.5">
+          <ul className="space-y-1">
             {group.items.map((item) => (
               <li key={item.to}>
                 <NavLink
                   to={item.to}
                   className={({ isActive }) =>
                     cn(
-                      'group flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] font-medium transition-colors lg:py-1.5',
-                      isActive ? 'bg-brand-600 text-white' : 'text-ink-2 hover:bg-sunken hover:text-ink',
+                      'group flex h-11 items-center gap-3 rounded-md px-3 text-sm transition-colors lg:h-10',
+                      isActive ? 'bg-nav-raised font-semibold text-white' : 'font-medium text-nav-ink hover:bg-nav-raised/60 hover:text-white',
                     )
                   }
                 >
                   {({ isActive }) => (
                     <>
-                      <item.icon className={cn('size-4 shrink-0', isActive ? 'text-white' : 'text-ink-3 group-hover:text-ink-2')} aria-hidden="true" />
+                      <item.icon className={cn('size-4 shrink-0', isActive ? 'text-brand-300' : 'text-nav-ink-muted group-hover:text-nav-ink')} aria-hidden="true" />
                       <span className="truncate">{item.label}</span>
                     </>
                   )}

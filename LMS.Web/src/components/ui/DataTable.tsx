@@ -99,7 +99,7 @@ export function DataTable<T>({
           <table className="w-full border-collapse text-left text-[13px]">
             <caption className="sr-only">{caption}</caption>
             <thead>
-              <tr className="border-b border-line bg-canvas/70">
+              <tr className="border-b border-line bg-canvas/60">
                 {columns.map((column) => {
                   const active = column.sortKey && sort?.key === column.sortKey
                   return (
@@ -108,7 +108,7 @@ export function DataTable<T>({
                       scope="col"
                       aria-sort={active ? (sort?.desc ? 'descending' : 'ascending') : undefined}
                       className={cn(
-                        'px-4 py-2.5 text-xs font-semibold tracking-wide text-ink-3 uppercase',
+                        'px-4 py-3 text-xs font-semibold tracking-[0.05em] text-ink-3 uppercase first:pl-5 last:pr-5',
                         alignClass[column.align ?? 'left'],
                         column.hideBelow && hideClass[column.hideBelow],
                       )}
@@ -139,7 +139,7 @@ export function DataTable<T>({
                 })}
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody className="divide-y divide-sunken">
               {rows.map((row) => (
                 <tr
                   key={getKey(row)}
@@ -149,7 +149,7 @@ export function DataTable<T>({
                     <td
                       key={column.key}
                       className={cn(
-                        'px-4 py-3 align-middle text-ink-2',
+                        'px-4 py-4 align-middle text-sm text-ink-2 first:pl-5 last:pr-5',
                         alignClass[column.align ?? 'left'],
                         column.hideBelow && hideClass[column.hideBelow],
                         column.className,

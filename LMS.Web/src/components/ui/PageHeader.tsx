@@ -10,6 +10,8 @@ export interface Crumb {
 
 interface PageHeaderProps {
   title: string
+  /** Small line above the title, such as the date or the page's area. */
+  eyebrow?: ReactNode
   description?: ReactNode
   breadcrumbs?: Crumb[]
   /** Badges or status shown beside the title. */
@@ -17,7 +19,7 @@ interface PageHeaderProps {
   actions?: ReactNode
 }
 
-export function PageHeader({ title, description, breadcrumbs, meta, actions }: PageHeaderProps) {
+export function PageHeader({ title, eyebrow, description, breadcrumbs, meta, actions }: PageHeaderProps) {
   return (
     <header className="mb-6">
       {breadcrumbs && breadcrumbs.length > 0 && (
@@ -40,13 +42,14 @@ export function PageHeader({ title, description, breadcrumbs, meta, actions }: P
           </ol>
         </nav>
       )}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
+          {eyebrow && <p className="mb-1 text-sm text-ink-3">{eyebrow}</p>}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            <h1 className="text-xl font-semibold tracking-tight text-ink sm:text-[22px]">{title}</h1>
+            <h1 className="text-[26px] leading-tight font-bold text-ink sm:text-[32px]">{title}</h1>
             {meta}
           </div>
-          {description && <p className="mt-1 max-w-2xl text-[13px] text-ink-3 sm:text-sm">{description}</p>}
+          {description && <p className="mt-1.5 max-w-2xl text-sm text-ink-3">{description}</p>}
         </div>
         {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
       </div>

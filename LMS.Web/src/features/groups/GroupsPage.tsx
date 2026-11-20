@@ -2,7 +2,10 @@ import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Plus, UsersRound } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { dashboardApi } from '@/api/content'
 import { groupsApi } from '@/api/groups'
+import { paymentsApi } from '@/api/payments'
 import { Button } from '@/components/ui/Button'
 import { DataTable, type Column } from '@/components/ui/DataTable'
 import { Dialog, DialogBody, DialogFooter, DialogForm } from '@/components/ui/Dialog'
@@ -15,10 +18,13 @@ import { Pagination } from '@/components/ui/Pagination'
 import { ProgressBar } from '@/components/ui/ProgressBar'
 import { SearchInput } from '@/components/ui/SearchInput'
 import { Section } from '@/components/ui/Section'
+import { StatCard, StatGrid } from '@/components/ui/StatCard'
 import { Toolbar } from '@/components/ui/Toolbar'
+import { useRole } from '@/features/auth/AuthProvider'
 import { useAppMutation } from '@/hooks/useAppMutation'
 import { useTableState } from '@/hooks/useTableState'
 import { fullName } from '@/lib/format'
+import { Role } from '@/types/enums'
 import type { Group } from '@/types/models'
 import { useFaculties } from './hooks'
 import { t } from '@/i18n'
@@ -29,6 +35,8 @@ export default function GroupsPage() {
   const [facultyId, setFacultyId] = useState('')
   const [creating, setCreating] = useState(false)
   const faculties = useFaculties()
+  const role = useRole()
+  const isStaff = role === Role.Admin || role === Role.Manager
 
   const query = useQuery({
     queryKey: ['groups', 'list', table.params, table.debouncedSearch, facultyId],
@@ -43,20 +51,28 @@ export default function GroupsPage() {
   })
 
   const columns: Column<Group>[] = [
-    { key: 'name', header: t('Group'), sortKey: 'Name', cell: (group) => group.name },
-    { key: 'faculty', header: t('Faculty'), cell: (group) => group.facultyName ?? <span className="text-ink-4">{t('None')}</span> },
-    { key: 'course', header: t('Course'), hideBelow: 'lg', cell: (group) => group.courseName ?? <span className="text-ink-4">{t('None')}</span> },
+    { key: 'name', header: t('Group'), sortKey: 'Name', cell: (group) => <span className="font-semibold">{group.name}</span> },
+    {
+      key: 'faculty',
+      header: t('Faculty · Course'),
+      cell: (group) => (
+        <span className="flex flex-col gap-0.5">
+          <span className="font-medium text-ink">{group.facultyName ?? <span className="text-ink-4">{t('None')}</span>}</span>
+          {group.courseName && <span className="text-[13px] text-ink-3">{group.courseName}</span>}
+        </span>
+      ),
+    },
     {
       key: 'students',
       header: t('Students'),
       cell: (group) => (
-        <span className="flex items-center gap-3">
-          <span className="w-12 text-[13px] tabular-nums">
+        <span className="flex w-28 flex-col gap-1.5">
+          <span className="font-medium text-ink tabular-nums">
             {group.students.length}
-            <span className="text-ink-4"> / {group.maxStudent}</span>
+            <span className="text-ink-3"> / {group.maxStudent}</span>
           </span>
           <ProgressBar
-            className="w-20 max-md:hidden"
+            className="max-md:hidden"
             value={group.students.length}
             max={group.maxStudent}
             tone={group.students.length >= group.maxStudent ? 'warning' : 'brand'}
@@ -83,6 +99,7 @@ export default function GroupsPage() {
   return (
     <>
       <PageHeader
+        eyebrow={isStaff ? t('People') : t('Teaching')}
         title={t('Groups')}
         description={t('Classes with their students, teachers and weekly schedule.')}
         actions={
@@ -91,6 +108,8 @@ export default function GroupsPage() {
           </Button>
         }
       />
+
+      {isStaff && <GroupsOverview facultyCount={faculties.data?.length} />}
 
       <Section flush>
         <Toolbar>
@@ -155,6 +174,35 @@ export default function GroupsPage() {
 
       <CreateGroupDialog open={creating} onClose={() => setCreating(false)} />
     </>
+  )
+}
+
+function GroupsOverview({ facultyCount }: { facultyCount: number | undefined }) {
+  const stats = useQuery({ queryKey: ['dashboard', 'stats', 1], queryFn: () => dashboardApi.stats(1) })
+  const overdue = useQuery({ queryKey: ['payments', 'overdue', 'count'], queryFn: () => paymentsApi.overdue({ take: 1 }) })
+  const thisMonth = stats.data?.monthly.at(-1)
+
+  return (
+    <StatGrid label={t('Overview')} className="mb-6">
+      <StatCard
+        label={t('Groups')}
+        value={stats.data?.totalGroups ?? '—'}
+        note={thisMonth ? t('{{count}} new this month', { count: thisMonth.newGroups }) : undefined}
+      />
+      <StatCard
+        label={t('Students')}
+        value={stats.data?.totalStudents ?? '—'}
+        note={thisMonth ? t('+{{amount}} this month', { amount: thisMonth.newStudents }) : undefined}
+        noteTone={thisMonth && thisMonth.newStudents > 0 ? 'success' : 'neutral'}
+      />
+      <StatCard label={t('Faculties')} value={facultyCount ?? '—'} />
+      <StatCard
+        label={t('Overdue payments')}
+        value={overdue.data?.count ?? '—'}
+        note={<Link to="/payments/overdue" className="hover:underline">{t('View all')}</Link>}
+        noteTone={overdue.data && overdue.data.count > 0 ? 'warning' : 'neutral'}
+      />
+    </StatGrid>
   )
 }
 
