@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { CalendarClock, Coins, GraduationCap, Trophy } from 'lucide-react'
+import { CalendarClock, Coins, GraduationCap, Trophy, Wallet } from 'lucide-react'
 import { attendanceApi } from '@/api/attendance'
 import { authApi } from '@/api/auth'
 import { examsApi } from '@/api/exams'
@@ -11,24 +11,39 @@ import { marketplaceApi } from '@/api/marketplace'
 import { paymentsApi } from '@/api/payments'
 import { studentsApi } from '@/api/people'
 import { Alert } from '@/components/ui/Alert'
-import { Badge } from '@/components/ui/Badge'
+import { Badge, type Tone } from '@/components/ui/Badge'
 import { ButtonLink } from '@/components/ui/Button'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { PageHeader } from '@/components/ui/PageHeader'
-import { ProgressBar } from '@/components/ui/ProgressBar'
 import { QueryBoundary } from '@/components/ui/QueryBoundary'
 import { Section } from '@/components/ui/Section'
+import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { ListSkeleton } from '@/components/ui/Skeleton'
+import { StatCard, StatGrid } from '@/components/ui/StatCard'
 import { Tabs } from '@/components/ui/Tabs'
 import { useCurrentUser, useProfile } from '@/features/auth/AuthProvider'
-import { formatDate, formatDayMonth, formatTimeRange, formatWeekday, addDays, today, describeDeadline } from '@/lib/dates'
-import { percent } from '@/lib/format'
+import { APP_TIME_ZONE, addDays, addSpan, describeDeadline, formatDate, formatDateTime, formatDayMonth, formatLongDate, formatTime, formatWeekday, today } from '@/lib/dates'
+import { cn } from '@/lib/cn'
+import { formatMoney, percent } from '@/lib/format'
 import { AttendanceStatus } from '@/types/enums'
+import type { PaymentSchedule } from '@/types/models'
 import { RankingTable } from '../scoreboard/RankingTable'
 import { GradeCategoryBadge } from '../scoreboard/gradeCategory'
-import { summarize } from '../payments/shared'
+import { orderedInstallments, summarize } from '../payments/shared'
 import { ReviewPrompt } from './ReviewPrompt'
 import { t } from '@/i18n'
+
+const hourFormat = new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: APP_TIME_ZONE })
+
+function greeting(firstName: string) {
+  if (!firstName) return t('Dashboard')
+  const hour = Number(hourFormat.format(new Date()))
+  if (hour < 12) return t('Good morning, {{firstName}}', { firstName })
+  if (hour < 18) return t('Good afternoon, {{firstName}}', { firstName })
+  return t('Good evening, {{firstName}}', { firstName })
+}
+
+const linkClass = 'text-sm font-semibold text-brand-600 hover:text-brand-700 hover:underline'
 
 export default function StudentDashboardPage() {
   const user = useCurrentUser()
@@ -39,11 +54,13 @@ export default function StudentDashboardPage() {
   const self = useQuery({ queryKey: ['payments', 'me-status'], queryFn: authApi.self })
   const schedules = useQuery({ queryKey: ['payments', 'mine', user.id], queryFn: () => paymentsApi.schedules(user.id) })
   const overdue = schedules.data?.some((schedule) => summarize(schedule).overdue) ?? false
+  const todo = useTodo(hasGroup)
 
   return (
     <>
       <PageHeader
-        title={firstName ? t('Hello, {{firstName}}', { firstName }) : t('Dashboard')}
+        eyebrow={`${formatLongDate(today())} · ${t('Baku time')}`}
+        title={greeting(firstName)}
         description={profile.data ? (profile.data.groupName ? t('Group {{groupName}}', { groupName: profile.data.groupName }) : t('You are not assigned to a group yet.')) : undefined}
       />
 
@@ -53,25 +70,71 @@ export default function StudentDashboardPage() {
         {self.data?.isOnAcademicLeave && <Alert tone="info" title={t('You are on academic leave')}>{t('Lessons and payments are paused until your leave ends.')}</Alert>}
       </div>
 
+      <Summary studentId={user.id} enabled={hasGroup} todo={todo.data} />
+
       <GraduationBanner />
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="space-y-6">
-          <UpcomingLessons studentId={user.id} enabled={hasGroup} />
-          <TodoList enabled={hasGroup} />
-        </div>
-        <div className="space-y-6">
-          <Standing studentId={user.id} enabled={hasGroup} />
-        </div>
+      <div className="mt-6 grid items-start gap-4 xl:grid-cols-2">
+        <UpcomingLessons studentId={user.id} enabled={hasGroup} />
+        <TodoList enabled={hasGroup} query={todo} />
       </div>
 
-      <div className="mt-6 grid items-start gap-6 xl:grid-cols-2">
-        <Scoreboards enabled={hasGroup} studentId={user.id} />
+      <div className="mt-4 grid items-start gap-4 xl:grid-cols-2">
         <PointsHistory />
+        <PaymentsCard schedules={schedules.data} loading={schedules.isPending} />
+      </div>
+
+      <div className="mt-4">
+        <Scoreboards enabled={hasGroup} studentId={user.id} />
       </div>
 
       <ReviewPrompt />
     </>
+  )
+}
+
+function Summary({ studentId, enabled, todo }: { studentId: string; enabled: boolean; todo: TodoItem[] | undefined }) {
+  const ranking = useQuery({ queryKey: ['students', 'my-ranking'], queryFn: studentsApi.myRanking, enabled, retry: false })
+  const coins = useQuery({ queryKey: ['marketplace', 'balance'], queryFn: marketplaceApi.balance, enabled })
+  const history = useQuery({ queryKey: ['attendance', 'student', studentId], queryFn: () => attendanceApi.studentHistory(studentId) })
+
+  const items = history.data ?? []
+  const attended = items.filter((item) => item.status === AttendanceStatus.Present || item.status === AttendanceStatus.Late).length
+  const absences = items.filter((item) => item.status === AttendanceStatus.Absent).length
+  const rate = percent(attended, items.length)
+  const next = todo?.[0]
+  const nextCountdown = next ? describeDeadline(next.deadline) : null
+
+  return (
+    <StatGrid label={t('Summary')}>
+      <StatCard
+        label={t('Total points')}
+        value={ranking.data ? ranking.data.totalPoints : '—'}
+        note={ranking.data ? <span className="inline-flex flex-wrap items-center gap-2">{t('#{{rank}} of {{size}}', { rank: ranking.data.groupRank, size: ranking.data.groupSize })}<GradeCategoryBadge category={ranking.data.gradeCategory} /></span> : undefined}
+      />
+      <StatCard
+        label={t('Attendance')}
+        value={history.isPending ? '…' : items.length ? `${rate}%` : '—'}
+        note={items.length ? <Link to="/attendance" className="hover:underline">{t('{{count}} absences', { count: absences })}</Link> : t('No lessons yet.')}
+        noteTone={items.length && rate < 70 ? 'danger' : 'neutral'}
+      />
+      <StatCard
+        label={t('Coins')}
+        value={
+          <span className="inline-flex items-center gap-2">
+            <Coins className="size-6 text-star" aria-hidden="true" />
+            {coins.data ? coins.data.balance : '—'}
+          </span>
+        }
+        note={<Link to="/marketplace" className="hover:underline">{t('Spend in the marketplace')}</Link>}
+      />
+      <StatCard
+        label={t('Open tasks')}
+        value={todo ? todo.length : '—'}
+        note={nextCountdown ? nextCountdown.label : enabled ? t('Nothing due') : undefined}
+        noteTone={nextCountdown?.tone === 'soon' ? 'warning' : nextCountdown?.tone === 'overdue' ? 'danger' : 'neutral'}
+      />
+    </StatGrid>
   )
 }
 
@@ -109,7 +172,7 @@ function UpcomingLessons({ studentId, enabled }: { studentId: string; enabled: b
   })
 
   return (
-    <Section title={t('Upcoming lessons')} description={t('Next two weeks')} flush actions={<Link to="/calendar" className="text-[13px] font-medium text-brand-700 hover:underline">{t('Full schedule')}</Link>}>
+    <Section title={t('Upcoming lessons')} flush actions={<Link to="/calendar" className={linkClass}>{t('Full schedule')}</Link>}>
       {!enabled ? (
         <EmptyState icon={CalendarClock} title={t('No group yet')} description={t('Lessons appear once the office assigns you to a group.')} />
       ) : (
@@ -120,26 +183,33 @@ function UpcomingLessons({ studentId, enabled }: { studentId: string; enabled: b
           empty={<EmptyState icon={CalendarClock} title={t('No lessons in the next two weeks')} />}
         >
           {(lessons) => (
-            <ul className="divide-y divide-line">
+            <ul className="divide-y divide-sunken px-4 sm:px-5">
               {lessons
                 .filter((lesson) => !lesson.isCancelled)
                 .sort((a, b) => `${a.date}${a.startTime}`.localeCompare(`${b.date}${b.startTime}`))
                 .slice(0, 5)
-                .map((lesson) => (
-                  <li key={lesson.id} className="flex items-center gap-4 px-4 py-3 sm:px-5">
-                    <div className="w-16 shrink-0">
-                      <p className="text-[13px] font-semibold text-ink">{lesson.date === today() ? t('Today') : formatWeekday(lesson.date)}</p>
-                      <p className="text-xs text-ink-3">{formatDayMonth(lesson.date)}</p>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-ink tabular-nums">{formatTimeRange(lesson.startTime, lesson.duration)}</p>
-                      <p className="truncate text-xs text-ink-3">
-                        {[lesson.substituteTeacherFullName ?? lesson.mainTeacherFullName, lesson.roomName ?? t('Room {{id}}', { id: lesson.roomId })].filter(Boolean).join(' · ')}
-                      </p>
-                    </div>
-                    {lesson.substituteTeacherFullName && <Badge tone="warning">{t('Substitute')}</Badge>}
-                  </li>
-                ))}
+                .map((lesson, index) => {
+                  const isToday = lesson.date === today()
+                  return (
+                    <li key={lesson.id} className="flex items-center gap-4 py-3.5">
+                      <div className="flex w-16 shrink-0 flex-col">
+                        <span className="font-display text-[17px] font-bold text-ink tabular-nums">{formatTime(lesson.startTime)}</span>
+                        <span className="text-xs text-ink-3 tabular-nums">{addSpan(lesson.startTime, lesson.duration)}</span>
+                      </div>
+                      <span className={cn('w-1 self-stretch rounded-full', index === 0 ? 'bg-accent' : 'bg-ink-4')} aria-hidden="true" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[15px] font-semibold text-ink">{lesson.topic || lesson.groupName || t('Lesson')}</p>
+                        <p className="truncate text-[13px] text-ink-3">
+                          {[lesson.groupName, lesson.roomName ?? t('Room {{id}}', { id: lesson.roomId }), lesson.substituteTeacherFullName ?? lesson.mainTeacherFullName].filter(Boolean).join(' · ')}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 flex-col items-end gap-1">
+                        <Badge tone={isToday ? 'brand' : 'neutral'}>{isToday ? t('Today') : `${formatWeekday(lesson.date)} ${formatDayMonth(lesson.date)}`}</Badge>
+                        {lesson.substituteTeacherFullName && <Badge tone="warning">{t('Substitute')}</Badge>}
+                      </div>
+                    </li>
+                  )
+                })}
             </ul>
           )}
         </QueryBoundary>
@@ -156,8 +226,8 @@ interface TodoItem {
   to: string
 }
 
-function TodoList({ enabled }: { enabled: boolean }) {
-  const query = useQuery({
+function useTodo(enabled: boolean) {
+  return useQuery({
     queryKey: ['dashboard', 'student-todo'],
     enabled,
     queryFn: async (): Promise<TodoItem[]> => {
@@ -178,9 +248,13 @@ function TodoList({ enabled }: { enabled: boolean }) {
       return items.sort((a, b) => a.deadline.localeCompare(b.deadline))
     },
   })
+}
 
+const countdownTone: Record<'overdue' | 'soon' | 'later', Tone> = { overdue: 'danger', soon: 'warning', later: 'neutral' }
+
+function TodoList({ enabled, query }: { enabled: boolean; query: ReturnType<typeof useTodo> }) {
   return (
-    <Section title={t('To do')} description={t('Homework and exams waiting for your work')} flush>
+    <Section title={t('To do')} flush actions={<Link to="/homework" className={linkClass}>{t('All homework')}</Link>}>
       {!enabled ? (
         <EmptyState title={t('Nothing to do yet')} description={t('Tasks appear once you are in a group.')} />
       ) : (
@@ -191,16 +265,20 @@ function TodoList({ enabled }: { enabled: boolean }) {
           empty={<EmptyState icon={GraduationCap} title={t('You’re all caught up')} description={t('No open homework or exams right now.')} />}
         >
           {(items) => (
-            <ul className="divide-y divide-line">
-              {items.slice(0, 6).map((item) => {
+            <ul className="divide-y divide-sunken px-4 sm:px-5">
+              {items.slice(0, 5).map((item) => {
                 const countdown = describeDeadline(item.deadline)
                 return (
-                  <li key={item.key} className="relative flex items-center gap-3 px-4 py-3 hover:bg-canvas/70 sm:px-5">
-                    <Badge tone={item.kind === 'Exam' ? 'info' : 'neutral'}>{item.kind === 'Exam' ? t('Exam') : t('Homework')}</Badge>
-                    <Link to={item.to} className="min-w-0 flex-1 truncate text-sm font-medium text-ink after:absolute after:inset-0 hover:text-brand-700">
-                      {item.title}
-                    </Link>
-                    <span className={`text-xs ${countdown.tone === 'soon' ? 'font-medium text-warning' : 'text-ink-3'}`}>{countdown.label}</span>
+                  <li key={item.key} className="relative flex items-center gap-3.5 py-3.5">
+                    <div className="min-w-0 flex-1">
+                      <Link to={item.to} className="block truncate text-[15px] font-semibold text-ink after:absolute after:inset-0 hover:text-brand-700">
+                        {item.title}
+                      </Link>
+                      <p className="truncate text-[13px] text-ink-3">
+                        {item.kind === 'Exam' ? t('Exam') : t('Homework')} · {t('Due {{date}}', { date: formatDateTime(item.deadline) })}
+                      </p>
+                    </div>
+                    <Badge tone={countdownTone[countdown.tone]}>{countdown.label}</Badge>
                   </li>
                 )
               })}
@@ -208,77 +286,6 @@ function TodoList({ enabled }: { enabled: boolean }) {
           )}
         </QueryBoundary>
       )}
-    </Section>
-  )
-}
-
-function Standing({ studentId, enabled }: { studentId: string; enabled: boolean }) {
-  const ranking = useQuery({ queryKey: ['students', 'my-ranking'], queryFn: studentsApi.myRanking, enabled, retry: false })
-  const coins = useQuery({ queryKey: ['marketplace', 'balance'], queryFn: marketplaceApi.balance, enabled })
-  const history = useQuery({ queryKey: ['attendance', 'student', studentId], queryFn: () => attendanceApi.studentHistory(studentId) })
-
-  const items = history.data ?? []
-  const attended = items.filter((item) => item.status === AttendanceStatus.Present || item.status === AttendanceStatus.Late).length
-  const rate = percent(attended, items.length)
-
-  return (
-    <Section title={t('Your standing')}>
-      <dl className="space-y-5">
-        <div>
-          <dt className="flex items-baseline justify-between text-xs font-medium text-ink-3">
-            {t('Attendance')}
-            <Link to="/attendance" className="text-[13px] font-medium text-brand-700 hover:underline">{t('Details')}</Link>
-          </dt>
-          {history.isPending ? (
-            <dd className="mt-1 text-2xl font-semibold text-ink-4">…</dd>
-          ) : items.length === 0 ? (
-            <dd className="mt-1 text-sm text-ink-3">{t('No lessons yet.')}</dd>
-          ) : (
-            <>
-              <dd className="mt-1 text-2xl font-semibold tracking-tight text-ink tabular-nums">{rate}%</dd>
-              <ProgressBar className="mt-2" value={rate} tone={rate >= 85 ? 'success' : rate >= 70 ? 'warning' : 'danger'} label={t('Attendance rate')} />
-            </>
-          )}
-        </div>
-
-        {enabled && ranking.data && (
-          <>
-            <div>
-              <dt className="text-xs font-medium text-ink-3">{t('Points')}</dt>
-              <dd className="mt-1 flex items-center gap-2.5">
-                <span className="text-2xl font-semibold tracking-tight text-ink tabular-nums">{ranking.data.totalPoints}</span>
-                <GradeCategoryBadge category={ranking.data.gradeCategory} />
-              </dd>
-            </div>
-            <div>
-              <dt className="flex items-baseline justify-between text-xs font-medium text-ink-3">
-                {t('Coins')}
-                <Link to="/marketplace" className="text-[13px] font-medium text-brand-700 hover:underline">{t('Marketplace')}</Link>
-              </dt>
-              <dd className="mt-1 flex items-center gap-2 text-2xl font-semibold tracking-tight text-ink tabular-nums">
-                <Coins className="size-5 text-star" aria-hidden="true" />
-                {coins.data ? coins.data.balance : '…'}
-              </dd>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <dt className="text-xs font-medium text-ink-3">{t('Group rank')}</dt>
-                <dd className="mt-1 text-lg font-semibold text-ink tabular-nums">
-                  {t('#{{rank}} of {{size}}', { rank: ranking.data.groupRank, size: ranking.data.groupSize })}
-                </dd>
-              </div>
-              {ranking.data.facultyRank !== null && (
-                <div>
-                  <dt className="text-xs font-medium text-ink-3">{t('{{faculty}} rank', { faculty: ranking.data.facultyName ?? t('Faculty') })}</dt>
-                  <dd className="mt-1 text-lg font-semibold text-ink tabular-nums">
-                    {t('#{{rank}} of {{size}}', { rank: ranking.data.facultyRank, size: ranking.data.facultySize })}
-                  </dd>
-                </div>
-              )}
-            </div>
-          </>
-        )}
-      </dl>
     </Section>
   )
 }
@@ -323,11 +330,32 @@ function Scoreboards({ enabled, studentId }: { enabled: boolean; studentId: stri
   )
 }
 
+type PointsFilter = 'all' | 'Homework' | 'Exam' | 'Lesson'
+
+const sourceTone: Record<string, Tone> = { Exam: 'info', Homework: 'brand', Lesson: 'neutral' }
+
+function sourceLabel(source: string) {
+  if (source === 'Exam') return t('Exam')
+  if (source === 'Lesson') return t('Lesson')
+  if (source === 'Homework') return t('Homework')
+  return source
+}
+
 function PointsHistory() {
   const query = useQuery({ queryKey: ['students', 'my-points'], queryFn: studentsApi.myPoints })
+  const [filter, setFilter] = useState<PointsFilter>('all')
+  const sources = useMemo(() => new Set(query.data?.map((item) => item.source)), [query.data])
+  const options = [
+    { value: 'all' as const, label: t('All') },
+    ...(['Homework', 'Exam', 'Lesson'] as const).filter((source) => sources.has(source)).map((source) => ({ value: source, label: sourceLabel(source) })),
+  ]
 
   return (
-    <Section title={t('Points history')} description={t('Where your points came from')} flush>
+    <Section
+      title={t('Points history')}
+      flush
+      actions={options.length > 2 && <SegmentedControl label={t('Filter by source')} options={options} value={filter} onChange={setFilter} />}
+    >
       <QueryBoundary
         query={query}
         loading={<div className="p-5"><ListSkeleton rows={4} /></div>}
@@ -335,21 +363,107 @@ function PointsHistory() {
         empty={<EmptyState title={t('No points earned yet')} description={t('You earn points from lessons and exams.')} />}
       >
         {(items) => (
-          <ul className="max-h-96 divide-y divide-line overflow-y-auto">
-            {items.map((item, index) => (
-              <li key={`${item.date}-${index}`} className="flex items-center gap-3 px-4 py-2.5 sm:px-5">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px] text-ink">{item.label}</p>
-                  <p className="text-xs text-ink-3">
-                    {formatDate(item.date)} · {item.source === 'Exam' ? t('Exam') : item.source === 'Lesson' ? t('Lesson') : item.source}
-                  </p>
-                </div>
-                <span className="text-sm font-semibold text-success tabular-nums">+{item.points}</span>
-              </li>
-            ))}
-          </ul>
+          <div className="max-h-[26rem] overflow-auto px-4 sm:px-5">
+            <table className="w-full min-w-[26rem] border-collapse text-left text-sm">
+              <caption className="sr-only">{t('Points history')}</caption>
+              <thead>
+                <tr className="text-xs tracking-[0.05em] text-ink-3 uppercase">
+                  <th scope="col" className="py-2 font-semibold">{t('Source')}</th>
+                  <th scope="col" className="py-2 font-semibold">{t('Item')}</th>
+                  <th scope="col" className="py-2 font-semibold">{t('Date')}</th>
+                  <th scope="col" className="py-2 text-right font-semibold">{t('Points')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items
+                  .filter((item) => filter === 'all' || item.source === filter)
+                  .map((item, index) => (
+                    <tr key={`${item.date}-${index}`} className="border-t border-sunken">
+                      <td className="py-3 pr-3"><Badge tone={sourceTone[item.source] ?? 'neutral'}>{sourceLabel(item.source)}</Badge></td>
+                      <td className="py-3 pr-3 font-medium text-ink">{item.label}</td>
+                      <td className="py-3 pr-3 whitespace-nowrap text-ink-3">{formatDate(item.date)}</td>
+                      <td className="py-3 text-right font-display font-bold text-success tabular-nums">+{item.points}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </QueryBoundary>
+    </Section>
+  )
+}
+
+/** The schedule with the nearest unpaid installment, or the first one if everything is paid. */
+function currentSchedule(schedules: PaymentSchedule[]) {
+  const withNext = schedules
+    .map((schedule) => ({ schedule, next: orderedInstallments(schedule).find((item) => !item.isPaid) }))
+    .filter((entry) => entry.next)
+    .sort((a, b) => a.next!.dueDate.localeCompare(b.next!.dueDate))
+  return withNext[0] ?? { schedule: schedules[0], next: undefined }
+}
+
+function PaymentsCard({ schedules, loading }: { schedules: PaymentSchedule[] | undefined; loading: boolean }) {
+  if (loading) {
+    return (
+      <Section title={t('Payments')}>
+        <ListSkeleton rows={2} />
+      </Section>
+    )
+  }
+  if (!schedules || schedules.length === 0) {
+    return (
+      <Section title={t('Payments')}>
+        <EmptyState icon={Wallet} title={t('No payment plan yet')} description={t('Your plan appears here once the office sets it up.')} />
+      </Section>
+    )
+  }
+
+  const { schedule, next } = currentSchedule(schedules)
+  const installments = orderedInstallments(schedule)
+  const summary = summarize(schedule)
+  const nextIndex = next ? installments.indexOf(next) : -1
+
+  return (
+    <Section
+      title={t('Payments')}
+      actions={<span className="text-[13px] text-ink-3">{t('{{count}} installment', { count: summary.count })}</span>}
+    >
+      <div className="space-y-4">
+        {next ? (
+          <div className={cn('flex flex-wrap items-center justify-between gap-4 rounded-[12px] border p-[18px]', next.daysOverdue > 0 ? 'border-danger/25 bg-danger-soft' : 'border-brand-200 bg-brand-50')}>
+            <div className="flex flex-col gap-1">
+              <span className={cn('text-[13px] font-semibold', next.daysOverdue > 0 ? 'text-danger' : 'text-brand-700')}>
+                {t('Next installment · #{{number}}', { number: nextIndex + 1 })}
+              </span>
+              <span className="font-display text-[28px] leading-tight font-bold text-ink tabular-nums">{formatMoney(next.amount)}</span>
+              <span className="text-[13px] text-ink-2">
+                {next.daysOverdue > 0 ? t('Overdue {{days}} d', { days: next.daysOverdue }) : t('Due {{date}}', { date: formatDate(next.dueDate) })}
+              </span>
+            </div>
+            <ButtonLink to="/payments" variant="primary" className="px-[22px] text-[15px]">
+              {t('Pay next')}
+            </ButtonLink>
+          </div>
+        ) : (
+          <div className="rounded-[12px] border border-success/20 bg-success-soft p-[18px] text-sm font-semibold text-success">{t('All installments are paid.')}</div>
+        )}
+
+        <div className="flex gap-1.5" role="img" aria-label={t('{{paid}} of {{total}} paid', { paid: summary.paidCount, total: summary.count })}>
+          {installments.map((item, index) => (
+            <span
+              key={item.id}
+              className={cn('h-2 flex-1 rounded-full', item.isPaid ? 'bg-accent' : index === nextIndex ? (item.daysOverdue > 0 ? 'bg-danger/40' : 'bg-brand-200') : 'bg-line')}
+            />
+          ))}
+        </div>
+        <div className="flex justify-between gap-3 text-[13px] text-ink-3">
+          <span>{t('{{paid}} of {{total}} paid', { paid: summary.paidCount, total: summary.count })}</span>
+          <Link to="/payments" className="font-semibold text-brand-600 hover:text-brand-700 hover:underline">
+            {t('All payments')}
+          </Link>
+        </div>
+      </div>
     </Section>
   )
 }

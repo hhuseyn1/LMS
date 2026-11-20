@@ -16,5 +16,9 @@
  "{{count}} questions_one": "{{count}} question",
  "{{count}} questions_other": "{{count}} questions",
  "{{count}} exits_one": "{{count}} exit",
- "{{count}} exits_other": "{{count}} exits"
+ "{{count}} exits_other": "{{count}} exits",
+ "{{count}} absences_one": "{{count}} absence",
+ "{{count}} absences_other": "{{count}} absences",
+ "{{count}} new this month_one": "{{count}} new this month",
+ "{{count}} new this month_other": "{{count}} new this month"
 }

@@ -16,9 +16,9 @@ export function Section({ title, description, actions, flush, className, childre
   return (
     <section className={cn('rounded-lg border border-line bg-surface', className)}>
       {(title || actions) && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sunken px-4 py-4 sm:px-5">
           <div className="min-w-0">
-            {title && <h2 className="text-sm font-semibold text-ink">{title}</h2>}
+            {title && <h2 className="text-[17px] font-semibold text-ink">{title}</h2>}
             {description && <p className="mt-0.5 text-[13px] text-ink-3">{description}</p>}
           </div>
           {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

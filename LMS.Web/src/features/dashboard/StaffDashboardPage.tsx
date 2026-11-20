@@ -95,12 +95,12 @@ export default function StaffDashboardPage() {
 function ListSection({ title, to, linkLabel, count, children }: { title: string; to: string; linkLabel: string; count?: number; children: React.ReactNode }) {
   return (
     <section className="rounded-lg border border-line bg-surface">
-      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line px-4 py-3 sm:px-5">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-sunken px-4 py-4 sm:px-5">
+        <h2 className="flex items-center gap-2 text-[17px] font-semibold text-ink">
           {title}
           {count !== undefined && <span className="rounded-full bg-sunken px-2 py-0.5 text-xs font-semibold text-ink-2 tabular-nums">{count}</span>}
         </h2>
-        <Link to={to} className="text-[13px] font-medium whitespace-nowrap text-brand-700 hover:underline">
+        <Link to={to} className="text-sm font-semibold whitespace-nowrap text-brand-600 hover:text-brand-700 hover:underline">
           {linkLabel}
         </Link>
       </header>

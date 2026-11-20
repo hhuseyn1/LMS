@@ -1,75 +1,84 @@
 @import '@fontsource-variable/inter';
+@import '@fontsource-variable/space-grotesk';
 @import 'tailwindcss';
 
 /*
  * Design tokens
- * Soft cool-gray neutrals (low glare for long sessions), a blue brand colour,
- * a teal accent for calls to action, and four status hues.
+ * Cool-gray neutrals, an indigo brand colour that also carries calls to action,
+ * a dark navy navigation rail, and four status hues. Space Grotesk for display text.
  * Everything in the UI is built from these tokens.
  */
 @theme {
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* Headings, big numbers and the wordmark. Falls back to Inter for scripts it lacks (Cyrillic). */
+  --font-display: 'Space Grotesk Variable', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
 
-  --color-canvas: #f8f9fa;
+  --color-canvas: #f6f7f9;
   --color-surface: #ffffff;
-  --color-sunken: #edf2f7;
-  --color-line: #e2e8f0;
-  --color-line-strong: #cbd5e0;
+  --color-sunken: #f2f4f7;
+  --color-line: #e4e7ec;
+  --color-line-strong: #d0d5dd;
 
-  --color-ink: #2d3748;
-  --color-ink-2: #4a5568;
-  --color-ink-3: #718096;
-  --color-ink-4: #a0aec0;
+  --color-ink: #101828;
+  --color-ink-2: #344054;
+  --color-ink-3: #475467;
+  --color-ink-4: #98a2b3;
 
-  --color-brand-50: #ebf8ff;
-  --color-brand-100: #bee3f8;
-  --color-brand-200: #90cdf4;
-  --color-brand-300: #63b3ed;
-  --color-brand-400: #4299e1;
-  --color-brand-500: #3182ce;
-  --color-brand-600: #2b6cb0;
-  --color-brand-700: #2c5282;
-  --color-brand-800: #2a4365;
-  --color-brand-900: #1a365d;
+  --color-brand-50: #eef2ff;
+  --color-brand-100: #e0e7ff;
+  --color-brand-200: #c7d2fe;
+  --color-brand-300: #a5b4fc;
+  --color-brand-400: #818cf8;
+  --color-brand-500: #6366f1;
+  --color-brand-600: #4338ca;
+  --color-brand-700: #3730a3;
+  --color-brand-800: #312e81;
+  --color-brand-900: #1e1b4b;
 
-  --color-brand-hover: #2c5282;
-  --color-brand-active: #2a4365;
-  --color-brand-panel: #2a4365;
+  --color-brand-hover: #3730a3;
+  --color-brand-active: #312e81;
+  --color-brand-panel: #101828;
 
-  /* Teal accent for calls to action; --color-on-accent keeps text legible on it. */
-  --color-accent: #38b2ac;
-  --color-accent-hover: #319795;
-  --color-accent-active: #2c7a7b;
-  --color-on-accent: #1a202c;
+  /* Indigo for calls to action; --color-on-accent keeps text legible on it. */
+  --color-accent: #4338ca;
+  --color-accent-hover: #3730a3;
+  --color-accent-active: #312e81;
+  --color-on-accent: #ffffff;
 
-  --color-success-solid: #1b7a49;
-  --color-warning-solid: #b87912;
-  --color-danger-solid: #b0281c;
-  --color-danger-solid-hover: #98221a;
-  --color-star: #d9a21b;
-  --color-chart-1: #3182ce;
-  --color-chart-2: #38b2ac;
-  --color-chart-3: #c4861d;
-  --color-chart-4: #8a8f95;
+  /* Dark navigation rail and the sign-in panel. */
+  --color-nav: #101828;
+  --color-nav-raised: #1d2939;
+  --color-nav-line: #344054;
+  --color-nav-ink: #d0d5dd;
+  --color-nav-ink-muted: #98a2b3;
 
-  --color-success: #1b7a49;
-  --color-success-soft: #e6f3ec;
-  --color-warning: #9a5a06;
-  --color-warning-soft: #fbf0d9;
-  --color-danger: #b0281c;
-  --color-danger-soft: #fbe8e5;
-  --color-info: #1d5594;
-  --color-info-soft: #e5eef8;
+  --color-success-solid: #067647;
+  --color-warning-solid: #b54708;
+  --color-danger-solid: #b42318;
+  --color-danger-solid-hover: #912018;
+  --color-star: #dc6803;
+  --color-chart-1: #4338ca;
+  --color-chart-2: #12b76a;
+  --color-chart-3: #f79009;
+  --color-chart-4: #98a2b3;
 
-  --radius-xs: 3px;
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 10px;
+  --color-success: #067647;
+  --color-success-soft: #ecfdf3;
+  --color-warning: #b54708;
+  --color-warning-soft: #fffaeb;
+  --color-danger: #b42318;
+  --color-danger-soft: #fef3f2;
+  --color-info: #5925dc;
+  --color-info-soft: #f4f3ff;
 
-  --shadow-pop: 0 6px 24px -6px rgb(45 55 72 / 0.18), 0 0 0 1px rgb(45 55 72 / 0.06);
-  --shadow-dialog: 0 24px 48px -12px rgb(45 55 72 / 0.28), 0 0 0 1px rgb(45 55 72 / 0.06);
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 16px;
 
+  --shadow-pop: 0 8px 24px -6px rgb(16 24 40 / 0.16), 0 0 0 1px rgb(16 24 40 / 0.06);
+  --shadow-dialog: 0 24px 48px -12px rgb(16 24 40 / 0.26), 0 0 0 1px rgb(16 24 40 / 0.06);
   --animate-fade-in: fade-in 120ms ease-out;
   --animate-pop-in: pop-in 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-slide-up: slide-up 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -98,53 +107,59 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --color-canvas: #171923;
-  --color-surface: #1a202c;
-  --color-sunken: #2d3748;
-  --color-line: #2d3748;
-  --color-line-strong: #4a5568;
+  --color-canvas: #0b1120;
+  --color-surface: #101828;
+  --color-sunken: #1d2939;
+  --color-line: #1d2939;
+  --color-line-strong: #344054;
 
-  --color-ink: #edf2f7;
-  --color-ink-2: #cbd5e0;
-  --color-ink-3: #a0aec0;
-  --color-ink-4: #718096;
+  --color-ink: #f2f4f7;
+  --color-ink-2: #d0d5dd;
+  --color-ink-3: #98a2b3;
+  --color-ink-4: #667085;
 
-  --color-brand-50: #14233a;
-  --color-brand-100: #1a3354;
-  --color-brand-200: #234470;
-  --color-brand-300: #2f5f9a;
-  --color-brand-400: #4a85c5;
-  --color-brand-500: #63a3e0;
-  --color-brand-600: #2f78c4;
-  --color-brand-700: #90c2f0;
-  --color-brand-800: #b5d8f6;
-  --color-brand-900: #d9ecfb;
-  --color-brand-hover: #3a87d6;
-  --color-brand-active: #4795e3;
-  --color-brand-panel: #14233a;
+  --color-brand-50: #1e1b4b;
+  --color-brand-100: #262262;
+  --color-brand-200: #312e81;
+  --color-brand-300: #3f3ca0;
+  --color-brand-400: #6366f1;
+  --color-brand-500: #818cf8;
+  --color-brand-600: #6366f1;
+  --color-brand-700: #a5b4fc;
+  --color-brand-800: #c7d2fe;
+  --color-brand-900: #e0e7ff;
+  --color-brand-hover: #5850ec;
+  --color-brand-active: #4f46e5;
+  --color-brand-panel: #070b14;
 
-  --color-accent: #38b2ac;
-  --color-accent-hover: #4fd1c5;
-  --color-accent-active: #81e6d9;
+  --color-accent: #5b5fe8;
+  --color-accent-hover: #4f46e5;
+  --color-accent-active: #4338ca;
+  --color-on-accent: #ffffff;
 
-  --color-success: #52c88e;
-  --color-success-soft: #12291f;
-  --color-warning: #e3a944;
-  --color-warning-soft: #2c2410;
-  --color-danger: #f28b7f;
-  --color-danger-soft: #311a18;
-  --color-info: #84b6f0;
-  --color-info-soft: #15233a;
-  --color-success-solid: #23895a;
-  --color-warning-solid: #b0720f;
-  --color-danger-solid: #c0392b;
-  --color-danger-solid-hover: #cf4939;
-  --color-star: #e8b432;
-  --color-chart-1: #63a3e0;
-  --color-chart-2: #4fd1c5;
-  --color-chart-3: #e0a43c;
-  --color-chart-4: #a0aec0;
+  --color-nav: #070b14;
+  --color-nav-raised: #1d2939;
+  --color-nav-line: #263244;
+  --color-nav-ink: #d0d5dd;
+  --color-nav-ink-muted: #98a2b3;
 
+  --color-success: #47cd89;
+  --color-success-soft: #0c2a1d;
+  --color-warning: #fdb022;
+  --color-warning-soft: #2e2210;
+  --color-danger: #f97066;
+  --color-danger-soft: #331816;
+  --color-info: #a48afb;
+  --color-info-soft: #211a3d;
+  --color-success-solid: #079455;
+  --color-warning-solid: #b54708;
+  --color-danger-solid: #d92d20;
+  --color-danger-solid-hover: #f04438;
+  --color-star: #fdb022;
+  --color-chart-1: #818cf8;
+  --color-chart-2: #47cd89;
+  --color-chart-3: #fdb022;
+  --color-chart-4: #98a2b3;
   --shadow-pop: 0 6px 24px -6px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.08);
   --shadow-dialog: 0 24px 48px -12px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.08);
 }
@@ -167,6 +182,11 @@
 
   h1, h2, h3, h4 {
     text-wrap: balance;
+  }
+
+  h1 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
   }
 
   /* Grid items may shrink below their content width, so long text can't force horizontal scroll. */
@@ -231,6 +251,10 @@
   .scrollbar-thin {
     scrollbar-width: thin;
     scrollbar-color: var(--color-line-strong) transparent;
+  }
+  .scrollbar-nav {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-nav-line) transparent;
   }
 }
 

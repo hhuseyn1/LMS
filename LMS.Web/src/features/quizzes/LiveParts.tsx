@@ -21,7 +21,7 @@ export function Countdown({ seconds, total }: { seconds: number; total: number }
           strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={circumference * (1 - ratio)}
-          className={cn('transition-[stroke-dashoffset] duration-300', seconds <= 5 ? 'stroke-danger' : 'stroke-action')}
+          className={cn('transition-[stroke-dashoffset] duration-300', seconds <= 5 ? 'stroke-danger' : 'stroke-brand-600')}
         />
       </svg>
       <span className={cn('absolute inset-0 flex items-center justify-center text-lg font-bold tabular-nums', seconds <= 5 ? 'text-danger' : 'text-ink')}>
@@ -93,7 +93,7 @@ export function Leaderboard({ entries, highlight, limit = 5 }: { entries: QuizLe
   const row = (entry: QuizLeaderboardEntry) => (
     <li
       key={entry.participantId}
-      className={cn('flex items-center gap-3 rounded-md px-3 py-2', entry.participantId === highlight ? 'bg-selected text-on-selected' : 'bg-canvas')}
+      className={cn('flex items-center gap-3 rounded-md px-3 py-2', entry.participantId === highlight ? 'bg-brand-50 text-brand-800' : 'bg-canvas')}
     >
       <span className={cn('flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold', entry.rank === 1 ? 'bg-star text-white' : 'bg-sunken text-ink-2')}>
         {entry.rank === 1 ? <Trophy className="size-3.5" /> : entry.rank}

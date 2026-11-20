@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { PreferenceControls } from '@/components/layout/PreferenceControls'
-import { BrandMark } from '@/components/layout/Brand'
+import { BrandMark, Wordmark } from '@/components/layout/Brand'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
 import { Field } from '@/components/ui/Field'
@@ -48,32 +48,44 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_32rem]">
-      <div className="hidden bg-brand-panel p-10 text-white lg:flex lg:flex-col lg:justify-between">
+    <div className="grid min-h-dvh bg-surface lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+      <section aria-label={t('About Logbook')} className="hidden flex-col justify-between gap-12 bg-brand-panel px-14 py-12 text-white lg:flex">
         <div className="flex items-center gap-2.5">
-          <BrandMark />
-          <span className="text-[15px] font-semibold tracking-tight">LMS</span>
+          <BrandMark className="size-[38px]" />
+          <Wordmark className="text-[22px]" />
         </div>
-        <div className="max-w-md">
-          <p className="text-2xl leading-snug font-semibold tracking-tight text-white">
-            {t('Lessons, attendance, homework, exams and payments in one place.')}
+        <div className="max-w-[520px] space-y-5">
+          <p className="font-display text-[52px] leading-[1.05] font-bold tracking-[-0.03em]">
+            {t('Every lesson, homework and payment in one place.')}
           </p>
-          <p className="mt-3 text-sm text-white/70">{t('Sign in with the account your academy created for you.')}</p>
+          <p className="text-[17px] leading-relaxed text-nav-ink">{t('One home for the students, teachers, managers and admins of your academy.')}</p>
         </div>
-      </div>
+        <ul className="grid max-w-[520px] grid-cols-3 gap-3">
+          {[
+            [t('Schedule'), t('Live calendar')],
+            [t('Progress'), t('Track roadmap')],
+            [t('Payments'), t('Installments')],
+          ].map(([label, value]) => (
+            <li key={label} className="flex flex-col gap-1.5 rounded-[12px] border border-nav-line p-4">
+              <span className="text-[13px] text-nav-ink-muted">{label}</span>
+              <span className="font-semibold">{value}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
 
-      <main className="relative flex items-center justify-center px-5 py-10">
+      <main className="relative flex items-center justify-center px-6 py-12">
         <PreferenceControls className="absolute top-4 right-4 left-4 justify-end gap-3" />
-        <div className="w-full max-w-sm">
+        <div className="w-full max-w-[400px]">
           <div className="mb-8 flex items-center gap-2.5 lg:hidden">
             <BrandMark />
-            <span className="text-[15px] font-semibold tracking-tight">LMS</span>
+            <Wordmark className="text-ink" />
           </div>
 
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">{t('Sign in')}</h1>
-          <p className="mt-1 text-sm text-ink-3">{t('Enter your email and password to continue.')}</p>
+          <h1 className="text-[30px] leading-tight font-bold text-ink">{t('Sign in')}</h1>
+          <p className="mt-1.5 text-[15px] text-ink-3">{t('Use the email your academy gave you.')}</p>
 
-          <form noValidate onSubmit={handleSubmit(onSubmit)} className="mt-7 space-y-4">
+          <form noValidate onSubmit={handleSubmit(onSubmit)} className="mt-7 space-y-5">
             {formError && <Alert tone="danger">{formError}</Alert>}
 
             <Field label={t('Email')} error={errors.email?.message}>
@@ -82,6 +94,8 @@ export default function LoginPage() {
                 autoComplete="username"
                 autoFocus
                 inputMode="email"
+                placeholder="you@academy.az"
+                className="sm:h-[46px]"
                 {...register('email', {
                   required: t('Enter your email.'),
                   pattern: { value: /^\S+@\S+\.\S+$/, message: t('Enter a valid email address.') },
@@ -90,12 +104,13 @@ export default function LoginPage() {
             </Field>
 
             <Field label={t('Password')} error={errors.password?.message}>
-              <PasswordInput autoComplete="current-password" {...register('password', { required: t('Enter your password.') })} />
+              <PasswordInput autoComplete="current-password" className="sm:h-[46px]" {...register('password', { required: t('Enter your password.') })} />
             </Field>
 
-            <Button type="submit" variant="primary" loading={isSubmitting} className="w-full">
+            <Button type="submit" variant="primary" loading={isSubmitting} className="h-12 w-full text-base">
               {isSubmitting ? t('Signing in…') : t('Sign in')}
             </Button>
+            <p className="text-center text-[13px] text-ink-3">{t('Trouble signing in? Contact your academy manager.')}</p>
           </form>
         </div>
       </main>

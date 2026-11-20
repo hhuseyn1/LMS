@@ -13,7 +13,7 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
   ref,
 ) {
   const field = useFieldProps()
-  return <input ref={ref} type={type} className={cn(control, 'h-11 sm:h-9', className)} {...field} {...props} />
+  return <input ref={ref} type={type} className={cn(control, 'h-11 sm:h-10', className)} {...field} {...props} />
 })
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea(
@@ -31,7 +31,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSel
   const field = useFieldProps()
   return (
     <div className="relative">
-      <select ref={ref} className={cn(control, 'h-11 appearance-none pr-9 sm:h-9', className)} {...field} {...props}>
+      <select ref={ref} className={cn(control, 'h-11 appearance-none pr-9 sm:h-10', className)} {...field} {...props}>
         {children}
       </select>
       <ChevronDown className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-ink-3" aria-hidden="true" />
@@ -56,7 +56,7 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Che
         ref={ref}
         id={inputId}
         type="checkbox"
-        className="mt-0.5 size-4 shrink-0 cursor-pointer rounded-xs border-line-strong accent-brand-600"
+        className="mt-0.5 size-4 shrink-0 cursor-pointer rounded-xs border-line-strong accent-[var(--color-accent)]"
         {...props}
       />
       <span>
