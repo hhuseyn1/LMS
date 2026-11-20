@@ -99,7 +99,10 @@ using (var scope = app.Services.CreateScope())
     await context.Database.MigrateAsync();
 
     if (app.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("ApiSettings:SeedDemoData"))
+    {
         await DbSeeder.SeedAsync(context, passwordService);
+        await DemoDataSeeder.SeedAsync(context, passwordService);
+    }
 }
 
 app.MapControllers();
