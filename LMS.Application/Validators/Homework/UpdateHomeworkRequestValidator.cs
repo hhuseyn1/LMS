@@ -1,3 +1,4 @@
+using LMS.Application.Constants;
 using FluentValidation;
 using LMS.Application.Models.Requests;
 
@@ -12,6 +13,7 @@ public class UpdateHomeworkRequestValidator : AbstractValidator<UpdateHomeworkRe
             RuleFor(request => request.Title!).NotEmpty().MaximumLength(200);
         });
 
+        RuleFor(request => request.Comment!).MaximumLength(FieldLimits.HomeworkComment).When(request => request.Comment is not null);
         When(request => request.File is not null, () =>
         {
             RuleFor(request => request.FileName).NotEmpty();

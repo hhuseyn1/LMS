@@ -20,6 +20,7 @@ import { formatDate } from '@/lib/dates'
 import type { Course } from '@/types/models'
 import { useCourses } from '../groups/hooks'
 import { t } from '@/i18n'
+import { MAX_LENGTH } from '@/lib/validation'
 
 export default function CoursesPage() {
   const confirm = useConfirm()
@@ -122,10 +123,10 @@ function CourseDialog({ target, onClose }: { target: Course | 'new' | null; onCl
       <DialogForm onSubmit={handleSubmit((values) => save.mutate(values))}>
         <DialogBody className="space-y-4">
           <Field label={t('Name')} required error={formState.errors.name?.message}>
-            <Input autoFocus autoComplete="off" {...register('name', { validate: (value) => value.trim().length > 0 || t('Enter a course name.') })} />
+            <Input autoFocus autoComplete="off" maxLength={MAX_LENGTH.catalogName} {...register('name', { validate: (value) => value.trim().length > 0 || t('Enter a course name.') })} />
           </Field>
           <Field label={t('Description')}>
-            <Textarea rows={3} {...register('description')} />
+            <Textarea rows={3} maxLength={MAX_LENGTH.description} {...register('description')} />
           </Field>
           {course && <Checkbox label={t('Active')} {...register('isActive')} />}
         </DialogBody>

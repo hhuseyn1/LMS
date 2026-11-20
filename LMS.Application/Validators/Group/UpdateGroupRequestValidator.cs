@@ -1,3 +1,4 @@
+using LMS.Application.Constants;
 using FluentValidation;
 using LMS.Domain.Models.Requests;
 
@@ -9,6 +10,7 @@ public class UpdateGroupRequestValidator : AbstractValidator<UpdateGroupRequest>
     {
         RuleFor(request => request.Name!)
             .NotEmpty()
+            .MaximumLength(FieldLimits.CatalogName)
             .When(request => request.Name is not null);
 
         When(request => request.StudentIds is not null && request.StudentIds.Any(), () =>

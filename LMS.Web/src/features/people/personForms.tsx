@@ -6,6 +6,7 @@ import { PhoneInput } from '@/components/ui/PhoneInput'
 import { LIMITS } from '@/lib/config'
 import { suggestEmail } from '@/lib/format'
 import { t } from '@/i18n'
+import { MAX_LENGTH, requiredText } from '@/lib/validation'
 
 export interface PersonValues {
   name: string
@@ -34,13 +35,13 @@ export function PersonFields({ nameRequired = true, lockNames = false }: { nameR
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <Field label={t('First name')} required={nameRequired} error={errors.name?.message}>
-        <Input autoComplete="off" readOnly={lockNames} {...register('name', nameRequired ? { required: t('Enter a first name.') } : {})} />
+        <Input autoComplete="off" readOnly={lockNames} maxLength={MAX_LENGTH.personName} {...register('name', nameRequired ? { validate: requiredText(t('Enter a first name.')) } : {})} />
       </Field>
       <Field label={t('Last name')} required={nameRequired} error={errors.surname?.message}>
-        <Input autoComplete="off" readOnly={lockNames} {...register('surname', nameRequired ? { required: t('Enter a last name.') } : {})} />
+        <Input autoComplete="off" readOnly={lockNames} maxLength={MAX_LENGTH.personName} {...register('surname', nameRequired ? { validate: requiredText(t('Enter a last name.')) } : {})} />
       </Field>
       <Field label={t('Patronymic')} error={errors.patronymic?.message}>
-        <Input autoComplete="off" {...register('patronymic')} />
+        <Input autoComplete="off" maxLength={MAX_LENGTH.personName} {...register('patronymic')} />
       </Field>
       <Field label={t('Phone')} hint={t('Azerbaijani mobile number.')} error={errors.phoneNumber?.message}>
         <Controller
@@ -77,6 +78,7 @@ export function CredentialFields() {
         <Input
           type="email"
           autoComplete="off"
+          maxLength={MAX_LENGTH.email}
           onFocus={suggest}
           {...register('email', {
             required: t('Enter an email address.'),

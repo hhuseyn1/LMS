@@ -1,3 +1,4 @@
+using LMS.Application.Constants;
 using FluentValidation;
 using LMS.Domain.Constants;
 using LMS.Domain.Models.Requests;
@@ -9,11 +10,11 @@ public class UpdateTeacherProfileRequestValidator : AbstractValidator<UpdateTeac
     public UpdateTeacherProfileRequestValidator()
     {
         RuleFor(request => request.Patronymic)
-            .MaximumLength(200)
+            .MaximumLength(FieldLimits.PersonName)
             .When(request => !string.IsNullOrWhiteSpace(request.Patronymic));
 
         RuleFor(request => request.PhoneNumber)
-            .MaximumLength(50)
+            .MaximumLength(FieldLimits.PhoneNumber)
             .Matches(ValidationConstants.AzerbaijaniMobilePhone)
             .WithMessage(ValidationConstants.AzerbaijaniMobilePhoneMessage)
             .When(request => !string.IsNullOrWhiteSpace(request.PhoneNumber));

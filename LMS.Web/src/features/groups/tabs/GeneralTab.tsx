@@ -13,6 +13,8 @@ import { LIMITS } from '@/lib/config'
 import type { Group } from '@/types/models'
 import { useCourses, useFaculties } from '../hooks'
 import { t } from '@/i18n'
+import { NumberInput } from '@/components/ui/NumberInput'
+import { MAX_LENGTH, numberRule, parseNumber, requiredText } from '@/lib/validation'
 
 interface Values {
   name: string
@@ -50,7 +52,7 @@ export function GeneralTab({ group }: { group: Group }) {
       if (values.name.trim() !== (group.name ?? '')) await groupsApi.rename(group.id, values.name.trim())
       await groupsApi.updateSettings(group.id, {
         isDefault: values.isDefault,
-        maxStudent: Number(values.maxStudent),
+        maxStudent: parseNumber(values.maxStudent) as number,
         facultyId: values.facultyId || null,
         courseId: values.courseId || null,
       })
@@ -71,7 +73,7 @@ export function GeneralTab({ group }: { group: Group }) {
       <Section title={t('Details and settings')}>
         <form noValidate onSubmit={handleSubmit((values) => save.mutate(values))} className="space-y-5">
           <Field label={t('Group name')} required error={errors.name?.message}>
-            <Input {...register('name', { validate: (value) => value.trim().length > 0 || t('Enter a group name.') })} />
+            <Input maxLength={MAX_LENGTH.catalogName} {...register('name', { validate: requiredText(t('Enter a group name.')) })} />
           </Field>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -96,15 +98,14 @@ export function GeneralTab({ group }: { group: Group }) {
               </Select>
             </Field>
             <Field label={t('Maximum students')} required error={errors.maxStudent?.message} hint={t('Between 1 and {{maxGroupCapacity}}.', { maxGroupCapacity: LIMITS.maxGroupCapacity })}>
-              <Input
-                type="number"
-                inputMode="numeric"
+              <NumberInput
                 {...register('maxStudent', {
-                  required: t('Enter a number.'),
-                  validate: (value) => {
-                    const n = Number(value)
-                    return (Number.isInteger(n) && n >= 1 && n <= LIMITS.maxGroupCapacity) || t('Use a whole number from 1 to {{maxGroupCapacity}}.', { maxGroupCapacity: LIMITS.maxGroupCapacity })
-                  },
+                  validate: numberRule({
+                    required: true,
+                    min: 1,
+                    max: LIMITS.maxGroupCapacity,
+                    rangeMessage: t('Use a whole number from 1 to {{maxGroupCapacity}}.', { maxGroupCapacity: LIMITS.maxGroupCapacity }),
+                  }),
                 })}
               />
             </Field>

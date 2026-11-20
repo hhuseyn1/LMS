@@ -20,7 +20,7 @@ public class GradeSubmissionRequestValidator : AbstractValidator<GradeSubmission
         });
 
         RuleFor(request => request.Note!)
-            .MaximumLength(2000)
+            .MaximumLength(FieldLimits.TeacherNote)
             .When(request => !string.IsNullOrWhiteSpace(request.Note));
     }
 }
