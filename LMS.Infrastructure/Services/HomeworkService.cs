@@ -536,7 +536,7 @@ public class HomeworkService(
         var count = await query.CountAsync();
 
         var items = await query
-            .OrderByDescending(homework => homework.Deadline)
+            .OrderByDescending(homework => homework.Created)
             .Skip(skip)
             .Take(take)
             .Select(homework => homework.MapToModelWithStudent(studentId))

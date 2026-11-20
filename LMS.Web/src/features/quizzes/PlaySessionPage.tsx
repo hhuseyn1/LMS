@@ -153,7 +153,7 @@ export default function PlaySessionPage() {
   } else if (!fullscreen || !armed) {
     body = (
       <Panel
-        icon={<Maximize className="size-10 text-action" />}
+        icon={<Maximize className="size-10 text-brand-600" />}
         title={armed || warning ? t('Return to fullscreen to continue') : t('Ready, {{name}}?', { name: name || t('student') })}
         text={t('The quiz only shows while this page is fullscreen. Do not switch tabs, press Alt+Tab or leave fullscreen.')}
       >
@@ -168,7 +168,7 @@ export default function PlaySessionPage() {
     )
   } else if (state.status === 'Lobby') {
     body = (
-      <Panel icon={<Hourglass className="size-10 text-action" />} title={t('You are in!')} text={t('Waiting for your teacher to start the first question. {{count}} students have joined.', { count: state.playerCount })} />
+      <Panel icon={<Hourglass className="size-10 text-brand-600" />} title={t('You are in!')} text={t('Waiting for your teacher to start the first question. {{count}} students have joined.', { count: state.playerCount })} />
     )
   } else if (question) {
     const revealed = state.status === 'Reveal'
