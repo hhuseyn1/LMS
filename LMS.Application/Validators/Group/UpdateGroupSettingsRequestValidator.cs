@@ -1,3 +1,4 @@
+using LMS.Application.Constants;
 using FluentValidation;
 using LMS.Domain.Models.Requests;
 
@@ -8,7 +9,7 @@ public class UpdateGroupSettingsRequestValidator : AbstractValidator<UpdateGroup
     public UpdateGroupSettingsRequestValidator()
     {
         RuleFor(request => request.MaxStudent)
-            .Must(max => !max.HasValue || max.Value > 0)
-            .WithMessage("Maximum student count must be positive.");
+            .Must(max => !max.HasValue || max.Value is > 0 and <= AppConstants.MaxGroupCapacity)
+            .WithMessage($"Maximum student count must be between 1 and {AppConstants.MaxGroupCapacity}.");
     }
 }

@@ -1,3 +1,4 @@
+using LMS.Application.Constants;
 using FluentValidation;
 using LMS.Domain.Models.Requests;
 
@@ -7,7 +8,7 @@ public class CreateGroupRequestValidator : AbstractValidator<CreateGroupRequest>
 {
     public CreateGroupRequestValidator()
     {
-        RuleFor(request => request.Name).NotEmpty().WithMessage("Group name is required.");
+        RuleFor(request => request.Name).NotEmpty().WithMessage("Group name is required.").MaximumLength(FieldLimits.CatalogName);
         When(request => request.StudentIds is not null && request.StudentIds.Any(), () =>
         {
             RuleForEach(request => request.StudentIds!)

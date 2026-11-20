@@ -1,3 +1,4 @@
+using LMS.Application.Constants;
 using FluentValidation;
 using LMS.Domain.Models.Requests;
 
@@ -8,7 +9,7 @@ public class RejectSubmissionRequestValidator : AbstractValidator<RejectSubmissi
     public RejectSubmissionRequestValidator()
     {
         RuleFor(request => request.Reason!)
-            .MaximumLength(2000)
+            .MaximumLength(FieldLimits.RejectionReason)
             .When(request => !string.IsNullOrWhiteSpace(request.Reason));
     }
 }

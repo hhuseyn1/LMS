@@ -1,3 +1,4 @@
+using LMS.Application.Constants;
 using FluentValidation;
 using LMS.Domain.Models.Requests;
 
@@ -9,6 +10,7 @@ public class UpdateRoomRequestValidator : AbstractValidator<UpdateRoomRequest>
     {
         RuleFor(request => request.Name!)
             .NotEmpty()
+            .MaximumLength(FieldLimits.RoomName)
             .When(request => request.Name is not null);
     }
 }

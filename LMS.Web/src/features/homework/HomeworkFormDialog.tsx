@@ -12,6 +12,7 @@ import { useAppMutation } from '@/hooks/useAppMutation'
 import { addDays, deadlineToInput, inputToDeadline, today } from '@/lib/dates'
 import type { Homework } from '@/types/models'
 import { t } from '@/i18n'
+import { MAX_LENGTH } from '@/lib/validation'
 
 interface Values {
   title: string
@@ -110,7 +111,7 @@ export function HomeworkFormDialog({ target, onClose }: HomeworkFormDialogProps)
           </div>
 
           <Field label={t('Instructions')} hint={t('Optional. Shown to students with the task.')}>
-            <Textarea rows={3} {...register('comment')} />
+            <Textarea rows={3} maxLength={MAX_LENGTH.description} {...register('comment')} />
           </Field>
 
           <Field label={homework ? t('Replace task file') : t('Task file')} required={!homework} error={fileMissing ? t('Attach the task file.') : undefined} hint={homework ? t('Leave empty to keep the current file.') : undefined}>

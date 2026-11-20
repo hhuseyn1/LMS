@@ -25,6 +25,7 @@ import { SubmissionStatus } from '@/types/enums'
 import type { Homework } from '@/types/models'
 import { SubmissionStatusBadge } from './status'
 import { t } from '@/i18n'
+import { MAX_LENGTH } from '@/lib/validation'
 
 type Filter = 'all' | 'pending'
 
@@ -201,7 +202,7 @@ function SubmitDialog({ homework, onClose }: { homework: Homework | null; onClos
             <FileInput file={file} onChange={setFile} disabled={submit.isPending} />
           </Field>
           <Field label={t('Note to your teacher')} hint={t('Optional.')}>
-            <Textarea rows={3} maxLength={2000} value={note} onChange={(event) => setNote(event.target.value)} />
+            <Textarea rows={3} maxLength={MAX_LENGTH.teacherNote} value={note} onChange={(event) => setNote(event.target.value)} />
           </Field>
         </DialogBody>
         <DialogFooter>

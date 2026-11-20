@@ -19,6 +19,7 @@ import type { Room } from '@/types/models'
 import { useRooms } from '../groups/hooks'
 import { Badge } from '@/components/ui/Badge'
 import { t } from '@/i18n'
+import { MAX_LENGTH } from '@/lib/validation'
 
 export default function RoomsPage() {
   const confirm = useConfirm()
@@ -133,7 +134,7 @@ function RoomDialog({ target, onClose }: { target: Room | 'new' | null; onClose:
       <DialogForm onSubmit={handleSubmit((values) => save.mutate(values))}>
         <DialogBody className="space-y-4">
           <Field label={t('Name')} required error={formState.errors.name?.message}>
-            <Input autoFocus autoComplete="off" {...register('name', { validate: (value) => value.trim().length > 0 || t('Enter a room name.') })} />
+            <Input autoFocus autoComplete="off" maxLength={MAX_LENGTH.roomName} {...register('name', { validate: (value) => value.trim().length > 0 || t('Enter a room name.') })} />
           </Field>
           <Checkbox label={t('Available')} description={t('Unavailable rooms can’t be chosen for lessons.')} {...register('isAvailable')} />
         </DialogBody>

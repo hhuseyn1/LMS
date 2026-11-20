@@ -20,6 +20,8 @@ import { useAppMutation } from '@/hooks/useAppMutation'
 import { formatDate } from '@/lib/dates'
 import type { PaymentPlanType } from '@/types/models'
 import { t } from '@/i18n'
+import { NumberInput } from '@/components/ui/NumberInput'
+import { MAX_LENGTH, numberRule, parseNumber, requiredText } from '@/lib/validation'
 
 const installments = (interval: number, total: number) => Math.ceil(total / Math.max(interval, 1))
 
@@ -131,7 +133,7 @@ function PlanDialog({ target, onClose }: { target: PaymentPlanType | 'new' | nul
     defaultValues: { name: '', intervalMonths: '1', totalDurationMonths: '12', discountPercentage: '0', description: '', isActive: true },
   })
   const { errors } = formState
-  const [interval, total] = [Number(watch('intervalMonths')), Number(watch('totalDurationMonths'))]
+  const [interval, total] = [parseNumber(watch('intervalMonths')) ?? Number.NaN, parseNumber(watch('totalDurationMonths')) ?? Number.NaN]
 
   useEffect(() => {
     if (target !== null) {
@@ -150,9 +152,9 @@ function PlanDialog({ target, onClose }: { target: PaymentPlanType | 'new' | nul
     (values: PlanValues) => {
       const body = {
         name: values.name.trim(),
-        intervalMonths: Number(values.intervalMonths),
-        totalDurationMonths: Number(values.totalDurationMonths),
-        discountPercentage: Number(values.discountPercentage || 0),
+        intervalMonths: parseNumber(values.intervalMonths) as number,
+        totalDurationMonths: parseNumber(values.totalDurationMonths) as number,
+        discountPercentage: parseNumber(values.discountPercentage, 2) ?? 0,
         description: values.description.trim() || null,
         isActive: values.isActive,
       }
@@ -168,31 +170,29 @@ function PlanDialog({ target, onClose }: { target: PaymentPlanType | 'new' | nul
       <DialogForm onSubmit={handleSubmit((values) => save.mutate(values))}>
         <DialogBody className="space-y-4">
           <Field label={t('Name')} required error={errors.name?.message}>
-            <Input autoFocus autoComplete="off" placeholder={t('e.g. Monthly payment')} {...register('name', { validate: (value) => value.trim().length > 0 || t('Enter a plan name.') })} />
+            <Input autoFocus autoComplete="off" placeholder={t('e.g. Monthly payment')} maxLength={MAX_LENGTH.catalogName} {...register('name', { validate: requiredText(t('Enter a plan name.')) })} />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={t('Interval (months)')} required error={errors.intervalMonths?.message}>
-              <Input type="number" min={1} inputMode="numeric" {...register('intervalMonths', { required: t('Required.'), min: { value: 1, message: t('At least 1 month.') } })} />
+              <NumberInput {...register('intervalMonths', { validate: numberRule({ required: true, min: 1, max: 12, requiredMessage: t('Required.'), rangeMessage: t('Use 1 to 12 months.') }) })} />
             </Field>
             <Field label={t('Total duration (months)')} required error={errors.totalDurationMonths?.message}>
-              <Input
-                type="number"
-                min={1}
-                inputMode="numeric"
+              <NumberInput
                 {...register('totalDurationMonths', {
-                  required: t('Required.'),
-                  min: { value: 1, message: t('At least 1 month.') },
-                  validate: (value) => Number(value) >= interval || t('The duration can’t be shorter than the interval.'),
+                  validate: {
+                    range: numberRule({ required: true, min: 1, max: 120, requiredMessage: t('Required.'), rangeMessage: t('Use 1 to 120 months.') }),
+                    interval: (value) => Number.isNaN(interval) || (parseNumber(value) ?? 0) >= interval || t('The duration can’t be shorter than the interval.'),
+                  },
                 })}
               />
             </Field>
           </div>
           {preview && <p className="rounded-md bg-brand-50 px-3 py-2 text-[13px] text-brand-800">{preview}</p>}
           <Field label={t('Discount (%)')} error={errors.discountPercentage?.message}>
-            <Input type="number" min={0} max={100} step="0.01" inputMode="decimal" {...register('discountPercentage', { min: { value: 0, message: t('Use 0–100.') }, max: { value: 100, message: t('Use 0–100.') } })} />
+            <NumberInput decimals={2} {...register('discountPercentage', { validate: numberRule({ decimals: 2, min: 0, max: 100, rangeMessage: t('Use 0–100.') }) })} />
           </Field>
           <Field label={t('Description')}>
-            <Textarea rows={2} {...register('description')} />
+            <Textarea rows={2} maxLength={MAX_LENGTH.shortText} {...register('description')} />
           </Field>
           <Checkbox label={t('Active')} description={t('Only active plans can be chosen for students.')} {...register('isActive')} />
         </DialogBody>

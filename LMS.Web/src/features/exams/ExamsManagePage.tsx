@@ -26,6 +26,7 @@ import type { Exam } from '@/types/models'
 import { useGroupOption } from '../groups/hooks'
 import { SubmissionsPanel } from './SubmissionsPanel'
 import { t } from '@/i18n'
+import { MAX_LENGTH } from '@/lib/validation'
 
 export function ExamsManagePage() {
   const role = useRole()
@@ -273,7 +274,7 @@ function CreateExamDialog({ open, onClose, defaultGroupId, onCreated }: { open: 
       <DialogForm onSubmit={handleSubmit((values) => create.mutate(values))}>
         <DialogBody className="space-y-4">
           <Field label={t('Title')} required error={formState.errors.title?.message}>
-            <Input autoFocus autoComplete="off" {...register('title', { validate: (value) => value.trim().length > 0 || t('Enter a title.') })} />
+            <Input autoFocus autoComplete="off" maxLength={MAX_LENGTH.title} {...register('title', { validate: (value) => value.trim().length > 0 || t('Enter a title.') })} />
           </Field>
           <Field label={t('Group')} required error={formState.errors.groupId?.message}>
             <SearchSelect
