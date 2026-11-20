@@ -12,5 +12,9 @@
  "{{count}} rules created._one": "{{count}} rule created.",
  "{{count}} students marked present._one": "{{count}} student marked present.",
  "{{count}} absences in a row_one": "{{count}} absence in a row",
- "{{label}}: {{count}} tickets_one": "{{label}}: {{count}} ticket"
+ "{{label}}: {{count}} tickets_one": "{{label}}: {{count}} ticket",
+ "{{count}} absences_one": "{{count}} absence",
+ "{{count}} absences_other": "{{count}} absences",
+ "{{count}} new this month_one": "{{count}} new this month",
+ "{{count}} new this month_other": "{{count}} new this month"
 }

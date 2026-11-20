@@ -42,7 +42,7 @@ export function Field({ label, hint, error, required, hideLabel, className, chil
   return (
     <FieldContext.Provider value={{ id, describedBy, invalid: Boolean(error), required: Boolean(required) }}>
       <div className={cn('min-w-0', className)}>
-        <label htmlFor={id} className={cn('mb-1.5 block text-[13px] font-medium text-ink', hideLabel && 'sr-only')}>
+        <label htmlFor={id} className={cn('mb-1.5 block text-[13px] font-semibold text-ink-2', hideLabel && 'sr-only')}>
           {label}
           {required && (
             <span className="ml-0.5 text-danger" aria-hidden="true">

@@ -7,7 +7,7 @@ export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'dang
 export type ButtonSize = 'sm' | 'md'
 
 const base =
-  'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium transition-colors duration-100 select-none ' +
+  'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md font-semibold transition-colors duration-100 select-none ' +
   'disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50'
 
 const variants: Record<ButtonVariant, string> = {
@@ -19,8 +19,8 @@ const variants: Record<ButtonVariant, string> = {
 }
 
 const sizes: Record<ButtonSize, string> = {
-  sm: 'h-10 px-3 text-[13px] sm:h-8',
-  md: 'h-11 px-4 text-sm sm:h-9',
+  sm: 'h-10 px-3.5 text-[13px] sm:h-9',
+  md: 'h-11 px-[18px] text-sm',
 }
 
 export function buttonStyles(variant: ButtonVariant = 'secondary', size: ButtonSize = 'md', className?: string) {
@@ -88,7 +88,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
       className={cn(
         base,
         variants[variant],
-        size === 'sm' ? 'size-10 sm:size-8' : 'size-11 sm:size-9',
+        size === 'sm' ? 'size-10 sm:size-9' : 'size-11',
         className,
       )}
       {...props}

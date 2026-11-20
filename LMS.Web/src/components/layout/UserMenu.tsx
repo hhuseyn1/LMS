@@ -34,14 +34,14 @@ export function UserMenu() {
         <button
           type="button"
           {...props}
-          className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left hover:bg-sunken"
+          className="flex w-full items-center gap-3 rounded-[12px] bg-nav-raised px-3 py-2.5 text-left transition-colors hover:bg-nav-line"
         >
           <Avatar name={name} src={profile.data?.photoUrl} size="sm" />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[13px] font-medium text-ink">{name}</span>
-            <span className="block truncate text-xs text-ink-3">{ROLE_LABEL[user.role]}</span>
+            <span className="block truncate text-sm font-semibold text-white">{name}</span>
+            <span className="block truncate text-xs text-nav-ink-muted">{ROLE_LABEL[user.role]}</span>
           </span>
-          <ChevronsUpDown className="size-4 shrink-0 text-ink-4" aria-hidden="true" />
+          <ChevronsUpDown className="size-4 shrink-0 text-nav-ink-muted" aria-hidden="true" />
         </button>
       )}
     />
