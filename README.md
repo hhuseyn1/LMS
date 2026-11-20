@@ -7,17 +7,17 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/hhuseyn1/LMS/actions/workflows/deploy-api.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/hhuseyn1/LMS/deploy-api.yml?style=flat-square&label=API%20deploy" alt="API deploy">
+  <a href="https://github.com/luxpeu1/LMS/actions/workflows/deploy-api.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/luxpeu1/LMS/deploy-api.yml?style=flat-square&label=API%20deploy" alt="API deploy">
   </a>
-  <a href="https://github.com/hhuseyn1/LMS/actions/workflows/deploy-frontend.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/hhuseyn1/LMS/deploy-frontend.yml?style=flat-square&label=frontend%20deploy" alt="Frontend deploy">
+  <a href="https://github.com/luxpeu1/LMS/actions/workflows/deploy-frontend.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/luxpeu1/LMS/deploy-frontend.yml?style=flat-square&label=frontend%20deploy" alt="Frontend deploy">
   </a>
   <a href="https://github.com/hhuseyn1/LMS/commits/master">
-    <img src="https://img.shields.io/github/last-commit/hhuseyn1/LMS?style=flat-square" alt="Last commit">
+    <img src="https://img.shields.io/github/last-commit/luxpeu1/LMS?style=flat-square" alt="Last commit">
   </a>
   <a href="./LICENSE">
-    <img src="https://img.shields.io/github/license/hhuseyn1/LMS?style=flat-square" alt="License">
+    <img src="https://img.shields.io/github/license/luxpeu1/LMS?style=flat-square" alt="License">
   </a>
 </p>
 
