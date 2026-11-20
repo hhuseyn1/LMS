@@ -1,3 +1,4 @@
+﻿using FluentValidation;
 using LMS.API.Models.Requests;
 using LMS.Application.Interfaces;
 using LMS.Application.Models.Requests;
@@ -58,7 +59,7 @@ public class HomeworksController(IHomeworkService homeworkService) : BaseApiCont
     [Authorize(Roles = "Admin,Manager,Teacher")]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(20 * 1024 * 1024)]
-    public async Task<Guid> CreateHomeworkAsync([FromForm] CreateHomeworkForm form)
+    public async Task<Guid> CreateHomeworkAsync([FromForm] CreateHomeworkForm form, [FromServices] IValidator<CreateHomeworkRequest> validator)
     {
         var teacherId = GetUserId();
 
@@ -80,6 +81,7 @@ public class HomeworksController(IHomeworkService homeworkService) : BaseApiCont
             BannerLength = form.Banner?.Length ?? 0,
         };
 
+        await ValidateAsync(validator, request);
         return await _homeworkService.CreateHomeworkAsync(request, teacherId);
     }
 
@@ -88,7 +90,7 @@ public class HomeworksController(IHomeworkService homeworkService) : BaseApiCont
     [Authorize(Roles = "Admin,Manager,Teacher")]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(20 * 1024 * 1024)]
-    public async Task UpdateHomeworkAsync(Guid homeworkId, [FromForm] UpdateHomeworkForm form)
+    public async Task UpdateHomeworkAsync(Guid homeworkId, [FromForm] UpdateHomeworkForm form, [FromServices] IValidator<UpdateHomeworkRequest> validator)
     {
         await using var fileStream = form.File?.OpenReadStream();
         await using var bannerStream = form.Banner?.OpenReadStream();
@@ -107,6 +109,7 @@ public class HomeworksController(IHomeworkService homeworkService) : BaseApiCont
             BannerLength = form.Banner?.Length ?? 0,
         };
 
+        await ValidateAsync(validator, request);
         await _homeworkService.UpdateHomeworkAsync(homeworkId, request, GetUserId());
     }
 
@@ -195,7 +198,7 @@ public class HomeworksController(IHomeworkService homeworkService) : BaseApiCont
     [Authorize(Roles = "Student")]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(20 * 1024 * 1024)]
-    public async Task<Guid> SubmitHomeworkAsync(Guid homeworkId, [FromForm] SubmitHomeworkForm form)
+    public async Task<Guid> SubmitHomeworkAsync(Guid homeworkId, [FromForm] SubmitHomeworkForm form, [FromServices] IValidator<SubmitHomeworkRequest> validator)
     {
         var studentId = GetUserId();
 
@@ -209,6 +212,7 @@ public class HomeworksController(IHomeworkService homeworkService) : BaseApiCont
             Note = form.Note,
         };
 
+        await ValidateAsync(validator, request);
         return await _homeworkService.SubmitHomeworkAsync(studentId, homeworkId, request);
     }
 

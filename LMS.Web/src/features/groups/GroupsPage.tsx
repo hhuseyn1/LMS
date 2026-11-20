@@ -22,6 +22,7 @@ import { fullName } from '@/lib/format'
 import type { Group } from '@/types/models'
 import { useFaculties } from './hooks'
 import { t } from '@/i18n'
+import { MAX_LENGTH } from '@/lib/validation'
 
 export default function GroupsPage() {
   const table = useTableState({ sort: { key: 'Name', desc: false } })
@@ -176,7 +177,7 @@ function CreateGroupDialog({ open, onClose }: { open: boolean; onClose: () => vo
       <DialogForm onSubmit={handleSubmit((values) => create.mutate(values))}>
         <DialogBody className="space-y-4">
           <Field label={t('Group name')} required error={formState.errors.name?.message}>
-            <Input autoComplete="off" autoFocus {...register('name', { validate: (value) => value.trim().length > 0 || t('Enter a group name.') })} />
+            <Input autoComplete="off" autoFocus maxLength={MAX_LENGTH.catalogName} {...register('name', { validate: (value) => value.trim().length > 0 || t('Enter a group name.') })} />
           </Field>
           <Field label={t('Faculty')} required error={formState.errors.facultyId?.message}>
             <Select {...register('facultyId', { required: t('Choose a faculty.') })}>

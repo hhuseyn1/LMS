@@ -24,6 +24,7 @@ import type { SupportTicketStatus as Status } from '@/types/enums'
 import type { SupportTicket } from '@/types/models'
 import { CATEGORY_LABEL, STATUS_LABEL, STATUS_ORDER, TicketStatusBadge } from './labels'
 import { t } from '@/i18n'
+import { MAX_LENGTH } from '@/lib/validation'
 
 export default function SupportPage() {
   const role = useRole()
@@ -141,7 +142,7 @@ function NewTicketDialog({ open, onClose }: { open: boolean; onClose: () => void
             <Input autoFocus autoComplete="off" maxLength={200} placeholder={t('A short summary')} {...register('title', { validate: (value) => value.trim().length > 0 || t('Enter a subject.') })} />
           </Field>
           <Field label={t('Details')} required error={formState.errors.message?.message}>
-            <Textarea rows={5} placeholder={t('What happened? Include dates, names or screens if they help.')} {...register('message', { validate: (value) => value.trim().length > 0 || t('Describe the problem.') })} />
+            <Textarea rows={5} maxLength={MAX_LENGTH.supportMessage} placeholder={t('What happened? Include dates, names or screens if they help.')} {...register('message', { validate: (value) => value.trim().length > 0 || t('Describe the problem.') })} />
           </Field>
         </DialogBody>
         <DialogFooter>

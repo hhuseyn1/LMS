@@ -1,3 +1,4 @@
+using LMS.Application.Constants;
 using FluentValidation;
 using LMS.Domain.Models.Requests;
 
@@ -9,6 +10,7 @@ public class UpdateLessonTopicRequestValidator : AbstractValidator<UpdateLessonT
     {
         RuleFor(request => request.Topic!)
             .NotEmpty()
+            .MaximumLength(FieldLimits.LessonTopic)
             .When(request => request.Topic is not null);
     }
 }

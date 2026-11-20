@@ -13,6 +13,7 @@ import { mediaUrl } from '@/lib/format'
 import { NewsType } from '@/types/enums'
 import type { News } from '@/types/models'
 import { t } from '@/i18n'
+import { MAX_LENGTH } from '@/lib/validation'
 
 interface Values {
   title: string
@@ -67,7 +68,7 @@ export function NewsDialog({ target, onClose }: NewsDialogProps) {
       <DialogForm onSubmit={handleSubmit((values) => save.mutate(values))}>
         <DialogBody className="space-y-5">
           <Field label={t('Title')} required error={errors.title?.message}>
-            <Input autoFocus autoComplete="off" {...register('title', { validate: (value) => value.trim().length > 0 || t('Enter a title.') })} />
+            <Input autoFocus autoComplete="off" maxLength={MAX_LENGTH.title} {...register('title', { validate: (value) => value.trim().length > 0 || t('Enter a title.') })} />
           </Field>
 
           <Field label={t('Audience')} required hint={t('Teacher items are visible to teachers only; public items also reach students.')}>
@@ -78,7 +79,7 @@ export function NewsDialog({ target, onClose }: NewsDialogProps) {
           </Field>
 
           <Field label={t('Text')} required error={errors.description?.message}>
-            <Textarea rows={7} {...register('description', { validate: (value) => value.trim().length > 0 || t('Write the news text.') })} />
+            <Textarea rows={7} maxLength={MAX_LENGTH.newsDescription} {...register('description', { validate: (value) => value.trim().length > 0 || t('Write the news text.') })} />
           </Field>
 
           <div>
@@ -96,7 +97,7 @@ export function NewsDialog({ target, onClose }: NewsDialogProps) {
             </div>
             {bannerMode === 'link' ? (
               <Field label={t('Banner URL')} hideLabel>
-                <Input type="url" placeholder="https://…" {...register('bannerUrl')} />
+                <Input type="url" placeholder="https://…" maxLength={MAX_LENGTH.shortText} {...register('bannerUrl')} />
               </Field>
             ) : (
               <Field label={t('Banner image')} hideLabel>

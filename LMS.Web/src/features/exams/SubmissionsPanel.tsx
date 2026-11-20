@@ -14,6 +14,8 @@ import { LIMITS } from '@/lib/config'
 import { formatDateTime } from '@/lib/dates'
 import type { Exam, ExamSubmission } from '@/types/models'
 import { t } from '@/i18n'
+import { NumberInput } from '@/components/ui/NumberInput'
+import { MAX_LENGTH, parseNumber } from '@/lib/validation'
 
 interface SubmissionsPanelProps {
   exam: Exam
@@ -50,13 +52,13 @@ function SubmissionRow({ exam, submission, canGrade }: { exam: Exam; submission:
   const [touched, setTouched] = useState(false)
 
   const download = useAppMutation(() => examsApi.downloadSubmission(submission.id, `${submission.studentFullName ?? 'submission'}-${exam.title ?? 'exam'}`))
-  const save = useAppMutation(() => examsApi.grade(submission.id, { grade: Number(grade), teacherNote: note.trim() || null }), {
+  const save = useAppMutation(() => examsApi.grade(submission.id, { grade: value as number, teacherNote: note.trim() || null }), {
     success: t('Grade saved.'),
     invalidate: [['exams'], ['watchlist'], ['scoreboard']],
   })
 
-  const value = Number(grade)
-  const invalid = !Number.isInteger(value) || value < LIMITS.minMark || value > LIMITS.maxMark
+  const value = parseNumber(grade)
+  const invalid = value === null || Number.isNaN(value) || value < LIMITS.minMark || value > LIMITS.maxMark
   const unchanged = String(submission.grade ?? '') === grade && (submission.teacherNote ?? '') === note.trim()
 
   return (
@@ -88,12 +90,9 @@ function SubmissionRow({ exam, submission, canGrade }: { exam: Exam; submission:
         >
           <div>
             <label className="sr-only" htmlFor={`grade-${submission.id}`}>{t('Grade for')} {submission.studentFullName}</label>
-            <Input
+            <NumberInput
               id={`grade-${submission.id}`}
-              type="number"
-              inputMode="numeric"
-              min={LIMITS.minMark}
-              max={LIMITS.maxMark}
+              maxLength={2}
               placeholder={t('Grade ({{minMark}}–{{maxMark}})', { minMark: LIMITS.minMark, maxMark: LIMITS.maxMark })}
               value={grade}
               aria-invalid={touched && invalid}
@@ -102,7 +101,7 @@ function SubmissionRow({ exam, submission, canGrade }: { exam: Exam; submission:
           </div>
           <div>
             <label className="sr-only" htmlFor={`note-${submission.id}`}>{t('Note for')} {submission.studentFullName}</label>
-            <Input id={`note-${submission.id}`} placeholder={t('Note to the student (optional)')} maxLength={2000} value={note} onChange={(event) => setNote(event.target.value)} />
+            <Input id={`note-${submission.id}`} placeholder={t('Note to the student (optional)')} maxLength={MAX_LENGTH.teacherNote} value={note} onChange={(event) => setNote(event.target.value)} />
           </div>
           <Button type="submit" variant="primary" disabled={unchanged && !touched} loading={save.isPending}>
             {t('Save grade')}
