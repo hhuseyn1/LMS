@@ -22,6 +22,7 @@ import {
   Users,
   UsersRound,
   Wallet,
+  Zap,
   type LucideIcon,
 } from 'lucide-react'
 import { Role } from '@/types/enums'
@@ -102,6 +103,7 @@ const teacherNav: NavGroup[] = [
       { label: t('Students'), to: '/students', icon: GraduationCap },
       { label: t('Homework'), to: '/homework', icon: BookCheck },
       { label: t('Exams'), to: '/exams', icon: ClipboardList },
+      { label: t('Quizzes'), to: '/quizzes', icon: Zap },
       { label: t('Watchlist'), to: '/watchlist', icon: TriangleAlert },
     ],
   },
@@ -127,6 +129,7 @@ const studentNav: NavGroup[] = [
     items: [
       { label: t('Homework'), to: '/homework', icon: BookCheck },
       { label: t('Exams'), to: '/exams', icon: ClipboardList },
+      { label: t('Quizzes'), to: '/quizzes', icon: Zap },
       { label: t('Roadmap'), to: '/roadmap', icon: Signpost },
     ],
   },

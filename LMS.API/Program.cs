@@ -104,5 +104,6 @@ using (var scope = app.Services.CreateScope())
 
 app.MapControllers();
 app.MapHub<SupportHub>("/hubs/support");
+app.MapHub<QuizHub>("/hubs/quiz");
 
 app.Run();

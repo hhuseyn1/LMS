@@ -88,6 +88,8 @@ const routes: RouteObject[] = [
       { path: 'rooms', element: <RequireRole roles={STAFF}>{page(() => import('@/features/catalog/RoomsPage'))}</RequireRole> },
       { path: 'payment-plans', element: <RequireRole roles={admin}>{page(() => import('@/features/catalog/PaymentPlansPage'))}</RequireRole> },
       { path: 'exams', element: page(() => import('@/features/exams/ExamsPage')) },
+      { path: 'quizzes', element: page(() => import('@/features/quizzes/QuizzesPage')) },
+      { path: 'quizzes/host/:sessionId', element: <RequireRole roles={[Role.Teacher]}>{page(() => import('@/features/quizzes/HostSessionPage'))}</RequireRole> },
       {
         path: 'homework',
         element: (
@@ -122,6 +124,15 @@ const routes: RouteObject[] = [
       { path: 'profile', element: page(() => import('@/features/profile/ProfilePage')) },
       { path: '*', element: <NotFoundPage /> },
     ],
+  },
+  // The student's quiz screen runs fullscreen, outside the app shell.
+  {
+    path: '/quizzes/play/:sessionId',
+    element: (
+      <RequireAuth>
+        <RequireRole roles={[Role.Student]}>{page(() => import('@/features/quizzes/PlaySessionPage'))}</RequireRole>
+      </RequireAuth>
+    ),
   },
   // Old role-prefixed URLs from the previous app.
   ...['Admin', 'Manager', 'Teacher', 'Student'].map((role): RouteObject => ({ path: `/${role}/*`, element: <LegacyRedirect /> })),

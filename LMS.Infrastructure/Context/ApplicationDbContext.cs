@@ -44,6 +44,11 @@ public class ApplicationDbContext : DbContext
     public DbSet<GradeAudit> GradeAudits { get; set; } = null!;
     public DbSet<MarketItem> MarketItems { get; set; } = null!;
     public DbSet<MarketOrder> MarketOrders { get; set; } = null!;
+    public DbSet<Quiz> Quizzes { get; set; } = null!;
+    public DbSet<QuizQuestion> QuizQuestions { get; set; } = null!;
+    public DbSet<QuizSession> QuizSessions { get; set; } = null!;
+    public DbSet<QuizParticipant> QuizParticipants { get; set; } = null!;
+    public DbSet<QuizAnswer> QuizAnswers { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -27,6 +27,7 @@ public static class ServicesConfig
         services.AddScoped<IRoomService, RoomService>();
         services.AddScoped<IGroupScheduleService, GroupScheduleService>();
         services.AddScoped<IExamService, ExamService>();
+        services.AddScoped<IQuizService, QuizService>();
         services.AddScoped<IPaymentService, PaymentService>();
         services.AddScoped<IPaymentPlanTypeService, PaymentPlanTypeService>();
         services.AddScoped<IAcademicLeaveService, AcademicLeaveService>();

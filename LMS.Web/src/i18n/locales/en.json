@@ -12,5 +12,9 @@
  "{{count}} rules created._one": "{{count}} rule created.",
  "{{count}} students marked present._one": "{{count}} student marked present.",
  "{{count}} absences in a row_one": "{{count}} absence in a row",
- "{{label}}: {{count}} tickets_one": "{{label}}: {{count}} ticket"
+ "{{label}}: {{count}} tickets_one": "{{label}}: {{count}} ticket",
+ "{{count}} questions_one": "{{count}} question",
+ "{{count}} questions_other": "{{count}} questions",
+ "{{count}} exits_one": "{{count}} exit",
+ "{{count}} exits_other": "{{count}} exits"
 }
