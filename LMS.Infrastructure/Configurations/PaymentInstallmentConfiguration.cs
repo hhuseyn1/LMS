@@ -16,7 +16,7 @@ public class PaymentInstallmentConfiguration : IEntityTypeConfiguration<PaymentI
 
         builder.Property(installment => installment.Label).HasMaxLength(200);
 
-        builder.Property(installment => installment.StripeSessionId).HasMaxLength(300);
+        builder.Property(installment => installment.PaymentNote).HasMaxLength(500);
 
         builder.Property(installment => installment.CancelReason).HasMaxLength(500);
 

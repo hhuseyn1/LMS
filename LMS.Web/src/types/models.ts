@@ -329,6 +329,7 @@ export interface PaymentInstallment {
   label: string | null
   isPaid: boolean
   paidAt: string | null
+  paymentNote: string | null
   daysOverdue: number
 }
 

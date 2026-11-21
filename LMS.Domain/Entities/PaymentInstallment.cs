@@ -9,7 +9,8 @@ public class PaymentInstallment : BaseEntity
     public decimal Amount { get; set; }
     public string? Label { get; set; }
     public DateTime? PaidAt { get; set; }
-    public string? StripeSessionId { get; set; }
+    public Guid? PaidById { get; set; }
+    public string? PaymentNote { get; set; }
 
     public DateTime? CancelledAt { get; set; }
     public Guid? CancelledById { get; set; }

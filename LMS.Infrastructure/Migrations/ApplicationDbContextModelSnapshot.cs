@@ -801,12 +801,15 @@ namespace LMS.Infrastructure.Migrations
                     b.Property<DateTime?>("PaidAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid>("PaymentScheduleId")
+                    b.Property<Guid?>("PaidById")
                         .HasColumnType("uuid");
 
-                    b.Property<string>("StripeSessionId")
-                        .HasMaxLength(300)
-                        .HasColumnType("character varying(300)");
+                    b.Property<string>("PaymentNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("PaymentScheduleId")
+                        .HasColumnType("uuid");
 
                     b.HasKey("Id");
 

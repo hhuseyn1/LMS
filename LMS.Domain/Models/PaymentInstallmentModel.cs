@@ -22,6 +22,9 @@ public class PaymentInstallmentModel
     [JsonPropertyName("PaidAt")]
     public DateTime? PaidAt { get; set; }
 
+    [JsonPropertyName("PaymentNote")]
+    public string? PaymentNote { get; set; }
+
     [JsonPropertyName("DaysOverdue")]
     public int DaysOverdue { get; set; }
 }

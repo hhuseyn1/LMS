@@ -38,9 +38,10 @@ export const paymentsApi = {
   ) => http.post<PaymentSchedule>(`/Payments/Students/${studentId}/Schedules/${scheduleId}:SwitchPlan`, { body }),
   removeSchedule: (scheduleId: string) => http.delete(`/Payments/Schedules/${scheduleId}`),
 
-  /** Returns the hosted checkout URL. */
-  checkout: (installmentIds: string[]) =>
-    http.post<string>('/Payments/Checkout', { body: { installmentIds } }),
+  /** Records a payment received outside the system (cash, bank transfer, card terminal). */
+  markPaid: (installmentId: string, body: { paidOn: string | null; note: string | null }) =>
+    http.post(`/Payments/Installments/${installmentId}:MarkPaid`, { body }),
+  markUnpaid: (installmentId: string) => http.post(`/Payments/Installments/${installmentId}:MarkUnpaid`),
 
   freeze: (studentId: string) => http.post(`/Payments/Students/${studentId}/Freeze`),
   unfreeze: (studentId: string) => http.post(`/Payments/Students/${studentId}/Unfreeze`),

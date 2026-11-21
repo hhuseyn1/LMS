@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeftRight, CalendarPlus, ListPlus, Plus, Trash2, Wallet } from 'lucide-react'
+import { ArrowLeftRight, CalendarPlus, CircleCheck, ListPlus, Plus, Trash2, Undo2, Wallet } from 'lucide-react'
 import { paymentsApi, planTypesApi } from '@/api/payments'
-import type { PaymentPlanType, PaymentSchedule, Student } from '@/types/models'
+import type { PaymentInstallment, PaymentPlanType, PaymentSchedule, Student } from '@/types/models'
 import { Alert } from '@/components/ui/Alert'
 import { Button, IconButton } from '@/components/ui/Button'
 import { useConfirm } from '@/components/ui/ConfirmProvider'
@@ -27,6 +27,7 @@ export function PaymentsTab({ student, isAdmin }: { student: Student; isAdmin: b
   const [planOpen, setPlanOpen] = useState(false)
   const [manualOpen, setManualOpen] = useState(false)
   const [switching, setSwitching] = useState<PaymentSchedule | null>(null)
+  const [paying, setPaying] = useState<PaymentInstallment | null>(null)
   const confirm = useConfirm()
 
   const schedules = useQuery({ queryKey: ['students', 'schedules', student.id], queryFn: () => paymentsApi.schedules(student.id) })
@@ -36,6 +37,11 @@ export function PaymentsTab({ student, isAdmin }: { student: Student; isAdmin: b
   const remove = useAppMutation((id: string) => paymentsApi.removeSchedule(id), {
     success: t('Payment schedule deleted.'),
     invalidate: [['students']],
+  })
+
+  const undoPayment = useAppMutation((id: string) => paymentsApi.markUnpaid(id), {
+    success: t('Payment removed.'),
+    invalidate: [['students'], ['payments']],
   })
 
   const blocked = schedules.data?.some((schedule) => summarize(schedule).hasUnpaid) ?? false
@@ -119,10 +125,38 @@ export function PaymentsTab({ student, isAdmin }: { student: Student; isAdmin: b
                     {orderedInstallments(schedule).map((installment) => (
                       <li key={installment.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 sm:px-5">
                         <span className="w-24 text-[13px] text-ink-2">{formatDate(installment.dueDate)}</span>
-                        <span className="min-w-0 flex-1 truncate text-[13px] text-ink">{installment.label ?? t('Installment')}</span>
+                        <span className="min-w-0 flex-1 text-[13px] text-ink">
+                          <span className="block truncate">{installment.label ?? t('Installment')}</span>
+                          {installment.paymentNote && <span className="block truncate text-[12px] text-ink-3">{installment.paymentNote}</span>}
+                        </span>
                         <span className="w-28 text-right text-[13px] font-medium text-ink tabular-nums">{formatMoney(installment.amount)}</span>
                         <span className="w-36 sm:text-right">
                           <InstallmentBadge installment={installment} />
+                        </span>
+                        <span className="flex w-32 justify-end">
+                          {!installment.isPaid && (
+                            <Button size="sm" icon={<CircleCheck className="size-3.5" />} onClick={() => setPaying(installment)}>
+                              {t('Mark paid')}
+                            </Button>
+                          )}
+                          {installment.isPaid && isAdmin && (
+                            <IconButton
+                              label={t('Undo payment')}
+                              size="sm"
+                              disabled={undoPayment.isPending}
+                              onClick={async () => {
+                                const ok = await confirm({
+                                  title: t('Undo this payment?'),
+                                  message: t('The installment goes back to unpaid. Use this only to correct a mistake.'),
+                                  confirmLabel: t('Undo payment'),
+                                  tone: 'danger',
+                                })
+                                if (ok) undoPayment.mutate(installment.id)
+                              }}
+                            >
+                              <Undo2 className="size-4" />
+                            </IconButton>
+                          )}
                         </span>
                       </li>
                     ))}
@@ -137,6 +171,7 @@ export function PaymentsTab({ student, isAdmin }: { student: Student; isAdmin: b
       <PlanScheduleDialog open={planOpen} onClose={() => setPlanOpen(false)} student={student} plans={activePlans} />
       <ManualScheduleDialog open={manualOpen} onClose={() => setManualOpen(false)} studentId={student.id} />
       <SwitchPlanDialog schedule={switching} onClose={() => setSwitching(null)} studentId={student.id} plans={activePlans} />
+      <MarkPaidDialog installment={paying} onClose={() => setPaying(null)} />
     </div>
   )
 }
@@ -417,6 +452,60 @@ function SwitchPlanDialog({ schedule, onClose, studentId, plans }: { schedule: P
         <DialogFooter>
           <Button onClick={onClose} disabled={mutation.isPending}>{t('Cancel')}</Button>
           <Button type="submit" variant="primary" loading={mutation.isPending}>{t('Switch plan')}</Button>
+        </DialogFooter>
+      </DialogForm>
+    </Dialog>
+  )
+}
+
+/* ---------------------------------------------------------------- record a payment */
+
+interface MarkPaidValues {
+  paidOn: string
+  note: string
+}
+
+function MarkPaidDialog({ installment, onClose }: { installment: PaymentInstallment | null; onClose: () => void }) {
+  const { register, handleSubmit, reset, formState } = useForm<MarkPaidValues>({ defaultValues: { paidOn: today(), note: '' } })
+  const { errors } = formState
+
+  useEffect(() => {
+    if (installment) reset({ paidOn: today(), note: '' })
+  }, [installment, reset])
+
+  const mutation = useAppMutation(
+    (v: MarkPaidValues) => paymentsApi.markPaid(installment!.id, { paidOn: v.paidOn || null, note: v.note.trim() || null }),
+    { success: t('Payment recorded.'), invalidate: [['students'], ['payments']], onSuccess: onClose },
+  )
+
+  return (
+    <Dialog
+      open={installment !== null}
+      onClose={onClose}
+      dismissible={!mutation.isPending}
+      title={t('Record payment')}
+      description={installment ? `${installment.label ?? t('Installment')} · ${formatMoney(installment.amount)}` : undefined}
+      size="sm"
+    >
+      <DialogForm onSubmit={handleSubmit((v) => mutation.mutate(v))}>
+        <DialogBody className="space-y-4">
+          <Field label={t('Payment date')} required error={errors.paidOn?.message}>
+            <Input
+              type="date"
+              max={today()}
+              {...register('paidOn', {
+                required: t('Choose the payment date.'),
+                validate: (value) => value <= today() || t('The payment date cannot be in the future.'),
+              })}
+            />
+          </Field>
+          <Field label={t('Note')} hint={t('Receipt number, payment method or anything else worth keeping.')} error={errors.note?.message}>
+            <Textarea rows={2} maxLength={500} {...register('note')} />
+          </Field>
+        </DialogBody>
+        <DialogFooter>
+          <Button onClick={onClose} disabled={mutation.isPending}>{t('Cancel')}</Button>
+          <Button type="submit" variant="primary" loading={mutation.isPending}>{t('Mark paid')}</Button>
         </DialogFooter>
       </DialogForm>
     </Dialog>

@@ -34,5 +34,4 @@ public static class FieldLimits
     public const int MaxStars = 5;
 
     public const decimal MaxMoneyAmount = 1_000_000m;
-    public const int MaxCheckoutInstallments = 60;
 }
