@@ -16,14 +16,11 @@ using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.AddKeyVault();
-
 builder.Services.Configure<AuthenticationSettings>(builder.Configuration.GetSection(nameof(AuthenticationSettings)));
 builder.Services.Configure<ApiSettings>(builder.Configuration.GetSection(nameof(ApiSettings)));
 builder.Services.Configure<OpenAISettings>(builder.Configuration.GetSection(nameof(OpenAISettings)));
 builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection(nameof(EmailSettings)));
 builder.Services.Configure<StripeSettings>(builder.Configuration.GetSection(nameof(StripeSettings)));
-builder.Services.Configure<BlobStorageSettings>(builder.Configuration.GetSection(nameof(BlobStorageSettings)));
 
 var authSettings = builder.Configuration.GetSection(nameof(AuthenticationSettings)).Get<AuthenticationSettings>();
 
@@ -38,13 +35,8 @@ builder.Services.AddControllers(options => options.Filters.Add<LMS.API.Filters.P
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddMemoryCache();
 
-if (builder.Environment.IsDevelopment())
-    builder.Services.AddScoped<IFileStorageService, LocalDiskFileStorageService>();
-else if (!string.IsNullOrWhiteSpace(builder.Configuration["BlobStorageSettings:ConnectionString"]))
-    builder.Services.AddScoped<IFileStorageService, AzureBlobFileStorageService>();
-else
-    throw new InvalidOperationException(
-        "BlobStorageSettings:ConnectionString is required outside the Development environment.");
+// Uploads are stored on local disk: public files under wwwroot, private ones under App_Data/private.
+builder.Services.AddScoped<IFileStorageService, LocalDiskFileStorageService>();
 
 builder.Services.AddInfrastructureServices();
 builder.Services.AddValidatorsFromAssembly(typeof(AppConstants).Assembly);
