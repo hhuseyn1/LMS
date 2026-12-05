@@ -15,8 +15,8 @@ namespace LMS.Infrastructure.Context;
 /// </summary>
 public static class DemoDataSeeder
 {
-    private const string StudentPassword = "student";
-    private const string TeacherPassword = "teacher";
+    private const string StudentPassword = "Student123!";
+    private const string TeacherPassword = "Teacher123!";
 
     // A fixed seed keeps attendance, marks and reviews the same on every fresh database.
     private static readonly Random Rng = new(20261120);
