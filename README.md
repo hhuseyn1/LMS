@@ -7,17 +7,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/luxpeu1/LMS/actions/workflows/deploy-api.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/luxpeu1/LMS/deploy-api.yml?style=flat-square&label=API%20deploy" alt="API deploy">
-  </a>
-  <a href="https://github.com/luxpeu1/LMS/actions/workflows/deploy-frontend.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/luxpeu1/LMS/deploy-frontend.yml?style=flat-square&label=frontend%20deploy" alt="Frontend deploy">
-  </a>
-  <a href="https://github.com/luxpeu1/LMS/commits/master">
-    <img src="https://img.shields.io/github/last-commit/luxpeu1/LMS?style=flat-square" alt="Last commit">
-  </a>
   <a href="./LICENSE">
-    <img src="https://img.shields.io/github/license/luxpeu1/LMS?style=flat-square" alt="License">
+    <img src="https://img.shields.io/github/license/hhuseyn1/LMS?style=flat-square" alt="License">
   </a>
 </p>
 
@@ -29,7 +20,6 @@
   <a href="#project-structure">Structure</a> •
   <a href="#getting-started">Getting Started</a> •
   <a href="#testing">Testing</a> •
-  <a href="#deployment">Deployment</a> •
   <a href="#license">License</a>
 </p>
 
@@ -46,7 +36,7 @@ Engineering points worth noting:
 * A layered .NET 10 backend with PostgreSQL, EF Core migrations and role-based authorization.
 * Session-bound JWT access tokens that can be revoked server-side.
 * Real-time support chat over SignalR, backed by Redis so it works across multiple API instances.
-* Installment-based payments with Stripe and a scheduled reminder job guarded by a database advisory lock.
+* Installment-based payments recorded by staff, with a scheduled reminder job guarded by a database advisory lock.
 * A single React SPA that renders a different variant of each screen depending on the signed-in role.
 
 ---
@@ -71,7 +61,7 @@ Engineering points worth noting:
 ### Payments
 
 * Payment plan types with installment schedules
-* Stripe checkout and signed webhook handling
+* Payments received at the office are recorded by admins/managers (date and optional note); admins can undo a recorded payment
 * Overdue payment tracking
 * Daily payment reminders by email (background service, 08:00 Baku time)
 
@@ -104,7 +94,7 @@ The repository is a monorepo with a **layered (clean-architecture style) backend
 
 ```text
                     ┌─────────────────────────────┐
-                    │   LMS.Web  (React + Vite)   │
+                    │  frontend  (React + Vite)   │
                     └──────────────┬──────────────┘
                                    │  REST / SignalR (JWT)
                                    ▼
@@ -125,9 +115,9 @@ The repository is a monorepo with a **layered (clean-architecture style) backend
                     └──┬────────┬────────┬────────┘
                        │        │        │
                        ▼        ▼        ▼
-                 PostgreSQL   Redis   Azure Blob / local disk
+                 PostgreSQL   Redis   Local disk (uploads)
 
-        External: Stripe · OpenAI · SMTP · Elasticsearch (logs)
+        External (optional): OpenAI · SMTP · Elasticsearch (logs)
 
                  LMS.Domain  (entities, enums, models)
                  is referenced by every backend layer
@@ -137,9 +127,9 @@ The repository is a monorepo with a **layered (clean-architecture style) backend
 | --- | --- |
 | `LMS.Domain` | Entities, enums, request/response models, domain exceptions |
 | `LMS.Application` | Service interfaces, FluentValidation validators, helpers (deadlines, installment math, Baku time) |
-| `LMS.Infrastructure` | Service implementations, `ApplicationDbContext`, entity configurations, migrations, email/PDF/Stripe/OpenAI/blob integrations, background service |
+| `LMS.Infrastructure` | Service implementations, `ApplicationDbContext`, entity configurations, migrations, email/PDF/OpenAI integrations, local file storage, background service |
 | `LMS.API` | Controllers, SignalR hub, authentication, rate limiting, CORS, Swagger, middleware, startup wiring |
-| `LMS.Web` | React SPA |
+| `frontend` | React SPA |
 
 ### Real-time support chat
 
@@ -160,7 +150,7 @@ Each access token carries a session id. On every request the API checks that the
 * SignalR (+ Redis backplane)
 * FluentValidation
 * Swashbuckle (Swagger, Development only)
-* Stripe.net, OpenAI SDK, MailKit, QuestPDF, Azure.Storage.Blobs
+* OpenAI SDK, MailKit, QuestPDF
 * Serilog with an Elasticsearch sink
 
 ### Frontend
@@ -175,8 +165,7 @@ Each access token carries a session id. On every request the API checks that the
 * PostgreSQL (Docker image `postgres:18`)
 * Redis (distributed cache, SignalR backplane, login attempt tracking)
 * Elasticsearch 9.1 and Kibana 9.1 for centralized logs
-* Azure Blob Storage for uploads (local disk in Development)
-* Azure Key Vault for production configuration (managed identity)
+* Uploads stored on local disk (public files in `backend/LMS.API/wwwroot/uploads`, private files in `backend/LMS.API/App_Data/private`)
 
 ### Testing
 
@@ -185,8 +174,6 @@ Each access token carries a session id. On every request the API checks that the
 ### DevOps
 
 * Docker and Docker Compose
-* GitHub Actions
-* Azure App Service (API), AWS S3 + CloudFront (frontend)
 
 ---
 
@@ -194,20 +181,20 @@ Each access token carries a session id. On every request the API checks that the
 
 ```text
 LMS/
-├── LMS.API/             # Web API host: Controllers, Hubs, Configs, Middlewares
-├── LMS.Application/     # Interfaces, validators, helpers
-├── LMS.Domain/          # Entities, enums, models, exceptions
-├── LMS.Infrastructure/  # Services, DbContext, configurations, migrations
-├── LMS.Tests/           # xUnit tests
-├── LMS.Web/             # React + TypeScript frontend (src/api, features, components)
-├── .github/workflows/   # deploy-api.yml, deploy-frontend.yml
-├── compose.yaml         # PostgreSQL, Redis, Elasticsearch, Kibana, API, frontend
-├── Dockerfile           # "shared" base image used by the API image build
-├── migration.sql        # SQL script of the EF Core migrations
-└── Logbook.sln
+├── backend/                 # .NET solution
+│   ├── LMS.API/             # Web API host: Controllers, Hubs, Configs, Middlewares
+│   ├── LMS.Application/     # Interfaces, validators, helpers
+│   ├── LMS.Domain/          # Entities, enums, models, exceptions
+│   ├── LMS.Infrastructure/  # Services, DbContext, configurations, migrations
+│   ├── LMS.Tests/           # xUnit tests
+│   ├── Dockerfile           # "shared" base image used by the API image build
+│   └── LMS.sln
+├── frontend/                # React + TypeScript SPA (src/api, features, components)
+├── compose.yaml             # PostgreSQL, Redis, Elasticsearch, Kibana, API, frontend
+└── .env.Example             # template for .env.Local (backend + Docker)
 ```
 
-Frontend layout (`LMS.Web/src`): `api/` (one typed module per API area), `app/` (router, providers, navigation), `components/ui` (component library), `features/` (one folder per domain area), `hooks/`, `i18n/`, `lib/`.
+Frontend layout (`frontend/src`): `api/` (one typed module per API area), `app/` (router, providers, navigation), `components/ui` (component library), `features/` (one folder per domain area), `hooks/`, `i18n/`, `lib/`.
 
 ---
 
@@ -227,68 +214,91 @@ git clone https://github.com/hhuseyn1/LMS.git
 cd LMS
 ```
 
-### Backend services
+### 1. Create your local environment files
 
-`compose.yaml` loads variables from `.env.<APP_ENV>`, and `.env*` files are git-ignored, so you create this file yourself. Based on the variables the compose file references, it needs at least:
-
-```text
-APP_ENV=Development
-POSTGRES_TCP_PORT=
-POSTGRES_DIRECTORY=
-POSTGRES_PASSWORD=
-REDIS_TCP_PORT=
-REDIS_PASSWORD=
-ELASTIC_TCP_PORT=
-ELASTIC_PASSWORD=
-ELASTICSEARCH_DIRECTORY=
-KIBANA_HTTP_PORT=
-KIBANA_SYSTEM_PASSWORD=
-```
-
-Fill in values of your own (`POSTGRES_PASSWORD` is read by the official Postgres image). Then start the data services:
+Only the templates (`.env.Example`) are committed. Real values live in `.env.Local`, which is git-ignored, so each developer creates their own copy:
 
 ```bash
-docker compose --env-file .env.Development --profile db up -d
+cp .env.Example .env.Local
+cp frontend/.env.Example frontend/.env.Local
 ```
 
-The `db` profile starts PostgreSQL, Redis, Elasticsearch, Kibana and a one-shot job that sets the Kibana service password. Ports are bound to `127.0.0.1`.
+Then open both files and fill in the values. In the root `.env.Local` set `APP_ENV=Local`, because `compose.yaml` loads `.env.${APP_ENV}`.
 
-### Backend configuration
+| Variable | What to put there |
+| --- | --- |
+| `POSTGRES_TCP_PORT`, `REDIS_TCP_PORT`, `ELASTIC_TCP_PORT`, `KIBANA_HTTP_PORT`, `API_HTTP_PORT`, `ADMIN_HTTP_PORT` | Free ports on your machine, for example `5432`, `6379`, `9200`, `5601`, `8080`, `8081` |
+| `POSTGRES_DIRECTORY`, `ELASTICSEARCH_DIRECTORY` | Local folders for the container data, for example `./.data/postgres` |
+| `POSTGRES_PASSWORD`, `REDIS_PASSWORD` | Any strong passwords of your own |
+| `ELASTIC_PASSWORD`, `KIBANA_SYSTEM_PASSWORD` | Required by `compose.yaml` for the `db` profile |
+| `AuthenticationSettings__Issuer`, `__Audience` | Any value, for example `lms-local` |
+| `AuthenticationSettings__SigningKey` | Random string, at least 32 characters (`openssl rand -base64 48`) |
+| `AuthenticationSettings__AccessTokenExpiresInMinutes`, `__RefreshTokenExpiresInDays` | `15` and `7` |
+| `ApiSettings__PostgresConnectionString` | `Host=localhost;Port=<POSTGRES_TCP_PORT>;Database=lms;Username=postgres;Password=<POSTGRES_PASSWORD>` (use `Host=postgres;Port=5432` when the API runs in Docker) |
+| `RedisSettings__ConnectionString` | `localhost:<REDIS_TCP_PORT>,password=<REDIS_PASSWORD>`; optional when the API runs in Development |
+| `ApiSettings__ElasticsearchBaseAddress` | Optional. Leave empty to log to the console only |
+| `ApiSettings__AllowedOrigins__0`, `__1` | Frontend origins allowed by CORS outside Development, for example `http://localhost:5173` |
+| `OpenAISettings__*`, `EmailSettings__*` | Optional. Only needed for AI ticket categorization and email reminders |
+| `VITE_API_BASE_URL` (in `frontend/.env.Local`) | API address, for example `http://localhost:5001` |
 
-Settings live in `LMS.API/appsettings.json` (empty placeholders) and `appsettings.Development.json`. Do not commit real values; supply them with environment variables (`Section__Key`) or a local override.
+Never commit `.env.Local`.
+
+### 2. Start the data services
+
+```bash
+docker compose --env-file .env.Local --profile db up -d
+```
+
+The `db` profile starts PostgreSQL, Redis, Elasticsearch, Kibana and a one-shot job that sets the Kibana service password. Ports are bound to `127.0.0.1`. If you only need the database, start just `postgres` (and optionally `redis`):
+
+```bash
+docker compose --env-file .env.Local --profile db up -d postgres redis
+```
+
+### 3. Run the API
+
+`dotnet run` does not read `.env` files by itself, so export the variables into the shell first (wrap values that contain spaces in quotes, for example `EmailSettings__SenderName="LMS Center"`):
+
+```bash
+set -a; source .env.Local; set +a
+dotnet restore backend/LMS.sln
+dotnet run --project backend/LMS.API --launch-profile http
+```
+
+The API listens on `http://localhost:5001`, runs in the `Development` environment, and applies EF Core migrations automatically on startup. Swagger is available at `http://localhost:5001/swagger`. To seed demo data on first start, also export `ApiSettings__SeedDemoData=true`.
+
+Demo accounts created by the seed (Development only, empty database only; never use them on a real server):
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Admin | `admin@lms.net` | `Admin12345!` |
+| Manager | `manager1@lms.net`, `manager2@lms.net` | `Manager123!` |
+| Teacher | `teacher1@lms.net`, `teacher2@lms.net` | `Teacher123!` |
+| Student | `student1@lms.net` … `student9@lms.net` | `Student123!` |
+
+### 4. Run the frontend
+
+```bash
+cd frontend
+npm install
+npm run dev -- --mode Local
+```
+
+`--mode Local` makes Vite read `frontend/.env.Local`. The dev server runs on `http://localhost:5173`. In Development the API allows any origin; elsewhere only origins in `ApiSettings:AllowedOrigins` are accepted. `npm run typecheck` runs the TypeScript check.
+
+### Configuration reference
+
+`backend/LMS.API/appsettings.json` only holds empty placeholders; every value comes from environment variables (`Section__Key`, array items as `Section__Key__0`).
 
 | Setting | Notes |
 | --- | --- |
 | `ApiSettings:PostgresConnectionString` | Required |
-| `ApiSettings:ElasticsearchBaseAddress` | Required at startup (Serilog sink); `http://localhost:9200` in Development settings |
-| `ApiSettings:AllowedOrigins` | CORS origins outside Development |
 | `AuthenticationSettings:Issuer`, `Audience`, `SigningKey` | Required; signing key must be at least 32 characters |
 | `RedisSettings:ConnectionString` | Optional in Development, required otherwise |
-| `BlobStorageSettings:ConnectionString` | Required outside Development; Development stores files on local disk |
-| `StripeSettings`, `EmailSettings`, `OpenAISettings` | Needed for the corresponding features |
+| `ApiSettings:ElasticsearchBaseAddress` | Optional; logs go to the console when empty |
+| `ApiSettings:AllowedOrigins` | CORS origins outside Development |
+| `EmailSettings`, `OpenAISettings` | Needed for the corresponding features |
 | `ApiSettings:SeedDemoData` | When `true` in Development, seeds demo data on startup |
-
-Elasticsearch is configured with a password in `compose.yaml`; if you point the API at it, make sure the address you use is reachable with those credentials.
-
-### Run the API
-
-```bash
-dotnet restore Logbook.sln
-dotnet run --project LMS.API --launch-profile http
-```
-
-The API listens on `http://localhost:5001` and applies EF Core migrations automatically on startup.
-
-### Run the frontend
-
-```bash
-cd LMS.Web
-npm install
-echo "VITE_API_BASE_URL=http://localhost:5001" > .env.development
-npm run dev
-```
-
-The dev server runs on `http://localhost:5173`. In Development the API allows any origin; elsewhere only origins in `ApiSettings:AllowedOrigins` are accepted. `npm run typecheck` runs the TypeScript check and `npm run build` produces `dist/`.
 
 ---
 
@@ -297,7 +307,7 @@ The dev server runs on `http://localhost:5173`. In Development the API allows an
 * Swagger UI is enabled in **Development** only (`SetupSwagger` / `EnableSwagger` in `LMS.API/Configs`).
 * Every endpoint requires authentication unless explicitly marked otherwise; access is restricted per role through `[Authorize(Roles = ...)]`.
 * Rate limiting returns `429` with a `Retry-After` header.
-* SignalR hub: `/hubs/support`.
+* SignalR hubs: `/hubs/support`, `/hubs/quiz`.
 
 Controller groups include authentication, users, students, teachers, managers, faculties, courses, tracks, groups, group schedules, lessons, attendance, homework, exams, payments, payment plan types, academic leave, news, marketplace, support, teacher reviews, student comments and dashboard.
 
@@ -312,56 +322,29 @@ Controller groups include authentication, users, students, teachers, managers, f
 | `postgres` | `db` | PostgreSQL 18 |
 | `redis` | `db` | Password-protected (`REDIS_PASSWORD` required) |
 | `elasticsearch` / `kibana` / `elasticsearch-setup` | `db` | Elastic 9.1, security enabled |
-| `api` | `backend` | Built from `LMS.API/Dockerfile`, uses the `shared:<APP_ENV>` base image built from the root `Dockerfile` |
-| `admin` | `frontend` | Frontend built from `LMS.Web/Dockerfile`, served by nginx with SPA fallback |
+| `api` | `backend` | Built from `backend/LMS.API/Dockerfile`, uses the `shared:<APP_ENV>` base image built from `backend/Dockerfile` |
+| `admin` | `frontend` | Frontend built from `frontend/Dockerfile`, served by nginx with SPA fallback |
 
 The API image is built on top of a locally built base image, so build that first:
 
 ```bash
-docker build -t shared:Development .
-docker compose --env-file .env.Development --profile backend --profile frontend build
+docker build -t shared:Local backend
+docker compose --env-file .env.Local --profile backend --profile frontend build
 ```
 
-The API and frontend containers also need the application settings above in the same `.env.<APP_ENV>` file. This path has not been exercised end to end for this README; the `--profile db` workflow is the one to start with.
+The API and frontend containers also need the application settings above in the same `.env.Local` file. This path has not been exercised end to end for this README; the `--profile db` workflow is the one to start with.
 
 ---
 
 ## Testing
 
-Tests use xUnit and live in `LMS.Tests` (attempt tracking, upload/image helpers, local file storage, password rules, payment validation, queryable extensions).
+Tests use xUnit and live in `backend/LMS.Tests` (attempt tracking, upload/image helpers, local file storage, password rules, payment validation, queryable extensions).
 
 ```bash
-dotnet test LMS.Tests
+dotnet test backend/LMS.Tests
 ```
 
-There are no frontend tests, and the CI workflows only build and deploy; they do not run the test suite.
-
----
-
-## Deployment
-
-Two GitHub Actions workflows deploy on pushes to `master` (and manually via `workflow_dispatch`), each triggered only by changes to its own paths.
-
-```text
-              push to master
-                    │
-       ┌────────────┴─────────────┐
-       ▼                          ▼
- deploy-api.yml            deploy-frontend.yml
- dotnet publish            npm ci · npm run build
-       │                          │
-       ▼                          ▼
- Azure App Service         S3 sync (hashed assets cached
- (OIDC login)               immutably, index.html no-cache)
-                                  │
-                                  ▼
-                           CloudFront invalidation
-                           (if configured)
-```
-
-* The API is published with `dotnet publish` and deployed to an Azure Web App named `lms-api` using OIDC login.
-* The frontend is built with Vite (`--mode Production`, API URL from `LMS.Web/.env.Production`), synced to an S3 bucket in `eu-central-1`, and `index.html` is uploaded last so it never references missing bundles.
-* In Production the API reads secrets from Azure Key Vault via managed identity when `KeyVaultConfig:KeyVaultUrl` is set, and requires Redis and Blob Storage configuration.
+There are no frontend tests and no CI workflow.
 
 ---
 
@@ -370,7 +353,7 @@ Two GitHub Actions workflows deploy on pushes to `master` (and manually via `wor
 * **Role-free routes.** Frontend URLs such as `/students` or `/groups/:id` are shared by all roles; each page picks its staff, teacher or student variant. Legacy `/Admin/...` and `/Teacher/...` URLs redirect to them.
 * **Baku time.** Schedules, deadlines and the reminder job use Baku time through dedicated helpers rather than server-local time.
 * **Safe background jobs.** The payment reminder service takes a PostgreSQL advisory lock so scaled-out instances do not send duplicate reminders.
-* **Fail-fast configuration.** Missing or weak settings (signing key, Redis or Blob storage outside Development) stop startup instead of degrading silently.
+* **Fail-fast configuration.** Missing or weak settings (signing key, Redis outside Development) stop startup instead of degrading silently.
 * **Forwarded headers.** `X-Forwarded-*` headers are trusted only from proxies listed in `ApiSettings:KnownProxies` / `KnownNetworks`.
 
 ---

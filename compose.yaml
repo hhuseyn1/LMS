@@ -21,7 +21,7 @@ services:
         <<: *general-blocks
         image: admin:${APP_ENV}
         build:
-            context: LMS.Web/
+            context: frontend/
             args:
                 VITE_API_BASE_URL: http://localhost:${API_HTTP_PORT}
         ports:
@@ -34,7 +34,7 @@ services:
         <<: *general-blocks
         image: api:${APP_ENV}
         build:
-            context: LMS.API/
+            context: backend/LMS.API/
             args:
                 BASE_IMAGE: shared:${APP_ENV}
         ports:
