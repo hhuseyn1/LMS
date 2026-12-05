@@ -273,8 +273,8 @@ Demo accounts created by the seed (Development only, empty database only; never 
 | --- | --- | --- |
 | Admin | `admin@lms.net` | `Admin12345!` |
 | Manager | `manager1@lms.net`, `manager2@lms.net` | `Manager123!` |
-| Teacher | `teacher1@lms.net`, `teacher2@lms.net` | `Teacher123!` |
-| Student | `student1@lms.net` … `student9@lms.net` | `Student123!` |
+| Teacher | `teacher1@lms.net` … `teacher4@lms.net` | `Teacher123!` |
+| Student | `student1@lms.net` … `student9@lms.net`, plus named students such as `name.surname@lms.net` | `Student123!` |
 
 ### 4. Run the frontend
 
