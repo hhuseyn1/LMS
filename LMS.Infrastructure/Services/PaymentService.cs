@@ -9,25 +9,18 @@ using LMS.Domain.Models;
 using LMS.Domain.Models.Requests;
 using LMS.Infrastructure.Context;
 using LMS.Infrastructure.Extensions;
-using LMS.Infrastructure.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
-using Stripe;
-using Stripe.Checkout;
-using StripeCheckoutSession = Stripe.Checkout.Session;
 
 namespace LMS.Infrastructure.Services;
 
 public class PaymentService(
     ApplicationDbContext context,
-    IOptions<StripeSettings> stripeOptions,
     IEmailService emailService,
     IUserService userService,
     ILogger<PaymentService> logger) : IPaymentService
 {
     private readonly ApplicationDbContext _context = context;
-    private readonly StripeSettings _stripe = stripeOptions.Value;
     private readonly IEmailService _email = emailService;
     private readonly IUserService _users = userService;
     private readonly ILogger<PaymentService> _logger = logger;
@@ -60,6 +53,7 @@ public class PaymentService(
                     Label = installment.Label,
                     IsPaid = installment.PaidAt.HasValue,
                     PaidAt = BakuTimeConverter.ToBaku(installment.PaidAt),
+                    PaymentNote = installment.PaymentNote,
                     DaysOverdue = installment.PaidAt.HasValue ? 0 : Math.Max(0, today.DayNumber - installment.DueDate.DayNumber)
                 })
                 .ToArray()
@@ -217,8 +211,6 @@ public class PaymentService(
             installment.CancelReason = cancelReason;
         }
 
-        await ExpireOpenStripeSessionsAsync(unpaid);
-
         await _context.SaveChangesAsync();
 
         var newSchedule = await CreateScheduleFromPlanCoreAsync(studentId, new CreateScheduleFromPlanRequest
@@ -230,57 +222,6 @@ public class PaymentService(
 
         await transaction.CommitAsync();
         return newSchedule;
-    }
-
-    private async Task ExpireOpenStripeSessionsAsync(IEnumerable<PaymentInstallment> installments)
-    {
-        StripeConfiguration.ApiKey = _stripe.SecretKey;
-        var sessionService = new SessionService();
-
-        foreach (var sessionId in installments
-            .Where(i => i.StripeSessionId is not null && !i.PaidAt.HasValue)
-            .Select(i => i.StripeSessionId!)
-            .Distinct())
-        {
-            await ExpireSessionAsync(sessionService, sessionId);
-        }
-    }
-
-    /// <remarks>
-    /// A session the customer already completed must never be expired: the money has been taken and the
-    /// webhook will mark the installments paid. In that case the caller has to wait for the webhook.
-    /// </remarks>
-    private static async Task ExpireSessionAsync(SessionService sessionService, string sessionId)
-    {
-        StripeCheckoutSession existing;
-        try
-        {
-            existing = await sessionService.GetAsync(sessionId);
-        }
-        catch (StripeException ex) when (ex.StripeError?.Code == "resource_missing")
-        {
-            return;
-        }
-        catch (StripeException)
-        {
-            throw new ParameterValidationException("installmentIds", "The payment provider is temporarily unavailable. Please try again shortly.");
-        }
-
-        if (existing.Status == "complete")
-            throw new ParameterValidationException("installmentIds",
-                "A payment for these installments is already being processed. Please wait a moment and refresh.");
-
-        if (existing.Status != "open")
-            return;
-
-        try
-        {
-            await sessionService.ExpireAsync(sessionId);
-        }
-        catch (StripeException)
-        {
-            throw new ParameterValidationException("installmentIds", "The payment provider is temporarily unavailable. Please try again shortly.");
-        }
     }
 
     private async Task GuardActiveScheduleAsync(Guid studentId)
@@ -340,8 +281,6 @@ public class PaymentService(
             .Where(installment => !installment.PaidAt.HasValue && installment.CancelledAt == null)
             .ToList();
 
-        await ExpireOpenStripeSessionsAsync(unpaid);
-
         if (schedule.Installments.Any(installment => installment.PaidAt.HasValue))
         {
             // Payment history is a financial record: close the schedule instead of deleting it.
@@ -351,7 +290,6 @@ public class PaymentService(
                 installment.CancelledAt = now;
                 installment.CancelledById = callerId;
                 installment.CancelReason = "Schedule closed";
-                installment.StripeSessionId = null;
             }
         }
         else
@@ -362,218 +300,46 @@ public class PaymentService(
         await _context.SaveChangesAsync();
     }
 
-    public Task<string> CreateCheckoutSessionAsync(Guid installmentId, Guid studentId)
-        => CreateCheckoutSessionAsync(new[] { installmentId }, studentId);
-
-    public async Task<string> CreateCheckoutSessionAsync(IReadOnlyList<Guid> installmentIds, Guid studentId)
+    public async Task MarkInstallmentPaidAsync(Guid installmentId, MarkInstallmentPaidRequest request, Guid callerId)
     {
-        var ids = installmentIds?.Distinct().ToArray() ?? [];
-        if (ids.Length == 0)
-            throw new ParameterValidationException("installmentIds", "Select at least one installment to pay.");
-
-        var installments = await _context.PaymentInstallments
+        var installment = await _context.PaymentInstallments
             .Include(installment => installment.PaymentSchedule)
-            .Where(installment => ids.Contains(installment.Id))
-            .ToListAsync();
+            .FirstOrDefaultAsync(installment => installment.Id == installmentId)
+            ?? throw new PaymentInstallmentNotFoundException(installmentId);
 
-        if (installments.Count != ids.Length)
-            throw new PaymentInstallmentNotFoundException(ids.First(id => installments.All(i => i.Id != id)));
+        if (installment.CancelledAt.HasValue)
+            throw new ParameterValidationException("installmentId", "This installment was cancelled and cannot be paid.");
 
-        foreach (var installment in installments)
-        {
-            if (installment.PaymentSchedule.StudentId != studentId)
-                throw new ForbiddenException();
+        if (installment.PaidAt.HasValue)
+            throw new ParameterValidationException("installmentId", "This installment is already marked as paid.");
 
-            if (installment.PaidAt.HasValue)
-                throw new ParameterValidationException("installmentIds", "One or more selected installments are already paid.");
+        var today = BakuTimeConverter.Today;
+        var paidOn = request.PaidOn ?? today;
+        if (paidOn > today)
+            throw new ParameterValidationException("PaidOn", "The payment date cannot be in the future.");
 
-            if (installment.CancelledAt.HasValue)
-                throw new ParameterValidationException("installmentIds", "One or more selected installments were cancelled.");
-        }
-
-        var scheduleIds = installments
-            .Select(installment => installment.PaymentScheduleId)
-            .Distinct()
-            .ToArray();
-
-        foreach (var scheduleId in scheduleIds)
-        {
-            var unpaidOrdered = await _context.PaymentInstallments
-                .Where(installment => installment.PaymentScheduleId == scheduleId && installment.PaidAt == null && installment.CancelledAt == null)
-                .OrderBy(installment => installment.DueDate)
-                .ToListAsync();
-
-            var selectedForSchedule = installments
-                .Where(installment => installment.PaymentScheduleId == scheduleId)
-                .Select(installment => installment.Id)
-                .ToHashSet();
-
-            var prefixCount = 0;
-            while (prefixCount < unpaidOrdered.Count && selectedForSchedule.Contains(unpaidOrdered[prefixCount].Id))
-                prefixCount++;
-
-            if (prefixCount != selectedForSchedule.Count && prefixCount < unpaidOrdered.Count)
-            {
-                var earliestUnpaid = unpaidOrdered[prefixCount];
-                var earlierLabel = earliestUnpaid.Label is { Length: > 0 }
-                    ? $"{earliestUnpaid.Label} (due {earliestUnpaid.DueDate:dd.MM.yyyy})"
-                    : $"the installment due {earliestUnpaid.DueDate:dd.MM.yyyy}";
-
-                throw new ParameterValidationException(
-                    "installmentIds",
-                    $"Please pay {earlierLabel} before this one.");
-            }
-        }
-
-        StripeConfiguration.ApiKey = _stripe.SecretKey;
-        var sessionService = new SessionService();
-
-        var distinctSessionIds = installments
-            .Where(installment => installment.StripeSessionId is not null)
-            .Select(installment => installment.StripeSessionId!)
-            .Distinct()
-            .ToArray();
-
-        if (distinctSessionIds.Length == 1)
-        {
-            var sessionId = distinctSessionIds[0];
-
-            var carrierIds = await _context.PaymentInstallments
-                .Where(installment => installment.StripeSessionId == sessionId)
-                .Select(installment => installment.Id)
-                .ToListAsync();
-
-            var coversExactly = carrierIds.Count == ids.Length && carrierIds.All(ids.Contains);
-            if (coversExactly)
-            {
-                try
-                {
-                    var existing = await sessionService.GetAsync(sessionId);
-                    if (existing.Status == "open")
-                        return existing.Url;
-                }
-                catch (StripeException)
-                {
-
-                }
-            }
-        }
-
-        foreach (var sessionId in distinctSessionIds)
-        {
-            await ExpireSessionAsync(sessionService, sessionId);
-
-            await _context.PaymentInstallments
-                .Where(installment => installment.StripeSessionId == sessionId)
-                .ExecuteUpdateAsync(setters => setters.SetProperty(installment => installment.StripeSessionId, (string?)null));
-        }
-
-        var options = new SessionCreateOptions
-        {
-            PaymentMethodTypes = ["card"],
-            LineItems = installments
-                .Select(installment => new SessionLineItemOptions
-                {
-                    PriceData = new SessionLineItemPriceDataOptions
-                    {
-                        Currency = "azn",
-                        UnitAmount = InstallmentMath.ToMinorUnits(installment.Amount),
-                        ProductData = new SessionLineItemPriceDataProductDataOptions
-                        {
-                            Name = installment.Label ?? $"Installment - {installment.DueDate:dd.MM.yyyy}"
-                        }
-                    },
-                    Quantity = 1
-                })
-                .ToList(),
-            Mode = "payment",
-            SuccessUrl = _stripe.SuccessUrl,
-            CancelUrl = _stripe.CancelUrl,
-            Metadata = new Dictionary<string, string>
-            {
-
-                { "installment_ids", string.Join(",", ids) }
-            }
-        };
-
-        var session = await sessionService.CreateAsync(options);
-
-        foreach (var installment in installments)
-            installment.StripeSessionId = session.Id;
+        installment.PaidAt = paidOn == today ? DateTime.UtcNow : BakuTimeConverter.StartOfDayUtc(paidOn);
+        installment.PaidById = callerId;
+        installment.PaymentNote = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
 
         await _context.SaveChangesAsync();
-
-        return session.Url;
+        await AutoUnfreezeResolvedStudentsAsync([installment.PaymentSchedule.StudentId]);
     }
 
-    public async Task HandleStripeWebhookAsync(string payload, string stripeSignature)
+    public async Task MarkInstallmentUnpaidAsync(Guid installmentId)
     {
-        StripeConfiguration.ApiKey = _stripe.SecretKey;
+        var installment = await _context.PaymentInstallments
+            .FirstOrDefaultAsync(installment => installment.Id == installmentId)
+            ?? throw new PaymentInstallmentNotFoundException(installmentId);
 
-        var stripeEvent = EventUtility.ConstructEvent(payload, stripeSignature, _stripe.WebhookSecret, throwOnApiVersionMismatch: false);
+        if (!installment.PaidAt.HasValue)
+            throw new ParameterValidationException("installmentId", "This installment is not marked as paid.");
 
-        if (stripeEvent.Type is not (EventTypes.CheckoutSessionCompleted or EventTypes.CheckoutSessionAsyncPaymentSucceeded))
-            return;
+        installment.PaidAt = null;
+        installment.PaidById = null;
+        installment.PaymentNote = null;
 
-        if (stripeEvent.Data.Object is not StripeCheckoutSession session)
-            return;
-
-        if (session.PaymentStatus != "paid")
-        {
-            _logger.LogInformation("Stripe session {SessionId} completed without payment ({Status}); ignoring.", session.Id, session.PaymentStatus);
-            return;
-        }
-
-        var metadataIds = (session.Metadata?.GetValueOrDefault("installment_ids") ?? string.Empty)
-            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(value => Guid.TryParse(value, out var id) ? id : (Guid?)null)
-            .Where(id => id.HasValue)
-            .Select(id => id!.Value)
-            .ToArray();
-
-        // Match on the session id, and fall back to the ids recorded in the session metadata in case
-        // the id was cleared locally while the customer was still paying.
-        var installments = await _context.PaymentInstallments
-            .Include(installment => installment.PaymentSchedule)
-            .Where(installment => installment.StripeSessionId == session.Id || metadataIds.Contains(installment.Id))
-            .ToListAsync();
-
-        if (installments.Count == 0)
-        {
-            _logger.LogError("Stripe session {SessionId} was paid but matches no installments.", session.Id);
-            return;
-        }
-
-        var expectedAmount = installments.Sum(installment => InstallmentMath.ToMinorUnits(installment.Amount));
-        if (session.AmountTotal != expectedAmount)
-        {
-            _logger.LogError(
-                "Stripe session {SessionId} paid {Paid} but the installments total {Expected}; not marking them paid.",
-                session.Id, session.AmountTotal, expectedAmount);
-            return;
-        }
-
-        var cancelled = installments.Where(installment => installment.CancelledAt.HasValue && !installment.PaidAt.HasValue).ToList();
-        if (cancelled.Count > 0)
-            _logger.LogError("Stripe session {SessionId} paid for cancelled installments {Ids}; a manual refund may be needed.", session.Id, cancelled.Select(i => i.Id));
-
-        var ids = installments.Select(installment => installment.Id).ToArray();
-        var paidAt = DateTime.UtcNow;
-
-        // Conditional update keeps repeated or concurrent deliveries of the same event harmless.
-        var updated = await _context.PaymentInstallments
-            .Where(installment => ids.Contains(installment.Id) && installment.PaidAt == null && installment.CancelledAt == null)
-            .ExecuteUpdateAsync(set => set.SetProperty(installment => installment.PaidAt, paidAt));
-
-        if (updated > 0)
-        {
-            var studentIds = installments
-                .Select(installment => installment.PaymentSchedule.StudentId)
-                .Distinct()
-                .ToList();
-
-            await AutoUnfreezeResolvedStudentsAsync(studentIds);
-        }
+        await _context.SaveChangesAsync();
     }
 
     public async Task FreezeStudentAsync(Guid studentId)

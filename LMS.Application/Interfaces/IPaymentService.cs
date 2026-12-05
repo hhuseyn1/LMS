@@ -11,9 +11,8 @@ public interface IPaymentService
     Task<PaymentScheduleModel> CreateScheduleFromPlanAsync(Guid studentId, CreateScheduleFromPlanRequest request, Guid createdByUserId);
     Task<PaymentScheduleModel> SwitchPaymentPlanAsync(Guid studentId, Guid scheduleId, SwitchPaymentPlanRequest request, Guid callerId);
     Task DeleteScheduleAsync(Guid scheduleId, Guid callerId);
-    Task<string> CreateCheckoutSessionAsync(Guid installmentId, Guid studentId);
-    Task<string> CreateCheckoutSessionAsync(IReadOnlyList<Guid> installmentIds, Guid studentId);
-    Task HandleStripeWebhookAsync(string payload, string stripeSignature);
+    Task MarkInstallmentPaidAsync(Guid installmentId, MarkInstallmentPaidRequest request, Guid callerId);
+    Task MarkInstallmentUnpaidAsync(Guid installmentId);
     Task FreezeStudentAsync(Guid studentId);
     Task UnfreezeStudentAsync(Guid studentId);
 

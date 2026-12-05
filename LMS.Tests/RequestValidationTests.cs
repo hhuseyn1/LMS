@@ -88,8 +88,12 @@ public class RequestValidationTests
     }
 
     [Fact]
-    public void Checkout_NeedsAtLeastOneInstallment() =>
-        Assert.False(new CheckoutInstallmentsRequestValidator().Validate(new CheckoutInstallmentsRequest()).IsValid);
+    public void MarkPaid_RejectsAnOverlongNote() =>
+        Assert.False(new MarkInstallmentPaidRequestValidator().Validate(new MarkInstallmentPaidRequest { Note = new string('x', 501) }).IsValid);
+
+    [Fact]
+    public void MarkPaid_AcceptsAnEmptyRequest() =>
+        Assert.True(new MarkInstallmentPaidRequestValidator().Validate(new MarkInstallmentPaidRequest()).IsValid);
 
     [Fact]
     public void CreateHomework_WithoutADeadline_FailsValidationInsteadOfThrowing()
