@@ -13,8 +13,6 @@ namespace LMS.API.Configs;
 
 public static class AuthConfig
 {
-    private static readonly HashSet<string> CompromisedSigningKeys = [""];
-
     public static AuthenticationBuilder SetupAuth(this IServiceCollection services, AuthenticationSettings? settings)
     {
         if (string.IsNullOrWhiteSpace(settings?.Issuer))
@@ -28,9 +26,6 @@ public static class AuthConfig
 
         if (settings.SigningKey.Length < 32)
             throw new InvalidOperationException("AuthenticationSettings:SigningKey must be at least 32 characters long.");
-
-        if (CompromisedSigningKeys.Contains(settings.SigningKey))
-            throw new InvalidOperationException("AuthenticationSettings:SigningKey is a key that was committed to source control. Generate a new one.");
 
         return services
          .AddAuthentication(options =>
