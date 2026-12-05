@@ -12,11 +12,11 @@ public static class DbSeeder
         if (await context.Admins.AnyAsync())
             return;
 
-        var adminPassword = passwordService.HashPassword("admin");
+        var adminPassword = passwordService.HashPassword("Admin12345!");
         var admin = new Admin("Admin", "User", "admin@lms.net", adminPassword);
         context.Admins.Add(admin);
 
-        var teacherPassword = passwordService.HashPassword("teacher");
+        var teacherPassword = passwordService.HashPassword("Teacher123!");
         var teacher1 = new Teacher("Teacher", "One", "teacher1@lms.net", teacherPassword);
         var teacher2 = new Teacher("Teacher", "Two", "teacher2@lms.net", teacherPassword);
         context.Teachers.AddRange(teacher1, teacher2);
@@ -50,7 +50,7 @@ public static class DbSeeder
         var groupC = new Group("Group C") { FacultyId = facultyDesign.Id, CourseId = courseUiUx.Id };
         context.Groups.AddRange(defaultGroup, groupA, groupB, groupC);
 
-        var studentPassword = passwordService.HashPassword("student");
+        var studentPassword = passwordService.HashPassword("Student123!");
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var defaultGroupStudents = new List<Student>();
 
@@ -87,7 +87,7 @@ public static class DbSeeder
         var room3 = new Room("Room 103");
         context.Rooms.AddRange(room1, room2, room3);
 
-        var managerPassword = passwordService.HashPassword("manager");
+        var managerPassword = passwordService.HashPassword("Manager123!");
         var manager1 = new Manager("Manager", "One", "manager1@lms.net", managerPassword);
         var manager2 = new Manager("Manager", "Two", "manager2@lms.net", managerPassword);
         context.Managers.AddRange(manager1, manager2);
