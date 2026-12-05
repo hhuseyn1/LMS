@@ -128,7 +128,7 @@ The repository is a monorepo with a **layered (clean-architecture style) backend
 | `LMS.Domain` | Entities, enums, request/response models, domain exceptions |
 | `LMS.Application` | Service interfaces, FluentValidation validators, helpers (deadlines, installment math, Baku time) |
 | `LMS.Infrastructure` | Service implementations, `ApplicationDbContext`, entity configurations, migrations, email/PDF/OpenAI integrations, local file storage, background service |
-| `LMS.API` | Controllers, SignalR hub, authentication, rate limiting, CORS, Swagger, middleware, startup wiring |
+| `LMS.API` | Controllers, SignalR hubs (support chat, live quizzes), authentication, rate limiting, CORS, Swagger, middleware, startup wiring |
 | `frontend` | React SPA |
 
 ### Real-time support chat
@@ -151,7 +151,7 @@ Each access token carries a session id. On every request the API checks that the
 * FluentValidation
 * Swashbuckle (Swagger, Development only)
 * OpenAI SDK, MailKit, QuestPDF
-* Serilog with an Elasticsearch sink
+* Serilog (console, plus an optional Elasticsearch sink)
 
 ### Frontend
 
@@ -164,7 +164,7 @@ Each access token carries a session id. On every request the API checks that the
 
 * PostgreSQL (Docker image `postgres:18`)
 * Redis (distributed cache, SignalR backplane, login attempt tracking)
-* Elasticsearch 9.1 and Kibana 9.1 for centralized logs
+* Elasticsearch 9.1 and Kibana 9.1 for centralized logs (optional)
 * Uploads stored on local disk (public files in `backend/LMS.API/wwwroot/uploads`, private files in `backend/LMS.API/App_Data/private`)
 
 ### Testing
@@ -189,9 +189,12 @@ LMS/
 │   ├── LMS.Tests/           # xUnit tests
 │   ├── Dockerfile           # "shared" base image used by the API image build
 │   └── LMS.sln
-├── frontend/                # React + TypeScript SPA (src/api, features, components)
+├── frontend/                # React + TypeScript SPA, see frontend/README.md
+│   └── .env.Example         # template for frontend/.env.Local
 ├── compose.yaml             # PostgreSQL, Redis, Elasticsearch, Kibana, API, frontend
-└── .env.Example             # template for .env.Local (backend + Docker)
+├── .env.Example             # template for .env.Local (backend + Docker)
+├── LICENSE
+└── README.md
 ```
 
 Frontend layout (`frontend/src`): `api/` (one typed module per API area), `app/` (router, providers, navigation), `components/ui` (component library), `features/` (one folder per domain area), `hooks/`, `i18n/`, `lib/`.
@@ -203,7 +206,7 @@ Frontend layout (`frontend/src`): `api/` (one typed module per API area), `app/`
 ### Prerequisites
 
 * [.NET 10 SDK](https://dotnet.microsoft.com/)
-* [Node.js](https://nodejs.org/) 22 (used by CI and the frontend Dockerfile)
+* [Node.js](https://nodejs.org/) 22 (same version as the frontend Dockerfile)
 * [Docker](https://www.docker.com/) with Compose, for the local PostgreSQL / Redis / Elasticsearch services
 * Git
 
@@ -304,7 +307,7 @@ npm run dev -- --mode Local
 
 ## API
 
-* Swagger UI is enabled in **Development** only (`SetupSwagger` / `EnableSwagger` in `LMS.API/Configs`).
+* Swagger UI is enabled in **Development** only (`SetupSwagger` / `EnableSwagger` in `backend/LMS.API/Configs`).
 * Every endpoint requires authentication unless explicitly marked otherwise; access is restricted per role through `[Authorize(Roles = ...)]`.
 * Rate limiting returns `429` with a `Retry-After` header.
 * SignalR hubs: `/hubs/support`, `/hubs/quiz`.
