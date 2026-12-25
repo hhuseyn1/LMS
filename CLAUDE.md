@@ -118,8 +118,6 @@ Uploads are stored on local disk through `IFileStorageService`:
 - Public files go under `backend/LMS.API/wwwroot`. Public folders are listed in `LocalDiskFileStorageService`.
 - Everything else is private, goes under `backend/LMS.API/App_Data/private`, and is served through authorized endpoints.
 
-`compose.yaml` keeps only `App_Data` on a volume, so public uploads are lost when the API container is recreated.
-
 ### Configuration and logging
 
 - `appsettings.json` holds empty placeholders. Real values come from environment variables (`Section__Key`), kept locally in `.env.Local`. Only the `.env.Example` templates are committed.
