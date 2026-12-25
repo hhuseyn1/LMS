@@ -33,7 +33,8 @@ function contentSecurityPolicy(): Plugin {
           "default-src 'self'",
           `script-src 'self' ${inlineScripts.join(' ')}`.trim(),
           "style-src 'self' 'unsafe-inline'",
-          `img-src 'self' data: blob: https: ${apiOrigin}`.trim(),
+          // Every image is uploaded to the LMS, so none load from other sites.
+          `img-src 'self' data: blob: ${apiOrigin}`,
           "font-src 'self' data:",
           `connect-src 'self' ${apiOrigin} ${socketOrigin}`.trim(),
           "object-src 'none'",
