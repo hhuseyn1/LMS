@@ -89,7 +89,7 @@ public class TeacherService(
             throw new TeacherAlreadyExistsException(request.Email!);
 
         string hashedPassword = _passwordService.HashPassword(request.Password!);
-        var newTeacher = new Teacher(request.Name!, request.Surname!, request.Email!, hashedPassword)
+        var newTeacher = new Teacher(request.Name!, request.Surname!, UserEmailExtensions.NormalizeEmail(request.Email!), hashedPassword)
         {
             Patronymic = string.IsNullOrWhiteSpace(request.Patronymic) ? null : request.Patronymic.Trim(),
             PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber) ? null : request.PhoneNumber.Trim()

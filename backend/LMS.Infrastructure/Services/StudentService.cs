@@ -153,7 +153,7 @@ public class StudentService(
             ?? throw new PaymentPlanTypeNotFoundException(request.PaymentPlanTypeId);
 
         var hashedPassword = _passwordService.HashPassword(request.Password!);
-        var newStudent = new Student(request.Name!, request.Surname!, request.Email!, hashedPassword)
+        var newStudent = new Student(request.Name!, request.Surname!, UserEmailExtensions.NormalizeEmail(request.Email!), hashedPassword)
         {
             Id = Guid.NewGuid(),
             GroupId = group.Id,
