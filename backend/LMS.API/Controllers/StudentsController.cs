@@ -185,6 +185,7 @@ public class StudentsController(
     [EnableRateLimiting(RateLimitPolicies.Expensive)]
     [HttpGet("{studentId}/Transcript.pdf")]
     [Authorize(Roles = "Admin,Manager")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<FileContentResult> DownloadTranscriptPdfAsync(Guid studentId)
     {
         var pdf = await _transcriptPdfService.GenerateTranscriptAsync(studentId);

@@ -121,6 +121,7 @@ public class HomeworksController(IHomeworkService homeworkService) : BaseApiCont
     }
 
     [HttpGet("{homeworkId}:Download")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> DownloadHomeworkFileAsync(Guid homeworkId)
     {
         var (stream, fileName) = await _homeworkService.DownloadHomeworkFileAsync(homeworkId, GetUserId(), GetUserRole());
@@ -130,6 +131,7 @@ public class HomeworksController(IHomeworkService homeworkService) : BaseApiCont
 
     [HttpGet("Submissions/{submissionId}:Download")]
     [Authorize(Roles = "Admin,Manager,Teacher")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> DownloadSubmissionFileAsync(Guid submissionId)
     {
         var (stream, fileName) = await _homeworkService.DownloadSubmissionFileAsync(submissionId, GetUserId(), GetUserRole());
@@ -139,6 +141,7 @@ public class HomeworksController(IHomeworkService homeworkService) : BaseApiCont
 
     [HttpGet("{homeworkId}/MySubmission:Download")]
     [Authorize(Roles = "Student")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> DownloadMySubmissionFileAsync(Guid homeworkId)
     {
         var studentId = GetUserId();

@@ -142,6 +142,19 @@ public class LessonService(ApplicationDbContext context, IGroupService groupServ
         if (!groupExists)
             throw new GroupNotFoundException(request.GroupId);
 
+        Lesson? lesson = null;
+
+        if (request.LessonId.HasValue)
+        {
+            lesson = await _context.Lessons
+                .FirstOrDefaultAsync(lesson => lesson.Id == request.LessonId.Value)
+                ?? throw new LessonNotFoundException(request.LessonId.Value);
+
+            // Conflicts and teacher membership below are checked against the group in the request.
+            if (lesson.GroupId != request.GroupId)
+                throw new ParameterValidationException(nameof(request.GroupId), "This lesson belongs to another group.");
+        }
+
         var teacherExists = await _context.Teachers.AnyAsync(teacher => teacher.Id == request.MainTeacherId);
         if (!teacherExists)
             throw new TeacherNotFoundException(request.MainTeacherId);
@@ -186,17 +199,6 @@ public class LessonService(ApplicationDbContext context, IGroupService groupServ
             startTime: request.StartTime,
             duration: request.Duration,
             substituteTeacherId: request.SubstituteTeacherId);
-
-        Lesson? lesson = null;
-
-        if (request.LessonId.HasValue)
-        {
-            lesson = await _context.Lessons
-                .FirstOrDefaultAsync(lesson => lesson.Id == request.LessonId.Value);
-
-            if (lesson is null)
-                throw new LessonNotFoundException(request.LessonId.Value);
-        }
 
         if (lesson is null)
         {
