@@ -153,7 +153,7 @@ public class StudentService(
             ?? throw new PaymentPlanTypeNotFoundException(request.PaymentPlanTypeId);
 
         var hashedPassword = _passwordService.HashPassword(request.Password!);
-        var newStudent = new Student(request.Name!, request.Surname!, request.Email!, hashedPassword)
+        var newStudent = new Student(request.Name!, request.Surname!, UserEmailExtensions.NormalizeEmail(request.Email!), hashedPassword)
         {
             Id = Guid.NewGuid(),
             GroupId = group.Id,
@@ -246,6 +246,9 @@ public class StudentService(
 
     public async Task DeleteStudentAsync(Guid studentId, Guid callerId, bool cancelPendingPayments = false, string? cancelReason = null)
     {
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        await _context.Database.AcquireStudentScheduleLockAsync(studentId);
+
         var student = await _context.Students.FirstOrDefaultAsync(student => student.Id == studentId)
             ?? throw new StudentNotFoundException(studentId);
 
@@ -279,19 +282,23 @@ public class StudentService(
         student.IsDeleted = true;
         student.DeletedAt = DateTime.UtcNow;
         await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
         await _users.DeleteUserSessionsAsync(studentId);
     }
 
-    public async Task ReactivateStudentAsync(string email)
+    public async Task ReactivateStudentAsync(string email, string newPassword)
     {
         if (string.IsNullOrWhiteSpace(email))
             throw new ParameterValidationException("email", "Email is required to reactivate a student.");
 
+        var normalizedEmail = UserEmailExtensions.NormalizeEmail(email);
         var student = await _context.Students
             .IgnoreQueryFilters()
-            .FirstOrDefaultAsync(student => student.Email == email && student.IsDeleted)
+            .FirstOrDefaultAsync(student => student.Email.ToLower() == normalizedEmail && student.IsDeleted)
             ?? throw new StudentNotFoundException(Guid.Empty);
 
+        // The old password may be months old or known to others, so it does not come back with the account.
+        student.Password = _passwordService.HashPassword(newPassword);
         student.IsDeleted = false;
         student.DeletedAt = null;
         await _context.SaveChangesAsync();

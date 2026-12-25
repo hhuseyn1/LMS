@@ -161,24 +161,37 @@ public class HomeworkService(
 
         FileValidationHelper.ValidateAttachment(request.FileName, request.FileLength);
 
-        var filePath = await _fileStorage.SaveAsync(request.File, "uploads/homeworks", request.FileName!);
-        var bannerPath = await SaveBannerAsync(request.Banner, request.BannerFileName);
+        var newFiles = new List<string>();
+        try
+        {
+            // The banner goes first because its content is validated while saving.
+            var bannerPath = await SaveBannerAsync(request.Banner, request.BannerFileName);
+            newFiles.Add(bannerPath);
 
-        var homework = new Homework(
-            title: request.Title!,
-            comment: request.Comment,
-            deadline: ToUtc(DeadlineHelper.ToEndOfDay(request.Deadline!.Value)),
-            file: filePath,
-            groupId: request.GroupId!.Value,
-            lessonId: request.LessonId,
-            createdByTeacherId: teacherId,
-            banner: bannerPath
-        );
+            var filePath = await _fileStorage.SaveAsync(request.File, "uploads/homeworks", request.FileName!);
+            newFiles.Add(filePath);
 
-        _context.Homeworks.Add(homework);
-        await _context.SaveChangesAsync();
+            var homework = new Homework(
+                title: request.Title!,
+                comment: request.Comment,
+                deadline: ToUtc(DeadlineHelper.ToEndOfDay(request.Deadline!.Value)),
+                file: filePath,
+                groupId: request.GroupId!.Value,
+                lessonId: request.LessonId,
+                createdByTeacherId: teacherId,
+                banner: bannerPath
+            );
 
-        return homework.Id;
+            _context.Homeworks.Add(homework);
+            await _context.SaveChangesAsync();
+
+            return homework.Id;
+        }
+        catch
+        {
+            newFiles.ForEach(DeletePhysicalFile);
+            throw;
+        }
     }
 
     public async Task UpdateHomeworkAsync(Guid homeworkId, UpdateHomeworkRequest request, Guid currentUserId, Roles currentUserRole)
@@ -213,21 +226,40 @@ public class HomeworkService(
         }
 
         if (request.File is not null)
-        {
             FileValidationHelper.ValidateAttachment(request.FileName, request.FileLength);
-            DeletePhysicalFile(homework.File);
-            homework.File = await _fileStorage.SaveAsync(request.File, "uploads/homeworks", request.FileName!);
-        }
 
-        if (request.Banner is not null)
+        var oldFiles = new List<string?>();
+        var newFiles = new List<string>();
+        try
         {
-            DeletePhysicalFile(homework.Banner);
-            homework.Banner = await SaveBannerAsync(request.Banner, request.BannerFileName);
+            // The banner goes first because its content is validated while saving.
+            if (request.Banner is not null)
+            {
+                var bannerPath = await SaveBannerAsync(request.Banner, request.BannerFileName);
+                newFiles.Add(bannerPath);
+                oldFiles.Add(homework.Banner);
+                homework.Banner = bannerPath;
+            }
+
+            if (request.File is not null)
+            {
+                var filePath = await _fileStorage.SaveAsync(request.File, "uploads/homeworks", request.FileName!);
+                newFiles.Add(filePath);
+                oldFiles.Add(homework.File);
+                homework.File = filePath;
+            }
+
+            homework.Modified = DateTime.UtcNow;
+
+            await _context.SaveChangesAsync();
+        }
+        catch
+        {
+            newFiles.ForEach(DeletePhysicalFile);
+            throw;
         }
 
-        homework.Modified = DateTime.UtcNow;
-
-        await _context.SaveChangesAsync();
+        oldFiles.ForEach(DeletePhysicalFile);
     }
 
     public async Task DeleteHomeworkAsync(Guid homeworkId, Guid currentUserId, Roles currentUserRole)
@@ -239,17 +271,18 @@ public class HomeworkService(
 
         await _accessService.EnsureGroupAccessAsync(homework.GroupId, currentUserId, currentUserRole);
 
-        DeletePhysicalFile(homework.File);
-        DeletePhysicalFile(homework.Banner);
+        var oldFiles = new List<string?> { homework.File, homework.Banner };
 
         foreach (var submission in homework.Submissions)
         {
             _context.RecordGradeChange(GradeAuditKind.Homework, submission.Id, submission.StudentId, currentUserId, submission.Point, null, "Homework deleted");
-            DeletePhysicalFile(submission.File);
+            oldFiles.Add(submission.File);
         }
 
         _context.Homeworks.Remove(homework);
         await _context.SaveChangesAsync();
+
+        oldFiles.ForEach(DeletePhysicalFile);
     }
 
     public async Task<Page<HomeworkSubmissionModel>> GetSubmissionsAsync(Guid homeworkId, Guid callerId, Roles callerRole, int skip = 0, int take = 15, SubmissionStatus? status = null)
@@ -316,7 +349,7 @@ public class HomeworkService(
 
             FileValidationHelper.ValidateAttachment(request.FileName, request.FileLength);
 
-            DeletePhysicalFile(existingSubmission.File);
+            var previousFile = existingSubmission.File;
 
             existingSubmission.File = await _fileStorage.SaveAsync(request.File, "uploads/submissions", request.FileName!);
             existingSubmission.Note = request.Note;
@@ -329,7 +362,8 @@ public class HomeworkService(
             existingSubmission.RejectedAt = null;
             existingSubmission.Modified = DateTime.UtcNow;
 
-            await _context.SaveChangesAsync();
+            await SaveOrDiscardFileAsync(existingSubmission.File);
+            DeletePhysicalFile(previousFile);
             return existingSubmission.Id;
         }
 
@@ -342,7 +376,7 @@ public class HomeworkService(
 
         var submission = new HomeworkSubmission(homeworkId, studentId, filePath, request.Note);
         _context.HomeworkSubmissions.Add(submission);
-        await _context.SaveChangesAsync();
+        await SaveOrDiscardFileAsync(filePath);
 
         return submission.Id;
     }
@@ -399,10 +433,10 @@ public class HomeworkService(
 
         _context.RecordGradeChange(GradeAuditKind.Homework, submission.Id, submission.StudentId, callerId, submission.Point, null, "Submission deleted");
 
-        DeletePhysicalFile(submission.File);
-
         _context.HomeworkSubmissions.Remove(submission);
         await _context.SaveChangesAsync();
+
+        DeletePhysicalFile(submission.File);
     }
 
     public async Task<(Stream FileStream, string FileName)> DownloadHomeworkFileAsync(Guid homeworkId, Guid userId, Roles role)
@@ -482,6 +516,20 @@ public class HomeworkService(
         var stream = _fileStorage.OpenRead(storedPath);
 
         return (stream, fileName);
+    }
+
+    /// <summary>Saves the changes. If that fails, the file that was just stored is removed again.</summary>
+    private async Task SaveOrDiscardFileAsync(string newFile)
+    {
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch
+        {
+            DeletePhysicalFile(newFile);
+            throw;
+        }
     }
 
     private void DeletePhysicalFile(string? storedPath)

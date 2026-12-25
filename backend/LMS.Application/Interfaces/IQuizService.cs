@@ -21,6 +21,8 @@ public interface IQuizService
     Task EnsureHostAsync(Guid sessionId, Guid teacherId);
     Task<QuizSessionStateModel> GetHostStateAsync(Guid sessionId);
     Task<QuizSessionStateModel> GetPlayerStateAsync(Guid sessionId, Guid? studentId = null);
+    /// <summary>Students who joined the session and are not blocked.</summary>
+    Task<Guid[]> GetActivePlayerIdsAsync(Guid sessionId);
     Task<QuizParticipantModel> JoinAsync(Guid sessionId, Guid studentId);
     Task NextQuestionAsync(Guid sessionId, Guid teacherId);
     Task RevealAsync(Guid sessionId, Guid teacherId);

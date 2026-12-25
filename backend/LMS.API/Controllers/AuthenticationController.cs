@@ -23,9 +23,9 @@ public class AuthenticationController(IAuthenticationService authenticationServi
 
     [HttpPost("Register/Admin")]
     [Authorize(Roles = "Admin")]
-    public async Task<TokenResponse> RegisterAdminAsync(RegisterAdminRequest request)
+    public async Task RegisterAdminAsync(RegisterAdminRequest request)
     {
-        return await _authenticationService.RegisterAdminAsync(request);
+        await _authenticationService.RegisterAdminAsync(request);
     }
 
     [HttpPost("{userId}:Reset-password")]

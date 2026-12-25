@@ -13,4 +13,5 @@ public interface IUserService
     Task<SessionModel[]> GetUserSessionsAsync(Guid userId);
     Task DeleteSessionAsync(Guid sessionId);
     Task DeleteUserSessionsAsync(Guid userId);
+    Task SetDisabledAsync(Guid userId, bool disabled, Guid callerId);
 }

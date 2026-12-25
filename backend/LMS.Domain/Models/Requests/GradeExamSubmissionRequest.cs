@@ -9,4 +9,8 @@ public class GradeExamSubmissionRequest
 
     [JsonPropertyName("TeacherNote")]
     public string? TeacherNote { get; set; }
+
+    /// <summary>The FileVersion of the submission the teacher opened.</summary>
+    [JsonPropertyName("FileVersion")]
+    public int? FileVersion { get; set; }
 }

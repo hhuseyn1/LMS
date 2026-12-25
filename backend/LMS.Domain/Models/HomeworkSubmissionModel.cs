@@ -11,7 +11,7 @@ public class HomeworkSubmissionModel
     public string? StudentName { get; set; }
     public string? StudentSurname { get; set; }
     public string StudentFullName => $"{StudentName} {StudentSurname}".Trim();
-    public string File { get; set; } = string.Empty;
+    public bool HasFile { get; set; }
     public string? FileName { get; set; }
     public string? Note { get; set; }
     public SubmissionStatus Status { get; set; }

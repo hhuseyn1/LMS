@@ -68,6 +68,7 @@ public class ExamsController(IExamService examService) : BaseApiController
     }
 
     [HttpGet("{examId:guid}/ProjectGuide")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<FileStreamResult> DownloadExamProjectGuideAsync(Guid examId)
     {
         var (fileStream, fileName, _) = await _examService.DownloadExamGuideAsync(examId, GetUserId());
@@ -134,6 +135,7 @@ public class ExamsController(IExamService examService) : BaseApiController
     }
 
     [HttpGet("Submissions/{submissionId:guid}/File")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<FileStreamResult> DownloadSubmissionFileAsync(Guid submissionId)
     {
         var (fileStream, fileName) = await _examService.DownloadExamSubmissionAsync(submissionId, GetUserId());

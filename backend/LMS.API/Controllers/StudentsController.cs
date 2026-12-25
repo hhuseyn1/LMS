@@ -128,7 +128,7 @@ public class StudentsController(
     [Authorize(Roles = "Admin,Manager")]
     public async Task ReactivateStudentAsync([FromBody] ReactivateStudentRequest request)
     {
-        await _studentService.ReactivateStudentAsync(request.Email!);
+        await _studentService.ReactivateStudentAsync(request.Email!, request.NewPassword!);
     }
 
     [HttpPost("{studentId}/Groups/{groupId}:Assign")]
@@ -185,6 +185,7 @@ public class StudentsController(
     [EnableRateLimiting(RateLimitPolicies.Expensive)]
     [HttpGet("{studentId}/Transcript.pdf")]
     [Authorize(Roles = "Admin,Manager")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<FileContentResult> DownloadTranscriptPdfAsync(Guid studentId)
     {
         var pdf = await _transcriptPdfService.GenerateTranscriptAsync(studentId);

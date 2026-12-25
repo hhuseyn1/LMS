@@ -105,6 +105,7 @@ public class QuizService(ApplicationDbContext context) : IQuizService
         if (await _context.QuizSessions.AnyAsync(session => session.QuizId == quizId && session.Status != QuizSessionStatus.Finished))
             throw new ParameterValidationException("Quiz", "End the live session before editing this quiz.");
 
+        await EnsureTeachesGroupAsync(quiz.GroupId, teacherId);
         if (request.GroupId != quiz.GroupId)
             await EnsureTeachesGroupAsync(request.GroupId, teacherId);
 
@@ -198,14 +199,17 @@ public class QuizService(ApplicationDbContext context) : IQuizService
 
     public async Task EnsureHostAsync(Guid sessionId, Guid teacherId)
     {
-        var hostId = await _context.QuizSessions.AsNoTracking()
+        var session = await _context.QuizSessions.AsNoTracking()
             .Where(session => session.Id == sessionId)
-            .Select(session => (Guid?)session.TeacherId)
+            .Select(session => new { session.TeacherId, session.Quiz.GroupId })
             .FirstOrDefaultAsync()
             ?? throw new QuizSessionNotFoundException(sessionId);
 
-        if (hostId != teacherId)
+        if (session.TeacherId != teacherId)
             throw new ForbiddenException();
+
+        // The teacher may have been taken off the group since the session started.
+        await EnsureTeachesGroupAsync(session.GroupId, teacherId);
     }
 
     public async Task<QuizSessionStateModel> GetHostStateAsync(Guid sessionId)
@@ -229,6 +233,14 @@ public class QuizService(ApplicationDbContext context) : IQuizService
                 state.Me = ToModel(me, answers, includeAnswer: true);
         }
         return state;
+    }
+
+    public async Task<Guid[]> GetActivePlayerIdsAsync(Guid sessionId)
+    {
+        return await _context.QuizParticipants.AsNoTracking()
+            .Where(participant => participant.SessionId == sessionId && !participant.IsBlocked)
+            .Select(participant => participant.StudentId)
+            .ToArrayAsync();
     }
 
     public async Task<QuizParticipantModel> JoinAsync(Guid sessionId, Guid studentId)
@@ -461,13 +473,10 @@ public class QuizService(ApplicationDbContext context) : IQuizService
 
     private async Task<QuizSession> LoadHostedSessionAsync(Guid sessionId, Guid teacherId)
     {
-        var session = await _context.QuizSessions.FirstOrDefaultAsync(session => session.Id == sessionId)
+        await EnsureHostAsync(sessionId, teacherId);
+
+        return await _context.QuizSessions.FirstOrDefaultAsync(session => session.Id == sessionId)
             ?? throw new QuizSessionNotFoundException(sessionId);
-
-        if (session.TeacherId != teacherId)
-            throw new ForbiddenException();
-
-        return session;
     }
 
     private async Task<QuizQuestion?> CurrentQuestionAsync(QuizSession session)

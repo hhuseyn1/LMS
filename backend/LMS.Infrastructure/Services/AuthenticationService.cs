@@ -33,7 +33,9 @@ public class AuthenticationService(
 
     private const int MaxAttemptsPerAccountAndIp = 5;
     private const int MaxFailuresPerIp = 40;
+    private const int MaxAttemptsPerAccount = 30;
     private static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
+    private static readonly TimeSpan AccountWindow = TimeSpan.FromHours(1);
 
     private const string TokenUseClaim = "token_use";
     private const string AccessTokenUse = "access";
@@ -44,9 +46,11 @@ public class AuthenticationService(
     public async Task<TokenResponse> LoginAsync(LoginRequest request, string? clientIp = null)
     {
         var email = request.Email!.Trim();
+        var normalizedEmail = UserEmailExtensions.NormalizeEmail(email);
         var ip = string.IsNullOrWhiteSpace(clientIp) ? "unknown" : clientIp;
 
-        var accountKey = $"login:{email.ToLowerInvariant()}|{ip}";
+        var accountKey = $"login:{normalizedEmail}|{ip}";
+        var accountTotalKey = $"login-account:{normalizedEmail}";
         var ipKey = $"login-ip:{ip}";
 
         // Count the attempt before checking the password so concurrent guesses cannot slip past the limit.
@@ -56,8 +60,16 @@ public class AuthenticationService(
         if (accountAttempts > MaxAttemptsPerAccountAndIp || ipAttempts > MaxFailuresPerIp)
             throw new TooManyRequestsException();
 
+        // Guesses spread over many addresses. Counted only for attempts that passed the limits above,
+        // so a single address cannot lock somebody else's account.
+        if (await _attemptTracker.AddAsync(accountTotalKey, 1, AccountWindow) > MaxAttemptsPerAccount)
+            throw new TooManyRequestsException();
+
+        // Older accounts may be stored in mixed case; an exact match wins if two differ only by case.
         var user = await _context.Users
-            .FirstOrDefaultAsync(user => user.Email == email);
+            .Where(user => user.Email.ToLower() == normalizedEmail)
+            .OrderByDescending(user => user.Email == email)
+            .FirstOrDefaultAsync();
 
         // Verify against a dummy hash for unknown/disabled users so response time does not reveal which emails exist.
         var passwordHash = user is null || user.Disabled.HasValue ? DummyPasswordHash.Value : user.Password;
@@ -67,6 +79,7 @@ public class AuthenticationService(
             throw new UnauthorizedAccessException();
 
         await _attemptTracker.ResetAsync(accountKey);
+        await _attemptTracker.ResetAsync(accountTotalKey);
         await _attemptTracker.AddAsync(ipKey, -1, LockoutDuration);
 
         if (user is Student { IsFrozen: true })
@@ -81,7 +94,7 @@ public class AuthenticationService(
         return await CreateNewSessionAsync(user);
     }
 
-    public async Task<TokenResponse> RegisterAdminAsync(RegisterAdminRequest request)
+    public async Task RegisterAdminAsync(RegisterAdminRequest request)
     {
         await using var transaction = await _context.Database.BeginTransactionAsync();
         await _context.Database.AcquireEmailLockAsync(request.Email);
@@ -89,19 +102,21 @@ public class AuthenticationService(
         await ValidateRegisterRequestAsync(request);
 
         var hashedPassword = _passwordService.HashPassword(request.Password);
-        var newAdmin = new Admin(request.Name, request.Surname, request.Email, hashedPassword);
+        var newAdmin = new Admin(request.Name, request.Surname, UserEmailExtensions.NormalizeEmail(request.Email), hashedPassword);
 
         _context.Admins.Add(newAdmin);
         await _context.SaveChangesAsync();
         await transaction.CommitAsync();
-
-        return await CreateNewSessionAsync(newAdmin);
     }
 
     public async Task ResetPasswordAsync(Guid userId, ResetPasswordRequest request, Guid currentUserId)
     {
         if (userId == Guid.Empty)
             throw new ParameterValidationException(nameof(userId));
+
+        // Changing your own password must prove the current one, so it goes through ChangePasswordAsync.
+        if (userId == currentUserId)
+            throw new ParameterValidationException(nameof(userId), "Use the change password form for your own account.");
 
         var currentUser = await _context.Users
             .FirstOrDefaultAsync(user => user.Id == currentUserId);

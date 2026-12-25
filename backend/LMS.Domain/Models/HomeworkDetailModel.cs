@@ -8,7 +8,7 @@ public class HomeworkDetailModel
     public string? Title { get; set; }
     public string? Comment { get; set; }
     public DateTime Deadline { get; set; }
-    public string? File { get; set; }
+    public bool HasFile { get; set; }
     public string? FileName { get; set; }
     public string? Banner { get; set; }
     public Guid GroupId { get; set; }

@@ -185,6 +185,9 @@ public class PaymentService(
         if (string.IsNullOrWhiteSpace(request.Reason))
             throw new ParameterValidationException("Reason", "A reason is required to switch plans.");
 
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        await _context.Database.AcquireStudentScheduleLockAsync(studentId);
+
         var schedule = await _context.PaymentSchedules
             .Include(s => s.Installments)
             .FirstOrDefaultAsync(s => s.Id == scheduleId && s.StudentId == studentId)
@@ -198,9 +201,6 @@ public class PaymentService(
         var unpaid = schedule.Installments
             .Where(i => i.PaidAt == null && i.CancelledAt == null)
             .ToList();
-
-        await using var transaction = await _context.Database.BeginTransactionAsync();
-        await _context.Database.AcquireStudentScheduleLockAsync(studentId);
 
         var now = DateTime.UtcNow;
         var cancelReason = $"Plan switch: {request.Reason!.Trim()}";
@@ -272,6 +272,15 @@ public class PaymentService(
 
     public async Task DeleteScheduleAsync(Guid scheduleId, Guid callerId)
     {
+        var studentId = await _context.PaymentSchedules
+            .Where(schedule => schedule.Id == scheduleId)
+            .Select(schedule => (Guid?)schedule.StudentId)
+            .FirstOrDefaultAsync()
+            ?? throw new PaymentScheduleNotFoundException(scheduleId);
+
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        await _context.Database.AcquireStudentScheduleLockAsync(studentId);
+
         var schedule = await _context.PaymentSchedules
             .Include(schedule => schedule.Installments)
             .FirstOrDefaultAsync(schedule => schedule.Id == scheduleId)
@@ -298,12 +307,21 @@ public class PaymentService(
         }
 
         await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
     }
 
     public async Task MarkInstallmentPaidAsync(Guid installmentId, MarkInstallmentPaidRequest request, Guid callerId)
     {
+        var studentId = await _context.PaymentInstallments
+            .Where(installment => installment.Id == installmentId)
+            .Select(installment => (Guid?)installment.PaymentSchedule.StudentId)
+            .FirstOrDefaultAsync()
+            ?? throw new PaymentInstallmentNotFoundException(installmentId);
+
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        await _context.Database.AcquireStudentScheduleLockAsync(studentId);
+
         var installment = await _context.PaymentInstallments
-            .Include(installment => installment.PaymentSchedule)
             .FirstOrDefaultAsync(installment => installment.Id == installmentId)
             ?? throw new PaymentInstallmentNotFoundException(installmentId);
 
@@ -323,11 +341,21 @@ public class PaymentService(
         installment.PaymentNote = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
 
         await _context.SaveChangesAsync();
-        await AutoUnfreezeResolvedStudentsAsync([installment.PaymentSchedule.StudentId]);
+        await AutoUnfreezeResolvedStudentsAsync([studentId]);
+        await transaction.CommitAsync();
     }
 
     public async Task MarkInstallmentUnpaidAsync(Guid installmentId)
     {
+        var studentId = await _context.PaymentInstallments
+            .Where(installment => installment.Id == installmentId)
+            .Select(installment => (Guid?)installment.PaymentSchedule.StudentId)
+            .FirstOrDefaultAsync()
+            ?? throw new PaymentInstallmentNotFoundException(installmentId);
+
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        await _context.Database.AcquireStudentScheduleLockAsync(studentId);
+
         var installment = await _context.PaymentInstallments
             .FirstOrDefaultAsync(installment => installment.Id == installmentId)
             ?? throw new PaymentInstallmentNotFoundException(installmentId);
@@ -340,10 +368,14 @@ public class PaymentService(
         installment.PaymentNote = null;
 
         await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
     }
 
     public async Task FreezeStudentAsync(Guid studentId)
     {
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        await _context.Database.AcquireStudentScheduleLockAsync(studentId);
+
         var student = await _context.Students
             .Include(student => student.PaymentSchedules)
             .ThenInclude(schedule => schedule.Installments)
@@ -361,16 +393,21 @@ public class PaymentService(
 
         student.IsFrozen = true;
         await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
         await _users.DeleteUserSessionsAsync(studentId);
     }
 
     public async Task UnfreezeStudentAsync(Guid studentId)
     {
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        await _context.Database.AcquireStudentScheduleLockAsync(studentId);
+
         var student = await _context.Students.FirstOrDefaultAsync(student => student.Id == studentId)
             ?? throw new StudentNotFoundException(studentId);
 
         student.IsFrozen = false;
         await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
     }
 
     public async Task<Page<OverdueStudentModel>> GetOverdueStudentsAsync(int skip = 0, int take = 15, string? orderBy = null, bool isDescending = true, string? filterBy = null, string? filterValue = null)
@@ -461,31 +498,27 @@ public class PaymentService(
 
         var freezeCutoff = today.AddDays(-AppConstants.FreezeOverdueDays);
 
-        var toFreeze = await _context.Students
+        var overdue = _context.Students
             .Where(s => !s.IsFrozen && s.PaymentSchedules.Any(ps => ps.Installments.Any(i =>
-                i.PaidAt == null && i.CancelledAt == null && i.DueDate <= freezeCutoff)))
-            .ToListAsync(ct);
+                i.PaidAt == null && i.CancelledAt == null && i.DueDate <= freezeCutoff)));
 
-        var emails = new List<EmailMessage>(toFreeze.Count);
-        foreach (var student in toFreeze)
+        var settled = _context.Students
+            .Where(s => s.IsFrozen && !s.PaymentSchedules.Any(ps => ps.Installments.Any(i =>
+                i.PaidAt == null && i.CancelledAt == null && i.DueDate < today)));
+
+        var emails = new List<EmailMessage>();
+        foreach (var studentId in await overdue.Select(s => s.Id).ToListAsync(ct))
         {
-            student.IsFrozen = true;
+            var student = await SetFrozenAsync(overdue, studentId, true, ct);
+            if (student is null)
+                continue;
+
+            await _users.DeleteUserSessionsAsync(studentId);
             emails.Add(_email.BuildAccountFrozen(student.Email, $"{student.Name} {student.Surname}"));
         }
 
-        var toUnfreeze = await _context.Students
-            .Where(s => s.IsFrozen && !s.PaymentSchedules.Any(ps => ps.Installments.Any(i =>
-                i.PaidAt == null && i.CancelledAt == null && i.DueDate < today)))
-            .ToListAsync(ct);
-
-        foreach (var student in toUnfreeze)
-            student.IsFrozen = false;
-
-        if (toFreeze.Count > 0 || toUnfreeze.Count > 0)
-            await _context.SaveChangesAsync(ct);
-
-        foreach (var student in toFreeze)
-            await _users.DeleteUserSessionsAsync(student.Id);
+        foreach (var studentId in await settled.Select(s => s.Id).ToListAsync(ct))
+            await SetFrozenAsync(settled, studentId, false, ct);
 
         if (emails.Count > 0)
         {
@@ -498,6 +531,25 @@ public class PaymentService(
                 _logger.LogError(ex, "Failed to send account-frozen notification emails; freeze policy already applied.");
             }
         }
+    }
+
+    /// <summary>
+    /// Changes one student under the schedule lock, and only if they still match, so a payment recorded
+    /// while the policy runs is not overlooked. Returns null when nothing had to change.
+    /// </summary>
+    private async Task<Student?> SetFrozenAsync(IQueryable<Student> candidates, Guid studentId, bool frozen, CancellationToken ct)
+    {
+        await using var transaction = await _context.Database.BeginTransactionAsync(ct);
+        await _context.Database.AcquireStudentScheduleLockAsync(studentId);
+
+        var student = await candidates.FirstOrDefaultAsync(s => s.Id == studentId, ct);
+        if (student is null)
+            return null;
+
+        student.IsFrozen = frozen;
+        await _context.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
+        return student;
     }
 
     private async Task AutoUnfreezeResolvedStudentsAsync(IReadOnlyCollection<Guid> studentIds)

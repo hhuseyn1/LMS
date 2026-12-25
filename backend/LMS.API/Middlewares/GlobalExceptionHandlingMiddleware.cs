@@ -102,6 +102,12 @@ public class GlobalExceptionHandlingMiddleware(
             LogWarning(_logger, ex);
             await WriteErrorAsync(context, StatusCodes.Status400BadRequest, ex.Message);
         }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            LogWarning(_logger, ex);
+            await WriteErrorAsync(context, StatusCodes.Status409Conflict,
+                "This record was changed by someone else. Reload and try again.");
+        }
         catch (DbUpdateException ex) when (IsUniqueViolation(ex))
         {
 

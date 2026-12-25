@@ -64,6 +64,13 @@ public class UserController(IUserService userService) : BaseApiController
         return await _userService.GetUserSessionsAsync(userId);
     }
 
+    [HttpPut("Users/{userId}/Disabled")]
+    [Authorize(Roles = "Admin")]
+    public async Task SetUserDisabledAsync(Guid userId, [FromBody] SetUserDisabledRequest request)
+    {
+        await _userService.SetDisabledAsync(userId, request.Disabled!.Value, GetUserId());
+    }
+
     [HttpDelete("Sessions/{sessionId}")]
     [Authorize(Roles = "Admin")]
     public async Task DeleteSessionAsync(Guid sessionId)

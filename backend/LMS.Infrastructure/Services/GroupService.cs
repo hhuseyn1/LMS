@@ -230,8 +230,18 @@ public class GroupService(
 
     public async Task DeleteGroupAsync(Guid groupId)
     {
+        // The same lock as assigning a student, so nobody can join while the checks run.
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        await _context.Database.AcquireScheduleLocksAsync(groupId: groupId);
+
         var group = await _context.Groups.FirstOrDefaultAsync(group => group.Id == groupId)
             ?? throw new GroupNotFoundException(groupId);
+
+        if (group.IsDefault)
+            throw new ParameterValidationException("Choose another default group before deleting this one.");
+
+        if (await _context.Students.AnyAsync(student => student.GroupId == groupId))
+            throw new ParameterValidationException("Move the students to another group before deleting this one.");
 
         var hasLessons = await _context.Lessons
             .AnyAsync(lesson => lesson.GroupId == groupId);
@@ -249,6 +259,7 @@ public class GroupService(
         group.IsDeleted = true;
         group.DeletedAt = DateTime.UtcNow;
         await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
     }
 
     public async Task AddTeacherToGroupAsync(Guid groupId, Guid teacherId)

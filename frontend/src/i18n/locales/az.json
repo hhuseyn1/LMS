@@ -6,7 +6,7 @@
  "+{{count}} more": "+{{count}} daha",
  ", no end date": ", bitmə tarixi yoxdur",
  ", until {{value}}": ", {{value}} tarixinədək",
- "A deleted student already uses {{email}}. Reactivate that student instead of creating a new one?": "Silinmiş bir tələbə artıq {{email}} ünvanından istifadə edir. Yenisini yaratmaq əvəzinə həmin tələbəni bərpa edək?",
+ "A deleted student already uses {{email}}. Reactivate that student instead of creating a new one? They will sign in with the password entered here.": "Silinmiş bir tələbə artıq {{email}} ünvanından istifadə edir. Yenisini yaratmaq əvəzinə həmin tələbəni bərpa edək? Daxil olmaq üçün burada yazılan parol istifadə olunacaq.",
  "A group’s lessons over a period.": "Qrupun müəyyən dövr üzrə dərsləri.",
  "A homework’s group can’t be changed.": "Ev tapşırığının qrupu dəyişdirilə bilməz.",
  "A reason is required.": "Səbəb tələb olunur.",

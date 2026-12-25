@@ -18,7 +18,7 @@ public static class HomeworkSubmissionExtensions
             StudentName = submission.Student?.Name,
             StudentSurname = submission.Student?.Surname,
 
-            File = submission.File,
+            HasFile = !string.IsNullOrEmpty(submission.File),
             FileName = GetFileName(submission.File),
             Note = submission.Note,
 
