@@ -17,7 +17,7 @@ npm run dev -- --mode Local  # http://localhost:5173, reads .env.Local
 | `npm run build` | Type check and production build into `dist/` |
 | `npm run preview` | Serves the built `dist/` locally |
 
-`VITE_API_BASE_URL` selects the API (defaults to `http://localhost:5001`). For a production build, pass it as an environment variable: `VITE_API_BASE_URL=https://api.example.com npm run build`.
+`VITE_API_BASE_URL` selects the API. The dev server defaults to `http://localhost:5001`; a build stops with an error when it is not set, so pass it as an environment variable: `VITE_API_BASE_URL=https://api.example.com npm run build`.
 
 ## Docker
 

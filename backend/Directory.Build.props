@@ -1,0 +1,11 @@
+<Project>
+
+  <PropertyGroup>
+    <!-- Resolved versions are kept in packages.lock.json. Commit that file with every package change. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- Warn about known vulnerabilities, including in packages of packages. -->
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+  </PropertyGroup>
+
+</Project>

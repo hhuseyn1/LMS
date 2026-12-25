@@ -17,11 +17,10 @@ function contentSecurityPolicy(): Plugin {
     apply: 'build',
     configResolved(config) {
       const env = loadEnv(config.mode, config.envDir || process.cwd(), 'VITE_')
-      try {
-        apiOrigin = env.VITE_API_BASE_URL ? new URL(env.VITE_API_BASE_URL).origin : ''
-      } catch {
-        apiOrigin = ''
+      if (!env.VITE_API_BASE_URL) {
+        throw new Error('Set VITE_API_BASE_URL to the API address before building, for example https://api.example.com')
       }
+      apiOrigin = new URL(env.VITE_API_BASE_URL).origin
     },
     transformIndexHtml: {
       order: 'post',

@@ -368,6 +368,8 @@ dotnet test backend/LMS.Tests
 
 There are no frontend tests and no CI workflow.
 
+NuGet versions are locked in `packages.lock.json` files. Restoring updates them when a package changes, so commit them together with the project file.
+
 ---
 
 ## Development Notes
