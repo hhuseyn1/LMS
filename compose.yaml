@@ -21,9 +21,10 @@ services:
         build:
             context: frontend/
             args:
-                VITE_API_BASE_URL: http://localhost:${API_HTTP_PORT}
+                # The API address browsers use. It is fixed at build time.
+                VITE_API_BASE_URL: ${PUBLIC_API_URL:-http://localhost:${API_HTTP_PORT}}
         ports:
-            - "${ADMIN_HTTP_PORT}:80"
+            - "127.0.0.1:${ADMIN_HTTP_PORT}:80"
         profiles:
             - frontend
 
@@ -58,7 +59,7 @@ services:
             args:
                 BASE_IMAGE: shared:${APP_ENV}
         ports:
-            - "${API_HTTP_PORT}:8080"
+            - "127.0.0.1:${API_HTTP_PORT}:8080"
         volumes:
             - private-uploads:/App/App_Data
             - public-uploads:/App/wwwroot

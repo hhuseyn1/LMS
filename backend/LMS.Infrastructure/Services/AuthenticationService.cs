@@ -54,10 +54,12 @@ public class AuthenticationService(
         var ipKey = $"login-ip:{ip}";
 
         // Count the attempt before checking the password so concurrent guesses cannot slip past the limit.
-        var accountAttempts = await _attemptTracker.AddAsync(accountKey, 1, LockoutDuration);
-        var ipAttempts = await _attemptTracker.AddAsync(ipKey, 1, LockoutDuration);
+        // The account comes first, so retries on one locked account do not use up the limit of everyone behind
+        // the same address.
+        if (await _attemptTracker.AddAsync(accountKey, 1, LockoutDuration) > MaxAttemptsPerAccountAndIp)
+            throw new TooManyRequestsException();
 
-        if (accountAttempts > MaxAttemptsPerAccountAndIp || ipAttempts > MaxFailuresPerIp)
+        if (await _attemptTracker.AddAsync(ipKey, 1, LockoutDuration) > MaxFailuresPerIp)
             throw new TooManyRequestsException();
 
         // Guesses spread over many addresses. Counted only for attempts that passed the limits above,
