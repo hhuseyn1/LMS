@@ -181,12 +181,12 @@ public class HomeworkService(
         return homework.Id;
     }
 
-    public async Task UpdateHomeworkAsync(Guid homeworkId, UpdateHomeworkRequest request, Guid currentUserId)
+    public async Task UpdateHomeworkAsync(Guid homeworkId, UpdateHomeworkRequest request, Guid currentUserId, Roles currentUserRole)
     {
         var homework = await _context.Homeworks.FirstOrDefaultAsync(homework => homework.Id == homeworkId)
             ?? throw new HomeworkNotFoundException(homeworkId);
 
-        await EnforceTeacherGroupAccessAsync(currentUserId, homework.GroupId);
+        await _accessService.EnsureGroupAccessAsync(homework.GroupId, currentUserId, currentUserRole);
 
         if (!string.IsNullOrWhiteSpace(request.Title))
             homework.Title = request.Title;
@@ -230,14 +230,14 @@ public class HomeworkService(
         await _context.SaveChangesAsync();
     }
 
-    public async Task DeleteHomeworkAsync(Guid homeworkId, Guid currentUserId)
+    public async Task DeleteHomeworkAsync(Guid homeworkId, Guid currentUserId, Roles currentUserRole)
     {
         var homework = await _context.Homeworks
             .Include(homework => homework.Submissions)
             .FirstOrDefaultAsync(homework => homework.Id == homeworkId)
             ?? throw new HomeworkNotFoundException(homeworkId);
 
-        await EnforceTeacherGroupAccessAsync(currentUserId, homework.GroupId);
+        await _accessService.EnsureGroupAccessAsync(homework.GroupId, currentUserId, currentUserRole);
 
         DeletePhysicalFile(homework.File);
         DeletePhysicalFile(homework.Banner);
@@ -347,14 +347,14 @@ public class HomeworkService(
         return submission.Id;
     }
 
-    public async Task GradeSubmissionAsync(Guid submissionId, GradeSubmissionRequest request, Guid teacherId)
+    public async Task GradeSubmissionAsync(Guid submissionId, GradeSubmissionRequest request, Guid teacherId, Roles callerRole)
     {
         var submission = await _context.HomeworkSubmissions
             .Include(s => s.Homework)
             .FirstOrDefaultAsync(submission => submission.Id == submissionId)
             ?? throw new HomeworkSubmissionNotFoundException(submissionId);
 
-        await EnforceTeacherGroupAccessAsync(teacherId, submission.Homework!.GroupId);
+        await _accessService.EnsureGroupAccessAsync(submission.Homework!.GroupId, teacherId, callerRole);
 
         _context.RecordGradeChange(GradeAuditKind.Homework, submission.Id, submission.StudentId, teacherId, submission.Point, request.Point!.Value);
 
@@ -368,14 +368,14 @@ public class HomeworkService(
         await _context.SaveChangesAsync();
     }
 
-    public async Task RejectSubmissionAsync(Guid submissionId, RejectSubmissionRequest request, Guid teacherId)
+    public async Task RejectSubmissionAsync(Guid submissionId, RejectSubmissionRequest request, Guid teacherId, Roles callerRole)
     {
         var submission = await _context.HomeworkSubmissions
             .Include(s => s.Homework)
             .FirstOrDefaultAsync(submission => submission.Id == submissionId)
             ?? throw new HomeworkSubmissionNotFoundException(submissionId);
 
-        await EnforceTeacherGroupAccessAsync(teacherId, submission.Homework!.GroupId);
+        await _accessService.EnsureGroupAccessAsync(submission.Homework!.GroupId, teacherId, callerRole);
 
         _context.RecordGradeChange(GradeAuditKind.Homework, submission.Id, submission.StudentId, teacherId, submission.Point, null, "Rejected");
 
