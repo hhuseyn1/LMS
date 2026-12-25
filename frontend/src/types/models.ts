@@ -236,7 +236,7 @@ export interface Homework {
   title: string
   comment: string | null
   deadline: string
-  file: string
+  hasFile: boolean
   fileName: string | null
   banner: string | null
   groupId: string
@@ -263,7 +263,7 @@ export interface HomeworkSubmission {
   studentId: string
   studentName: string | null
   studentSurname: string | null
-  file: string
+  hasFile: boolean
   fileName: string | null
   note: string | null
   status: SubmissionStatus
@@ -283,7 +283,7 @@ export interface HomeworkDetail {
   title: string | null
   comment: string | null
   deadline: string
-  file: string | null
+  hasFile: boolean
   fileName: string | null
   banner: string | null
   groupId: string
@@ -315,6 +315,7 @@ export interface ExamSubmission {
   examId: string
   studentId: string
   attemptNumber: number
+  fileVersion: number
   studentFullName: string | null
   submittedAt: string
   grade: number | null

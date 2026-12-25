@@ -15,6 +15,7 @@ public static class ServicesConfig
         services.AddScoped<IPasswordService, PasswordHasher>();
         services.AddScoped<IAuthenticationService, AuthenticationService>();
         services.AddScoped<IUserService, UserService>();
+        services.AddScoped<ISessionValidator, SessionValidator>();
         services.AddScoped<IGroupService, GroupService>();
         services.AddScoped<IHomeworkService, HomeworkService>();
         services.AddScoped<ILessonService, LessonService>();

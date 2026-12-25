@@ -19,6 +19,12 @@ public class ExamSubmissionConfiguration : IEntityTypeConfiguration<ExamSubmissi
                .IsRequired()
                .HasMaxLength(500);
 
+        builder.Property(submission => submission.FileVersion)
+               .HasDefaultValue(1);
+
+        // PostgreSQL's own row version: a save fails if the row changed since it was read.
+        builder.Property<uint>("xmin").IsRowVersion();
+
         builder.Property(submission => submission.Note)
                .HasMaxLength(1000);
 

@@ -61,10 +61,10 @@ export function CreateStudentDialog({ open, onClose }: { open: boolean; onClose:
         if (error instanceof ApiError && error.status === 410) {
           const ok = await confirm({
             title: t('Reactivate existing student?'),
-            message: t('A deleted student already uses {{email}}. Reactivate that student instead of creating a new one?', { email: values.email }),
+            message: t('A deleted student already uses {{email}}. Reactivate that student instead of creating a new one? They will sign in with the password entered here.', { email: values.email }),
             confirmLabel: t('Reactivate'),
           })
-          if (ok) reactivate.mutate(values.email.trim())
+          if (ok) reactivate.mutate({ email: values.email.trim(), password: values.password })
         } else {
           toast.error(error)
         }
@@ -72,7 +72,7 @@ export function CreateStudentDialog({ open, onClose }: { open: boolean; onClose:
     },
   )
 
-  const reactivate = useAppMutation((email: string) => studentsApi.reactivate(email), {
+  const reactivate = useAppMutation(({ email, password }: { email: string; password: string }) => studentsApi.reactivate(email, password), {
     success: t('Student reactivated.'),
     invalidate: [['students']],
     onSuccess: onClose,

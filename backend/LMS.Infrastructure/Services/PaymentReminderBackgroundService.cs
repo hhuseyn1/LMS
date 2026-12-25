@@ -126,7 +126,7 @@ public class PaymentReminderBackgroundService(
             .Select(l => (l.PaymentInstallmentId, l.ReminderType))
             .ToHashSet();
 
-        var messages = new List<EmailMessage>(actionable.Count);
+        var pending = new List<(EmailMessage Message, PaymentReminderLog Log)>(actionable.Count);
 
         foreach (var installment in actionable)
         {
@@ -150,30 +150,27 @@ public class PaymentReminderBackgroundService(
             if (message is null)
                 continue;
 
-            messages.Add(message);
-            context.PaymentReminderLogs.Add(new PaymentReminderLog
+            pending.Add((message, new PaymentReminderLog
             {
                 Id = Guid.NewGuid(),
                 PaymentInstallmentId = installment.Id,
                 ReminderType = type.Value,
                 SentAt = DateTime.UtcNow,
                 Created = DateTime.UtcNow
-            });
+            }));
         }
 
-        await context.SaveChangesAsync(ct);
+        if (pending.Count == 0)
+            return;
 
-        if (messages.Count > 0)
-        {
-            try
-            {
-                await email.SendBatchAsync(messages, ct);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Failed to send payment reminder emails; reminder logs were already persisted.");
-            }
-        }
+        // Log only what the mail server accepted. Two installments can produce equal messages, so compare instances.
+        var sent = (await email.SendBatchAsync(pending.Select(item => item.Message).ToList(), ct))
+            .ToHashSet<EmailMessage>(ReferenceEqualityComparer.Instance);
+
+        context.PaymentReminderLogs.AddRange(pending.Where(item => sent.Contains(item.Message)).Select(item => item.Log));
+
+        // Not cancellable: these emails are already out, and losing the log would send them again.
+        await context.SaveChangesAsync(CancellationToken.None);
     }
 
     private static PaymentReminderType? ResolveReminderType(DateOnly dueDate, DateOnly today)

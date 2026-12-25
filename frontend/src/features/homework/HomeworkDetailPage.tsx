@@ -60,7 +60,7 @@ export default function HomeworkDetailPage() {
               meta={homework.isExpired ? <Badge>{t('Ended')}</Badge> : <Badge tone="success" dot>{t('Active')}</Badge>}
               description={homework.groupName ?? undefined}
               actions={
-                homework.file && (
+                homework.hasFile && (
                   <Button icon={<Download className="size-4" />} loading={downloadTask.isPending} onClick={() => downloadTask.mutate()}>
                     {t('Download task')}
                   </Button>

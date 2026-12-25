@@ -37,7 +37,7 @@ public static class HomeworkExtensions
             Title = homework.Title,
             Comment = homework.Comment,
             Deadline = BakuTimeConverter.ToBaku(deadlineUtc),
-            File = homework.File,
+            HasFile = !string.IsNullOrEmpty(homework.File),
             FileName = GetFileName(homework.File),
             Banner = homework.Banner,
 
@@ -77,7 +77,7 @@ public static class HomeworkExtensions
             Title = homework.Title,
             Comment = homework.Comment,
             Deadline = BakuTimeConverter.ToBaku(deadlineUtc),
-            File = homework.File,
+            HasFile = !string.IsNullOrEmpty(homework.File),
             FileName = GetFileName(homework.File),
             Banner = homework.Banner,
 

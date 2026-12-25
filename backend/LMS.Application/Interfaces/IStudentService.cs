@@ -18,7 +18,7 @@ public interface IStudentService
 
     Task DeleteStudentAsync(Guid studentId, Guid callerId, bool cancelPendingPayments = false, string? cancelReason = null);
 
-    Task ReactivateStudentAsync(string email);
+    Task ReactivateStudentAsync(string email, string newPassword);
 
     Task AssignStudentToGroupAsync(Guid studentId, Guid groupId);
 

@@ -27,6 +27,10 @@ public class ExamSubmission : BaseEntity
 
     public int AttemptNumber { get; set; }
     public string FilePath { get; set; }
+
+    /// <summary>Goes up each time the student replaces the file, so a grade cannot land on a file the teacher has not seen.</summary>
+    public int FileVersion { get; set; } = 1;
+
     public string? Note { get; set; }
     public DateTime SubmittedAt { get; set; }
     public int? Grade { get; set; }

@@ -155,4 +155,19 @@ public class UserService(
         foreach (var id in sessionIds)
             await _cache.RemoveAsync(AppConstants.SessionCacheKey(id));
     }
+
+    public async Task SetDisabledAsync(Guid userId, bool disabled, Guid callerId)
+    {
+        if (userId == callerId)
+            throw new ParameterValidationException(nameof(userId), "You cannot disable or enable your own account.");
+
+        var user = await _context.Users.FirstOrDefaultAsync(user => user.Id == userId)
+            ?? throw new UserNotFoundException(userId);
+
+        user.Disabled = disabled ? user.Disabled ?? DateTime.UtcNow : null;
+        await _context.SaveChangesAsync();
+
+        if (disabled)
+            await DeleteUserSessionsAsync(userId);
+    }
 }

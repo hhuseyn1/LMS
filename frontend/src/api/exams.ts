@@ -30,7 +30,7 @@ export const examsApi = {
     if (note) form.append('note', note)
     return http.post<string>(`/Exams/${examId}/Submissions`, { form })
   },
-  grade: (submissionId: string, body: { grade: number; teacherNote: string | null }) =>
+  grade: (submissionId: string, body: { grade: number; teacherNote: string | null; fileVersion: number }) =>
     http.put(`/Exams/Submissions/${submissionId}/Grade`, { body }),
   downloadSubmission: (submissionId: string, filename: string) =>
     http.download(`/Exams/Submissions/${submissionId}/File`, filename),
