@@ -246,6 +246,9 @@ public class StudentService(
 
     public async Task DeleteStudentAsync(Guid studentId, Guid callerId, bool cancelPendingPayments = false, string? cancelReason = null)
     {
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        await _context.Database.AcquireStudentScheduleLockAsync(studentId);
+
         var student = await _context.Students.FirstOrDefaultAsync(student => student.Id == studentId)
             ?? throw new StudentNotFoundException(studentId);
 
@@ -279,6 +282,7 @@ public class StudentService(
         student.IsDeleted = true;
         student.DeletedAt = DateTime.UtcNow;
         await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
         await _users.DeleteUserSessionsAsync(studentId);
     }
 
