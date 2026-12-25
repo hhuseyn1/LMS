@@ -1,9 +1,5 @@
-#Anchors
-x-general-blocks: &general-blocks
-    networks:
-        - custom-network
-    env_file:
-        - .env.${APP_ENV}
+# Pass the environment file with --env-file. A container only receives the variables listed under its own
+# "environment"; a name without a value is copied from that file, and left out when the file does not set it.
 
 # Compose
 name: LMS
@@ -19,7 +15,8 @@ volumes:
 services:
     admin:
         container_name: ${APP_ENV}-lms.admin
-        <<: *general-blocks
+        networks:
+            - custom-network
         image: admin:${APP_ENV}
         build:
             context: frontend/
@@ -32,8 +29,30 @@ services:
 
     api:
         container_name: ${APP_ENV}-lms.api
-        <<: *general-blocks
+        networks:
+            - custom-network
         image: api:${APP_ENV}
+        environment:
+            - AllowedHosts
+            - AuthenticationSettings__Issuer
+            - AuthenticationSettings__Audience
+            - AuthenticationSettings__SigningKey
+            - AuthenticationSettings__AccessTokenExpiresInMinutes
+            - AuthenticationSettings__RefreshTokenExpiresInDays
+            - ApiSettings__PostgresConnectionString
+            - ApiSettings__ElasticsearchBaseAddress
+            - ApiSettings__AllowedOrigins__0
+            - ApiSettings__AllowedOrigins__1
+            - ApiSettings__KnownProxies__0
+            - ApiSettings__KnownNetworks__0
+            - OpenAISettings__ApiKey
+            - OpenAISettings__Model
+            - EmailSettings__SmtpHost
+            - EmailSettings__SmtpPort
+            - EmailSettings__SenderEmail
+            - EmailSettings__SenderPassword
+            - EmailSettings__SenderName
+            - RedisSettings__ConnectionString
         build:
             context: backend/LMS.API/
             args:
@@ -48,8 +67,11 @@ services:
 
     postgres:
         container_name: ${APP_ENV}-lms.postgres
-        <<: *general-blocks
+        networks:
+            - custom-network
         image: postgres:18
+        environment:
+            - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
         ports:
             - "127.0.0.1:${POSTGRES_TCP_PORT}:5432"
         volumes:
@@ -66,8 +88,11 @@ services:
 
     redis:
         container_name: ${APP_ENV}-lms.redis
-        <<: *general-blocks
+        networks:
+            - custom-network
         image: redis
+        environment:
+            - REDIS_PASSWORD=${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
         ports:
             - "127.0.0.1:${REDIS_TCP_PORT}:6379"
         profiles:
@@ -83,7 +108,8 @@ services:
 
     elasticsearch:
         container_name: ${APP_ENV}-lms.elasticsearch
-        <<: *general-blocks
+        networks:
+            - custom-network
         image: docker.elastic.co/elasticsearch/elasticsearch:9.1.0
         environment:
             - discovery.type=single-node
@@ -110,7 +136,8 @@ services:
 
     kibana:
         container_name: ${APP_ENV}-lms.kibana
-        <<: *general-blocks
+        networks:
+            - custom-network
         image: docker.elastic.co/kibana/kibana:9.1.0
         environment:
             - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
@@ -126,8 +153,12 @@ services:
 
     elasticsearch-setup:
         container_name: ${APP_ENV}-lms.elasticsearch-setup
-        <<: *general-blocks
+        networks:
+            - custom-network
         image: curlimages/curl:8.11.1
+        environment:
+            - ELASTIC_PASSWORD=${ELASTIC_PASSWORD:?ELASTIC_PASSWORD must be set}
+            - KIBANA_SYSTEM_PASSWORD=${KIBANA_SYSTEM_PASSWORD:?KIBANA_SYSTEM_PASSWORD must be set}
         restart: "no"
         depends_on:
             elasticsearch:
