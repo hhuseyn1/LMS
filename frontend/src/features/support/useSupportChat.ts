@@ -19,7 +19,7 @@ export function useSupportChat(ticketId: string) {
 
   useEffect(() => {
     const hub = new HubConnectionBuilder()
-      .withUrl(`${API_BASE_URL}/hubs/support`, { accessTokenFactory: async () => (await getAccessToken()) ?? '' })
+      .withUrl(`${API_BASE_URL}/hubs/support`, { accessTokenFactory: async () => (await getAccessToken()) ?? '', withCredentials: false })
       .withAutomaticReconnect()
       .configureLogging(LogLevel.None)
       .build()
