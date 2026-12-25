@@ -27,7 +27,8 @@ public interface IEmailService
 
     EmailMessage BuildAccountFrozen(string toEmail, string studentName);
 
-    Task SendBatchAsync(IEnumerable<EmailMessage> messages, CancellationToken ct = default);
+    /// <summary>Sends the messages over one connection and returns those the mail server accepted.</summary>
+    Task<IReadOnlyList<EmailMessage>> SendBatchAsync(IEnumerable<EmailMessage> messages, CancellationToken ct = default);
 
     Task SendLowRatingNotificationAsync(string toEmail, string teacherName, int stars);
 }

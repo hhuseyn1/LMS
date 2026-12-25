@@ -157,11 +157,13 @@ public class EmailService(IOptions<EmailSettings> options, ILogger<EmailService>
         return new EmailMessage(toEmail, "Your account has been frozen", body);
     }
 
-    public async Task SendBatchAsync(IEnumerable<EmailMessage> messages, CancellationToken ct = default)
+    public async Task<IReadOnlyList<EmailMessage>> SendBatchAsync(IEnumerable<EmailMessage> messages, CancellationToken ct = default)
     {
         var batch = messages as ICollection<EmailMessage> ?? messages.ToList();
         if (batch.Count == 0)
-            return;
+            return [];
+
+        var sent = new List<EmailMessage>(batch.Count);
 
         using var client = new SmtpClient();
         await client.ConnectAsync(_settings.SmtpHost, _settings.SmtpPort, SecureSocketOptions.StartTls, ct);
@@ -172,6 +174,7 @@ public class EmailService(IOptions<EmailSettings> options, ILogger<EmailService>
             try
             {
                 await client.SendAsync(BuildMimeMessage(message), ct);
+                sent.Add(message);
             }
             catch (Exception ex)
             {
@@ -180,7 +183,17 @@ public class EmailService(IOptions<EmailSettings> options, ILogger<EmailService>
             }
         }
 
-        await client.DisconnectAsync(true, ct);
+        try
+        {
+            await client.DisconnectAsync(true, ct);
+        }
+        catch (Exception ex)
+        {
+            // The messages are already accepted; a failed goodbye must not hide that from the caller.
+            _logger.LogWarning(ex, "Failed to close the mail connection cleanly.");
+        }
+
+        return sent;
     }
 
     public async Task SendLowRatingNotificationAsync(string toEmail, string teacherName, int stars)
