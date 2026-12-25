@@ -124,7 +124,7 @@ public class StudentsController(
         await _studentService.DeleteStudentAsync(studentId, GetUserId(), cancelPendingPayments, reason);
     }
 
-    [HttpPost(":Reactivate")]
+    [HttpPost("/Api/V1.0/Students:Reactivate")]
     [Authorize(Roles = "Admin,Manager")]
     public async Task ReactivateStudentAsync([FromBody] ReactivateStudentRequest request)
     {
