@@ -65,8 +65,7 @@ public class ExamService(
 
         FileValidationHelper.ValidateAttachment(fileName, fileStream.CanSeek ? fileStream.Length : 0);
 
-        if (!string.IsNullOrEmpty(exam.ExamProjectGuidePath))
-            _fileStorage.Delete(exam.ExamProjectGuidePath);
+        var previousPath = exam.ExamProjectGuidePath;
 
         var safeOriginalName = Path.GetFileName(fileName);
         exam.ExamProjectGuidePath = await _fileStorage.SaveAsync(fileStream, "uploads/exam-guides", fileName);
@@ -74,7 +73,10 @@ public class ExamService(
         exam.ExamProjectGuideContentType = string.IsNullOrWhiteSpace(contentType)
             ? MimeTypeMap.GetMimeType(safeOriginalName)
             : contentType;
-        await _context.SaveChangesAsync();
+        await SaveOrDiscardFileAsync(exam.ExamProjectGuidePath);
+
+        if (!string.IsNullOrEmpty(previousPath))
+            _fileStorage.Delete(previousPath);
     }
 
     public async Task<Guid> SubmitExamAsync(Guid studentId, Guid examId, Stream fileStream, string fileName, string? note)
@@ -107,7 +109,7 @@ public class ExamService(
             latest.FilePath = await _fileStorage.SaveAsync(fileStream, "uploads/exam-submissions", fileName);
             latest.Note = note;
             latest.SubmittedAt = now;
-            await _context.SaveChangesAsync();
+            await SaveOrDiscardFileAsync(latest.FilePath);
 
             if (!string.IsNullOrEmpty(previousPath))
                 _fileStorage.Delete(previousPath);
@@ -123,18 +125,24 @@ public class ExamService(
         var submission = new ExamSubmission(examId, studentId, path, attemptNumber, note);
         _context.ExamSubmissions.Add(submission);
 
+        // This fails when a concurrent attempt took the same attempt number.
+        await SaveOrDiscardFileAsync(path);
+
+        return submission.Id;
+    }
+
+    /// <summary>Saves the changes. If that fails, the file that was just stored is removed again.</summary>
+    private async Task SaveOrDiscardFileAsync(string newFile)
+    {
         try
         {
             await _context.SaveChangesAsync();
         }
-        catch (DbUpdateException)
+        catch
         {
-            // A concurrent attempt took this attempt number; don't leave the uploaded file behind.
-            _fileStorage.Delete(path);
+            _fileStorage.Delete(newFile);
             throw;
         }
-
-        return submission.Id;
     }
 
     public async Task GradeExamSubmissionAsync(Guid submissionId, GradeExamSubmissionRequest request, Guid teacherId)
@@ -439,12 +447,13 @@ public class ExamService(
         foreach (var attempt in attempts)
         {
             _context.RecordGradeChange(GradeAuditKind.Exam, attempt.Id, attempt.StudentId, callerId, attempt.Grade, null, "Attempts reset");
-            if (!string.IsNullOrEmpty(attempt.FilePath))
-                _fileStorage.Delete(attempt.FilePath);
         }
 
         _context.ExamSubmissions.RemoveRange(attempts);
         await _context.SaveChangesAsync();
+
+        foreach (var attempt in attempts.Where(attempt => !string.IsNullOrEmpty(attempt.FilePath)))
+            _fileStorage.Delete(attempt.FilePath);
     }
 
     public async Task DeleteMySubmissionAsync(Guid studentId, Guid submissionId)
@@ -470,11 +479,11 @@ public class ExamService(
         if (submission.Exam is not null && DateTime.UtcNow > submission.Exam.Deadline)
             throw new ParameterValidationException("The deadline has passed; you cannot delete your submission.");
 
-        if (!string.IsNullOrEmpty(submission.FilePath))
-            _fileStorage.Delete(submission.FilePath);
-
         _context.ExamSubmissions.Remove(submission);
         await _context.SaveChangesAsync();
+
+        if (!string.IsNullOrEmpty(submission.FilePath))
+            _fileStorage.Delete(submission.FilePath);
     }
 
     private static DateTime ToUtc(DateTime dateTime)
