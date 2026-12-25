@@ -97,7 +97,8 @@ using (var scope = app.Services.CreateScope())
 }
 
 app.MapControllers();
-app.MapHub<SupportHub>("/hubs/support");
-app.MapHub<QuizHub>("/hubs/quiz");
+// Close the connection when its token expires; clients reconnect with a fresh one.
+app.MapHub<SupportHub>("/hubs/support", options => options.CloseOnAuthenticationExpiration = true);
+app.MapHub<QuizHub>("/hubs/quiz", options => options.CloseOnAuthenticationExpiration = true);
 
 app.Run();

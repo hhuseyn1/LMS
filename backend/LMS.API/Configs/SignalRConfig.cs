@@ -1,3 +1,5 @@
+using LMS.API.Hubs;
+using Microsoft.AspNetCore.SignalR;
 using StackExchange.Redis;
 
 namespace LMS.API.Configs;
@@ -13,7 +15,7 @@ public static class SignalRConfig
 
         if (!string.IsNullOrEmpty(redisConnection))
         {
-            services.AddSignalR()
+            services.AddSignalR(options => options.AddFilter<SessionHubFilter>())
                 .AddStackExchangeRedis(redisConnection, options =>
                 {
                     options.Configuration.ChannelPrefix = RedisChannel.Literal("LMS");
@@ -21,7 +23,7 @@ public static class SignalRConfig
         }
         else
         {
-            services.AddSignalR();
+            services.AddSignalR(options => options.AddFilter<SessionHubFilter>());
             if (!environment.IsDevelopment())
                 throw new InvalidOperationException(
                     "Redis connection string is required in non-Development environments.");
