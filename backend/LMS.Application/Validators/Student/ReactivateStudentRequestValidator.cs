@@ -12,5 +12,6 @@ public class ReactivateStudentRequestValidator : AbstractValidator<ReactivateStu
             .NotEmpty()
             .MaximumLength(FieldLimits.Email)
             .EmailAddress();
+        RuleFor(request => request.NewPassword!).StrongPassword();
     }
 }

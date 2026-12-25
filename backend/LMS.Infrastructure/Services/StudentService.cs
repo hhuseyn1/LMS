@@ -282,16 +282,19 @@ public class StudentService(
         await _users.DeleteUserSessionsAsync(studentId);
     }
 
-    public async Task ReactivateStudentAsync(string email)
+    public async Task ReactivateStudentAsync(string email, string newPassword)
     {
         if (string.IsNullOrWhiteSpace(email))
             throw new ParameterValidationException("email", "Email is required to reactivate a student.");
 
+        var normalizedEmail = UserEmailExtensions.NormalizeEmail(email);
         var student = await _context.Students
             .IgnoreQueryFilters()
-            .FirstOrDefaultAsync(student => student.Email == email && student.IsDeleted)
+            .FirstOrDefaultAsync(student => student.Email.ToLower() == normalizedEmail && student.IsDeleted)
             ?? throw new StudentNotFoundException(Guid.Empty);
 
+        // The old password may be months old or known to others, so it does not come back with the account.
+        student.Password = _passwordService.HashPassword(newPassword);
         student.IsDeleted = false;
         student.DeletedAt = null;
         await _context.SaveChangesAsync();

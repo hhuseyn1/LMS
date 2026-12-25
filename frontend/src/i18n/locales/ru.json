@@ -6,7 +6,7 @@
  "+{{count}} more": "+ещё {{count}}",
  ", no end date": ", без даты окончания",
  ", until {{value}}": ", до {{value}}",
- "A deleted student already uses {{email}}. Reactivate that student instead of creating a new one?": "Удалённый студент уже использует {{email}}. Восстановить этого студента вместо создания нового?",
+ "A deleted student already uses {{email}}. Reactivate that student instead of creating a new one? They will sign in with the password entered here.": "Удалённый студент уже использует {{email}}. Восстановить этого студента вместо создания нового? Для входа будет действовать пароль, введённый здесь.",
  "A group’s lessons over a period.": "Занятия группы за период.",
  "A homework’s group can’t be changed.": "Группу домашнего задания изменить нельзя.",
  "A reason is required.": "Укажите причину.",

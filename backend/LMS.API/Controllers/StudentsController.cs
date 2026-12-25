@@ -128,7 +128,7 @@ public class StudentsController(
     [Authorize(Roles = "Admin,Manager")]
     public async Task ReactivateStudentAsync([FromBody] ReactivateStudentRequest request)
     {
-        await _studentService.ReactivateStudentAsync(request.Email!);
+        await _studentService.ReactivateStudentAsync(request.Email!, request.NewPassword!);
     }
 
     [HttpPost("{studentId}/Groups/{groupId}:Assign")]

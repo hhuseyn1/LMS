@@ -32,7 +32,7 @@ export const studentsApi = {
   get: (id: string) => http.get<Student>(`/Students/${id}`),
   mine: () => http.get<Student[]>('/Students/MyStudents'),
   create: (body: NewAccount & { groupId: string; paymentPlanTypeId: string }) => http.post('/Students', { body }),
-  reactivate: (email: string) => http.post('/Students:Reactivate', { body: { email } }),
+  reactivate: (email: string, newPassword: string) => http.post('/Students:Reactivate', { body: { email, newPassword } }),
   update: (id: string, body: PersonForm) => http.put(`/Students/${id}`, { body }),
   remove: (id: string, options?: { cancelPendingPayments: boolean; reason: string }) =>
     http.delete(`/Students/${id}`, {
