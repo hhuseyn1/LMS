@@ -331,7 +331,7 @@ Controller groups include authentication, users, students, teachers, managers, f
 | `redis` | `db` | Password-protected (`REDIS_PASSWORD` required) |
 | `elasticsearch` / `kibana` / `elasticsearch-setup` | `db` | Elastic 9.1, security enabled |
 | `api` | `backend` | Built from `backend/LMS.API/Dockerfile`, uses the `shared:<APP_ENV>` base image built from `backend/Dockerfile` |
-| `admin` | `frontend` | Frontend built from `frontend/Dockerfile`, served by nginx with SPA fallback |
+| `admin` | `frontend` | Frontend built from `frontend/Dockerfile`, served by nginx as a normal user, with SPA fallback |
 
 The API image is built on top of a locally built base image, so build that first:
 
