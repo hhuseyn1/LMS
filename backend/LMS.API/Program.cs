@@ -59,6 +59,7 @@ if (builder.Environment.IsDevelopment())
 
 var app = builder.Build();
 
+app.WarnAboutMissingProxies();
 app.UseForwardedHeaders();
 
 if (!app.Environment.IsDevelopment())

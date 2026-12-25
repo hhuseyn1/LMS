@@ -1,0 +1,6 @@
+**/.env*
+**/.git
+**/bin
+**/obj
+# Files uploaded while running the API locally
+App_Data

@@ -17,11 +17,10 @@ function contentSecurityPolicy(): Plugin {
     apply: 'build',
     configResolved(config) {
       const env = loadEnv(config.mode, config.envDir || process.cwd(), 'VITE_')
-      try {
-        apiOrigin = env.VITE_API_BASE_URL ? new URL(env.VITE_API_BASE_URL).origin : ''
-      } catch {
-        apiOrigin = ''
+      if (!env.VITE_API_BASE_URL) {
+        throw new Error('Set VITE_API_BASE_URL to the API address before building, for example https://api.example.com')
       }
+      apiOrigin = new URL(env.VITE_API_BASE_URL).origin
     },
     transformIndexHtml: {
       order: 'post',
@@ -34,7 +33,8 @@ function contentSecurityPolicy(): Plugin {
           "default-src 'self'",
           `script-src 'self' ${inlineScripts.join(' ')}`.trim(),
           "style-src 'self' 'unsafe-inline'",
-          `img-src 'self' data: blob: https: ${apiOrigin}`.trim(),
+          // Every image is uploaded to the LMS, so none load from other sites.
+          `img-src 'self' data: blob: ${apiOrigin}`,
           "font-src 'self' data:",
           `connect-src 'self' ${apiOrigin} ${socketOrigin}`.trim(),
           "object-src 'none'",

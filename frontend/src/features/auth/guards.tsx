@@ -54,6 +54,6 @@ export function RoleSwitch({ staff, teacher, student, admin }: RoleSwitchProps) 
   if (role === Role.Admin) content = admin ?? staff
   else if (role === Role.Manager) content = staff
   else if (role === Role.Teacher) content = teacher
-  else content = student
+  else if (role === Role.Student) content = student
   return content ? <>{content}</> : <ForbiddenPage />
 }

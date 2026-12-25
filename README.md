@@ -226,7 +226,7 @@ cp .env.Example .env.Local
 cp frontend/.env.Example frontend/.env.Local
 ```
 
-Then open both files and fill in the values. In the root `.env.Local` set `APP_ENV=Local`, because `compose.yaml` loads `.env.${APP_ENV}`.
+Then open both files and fill in the values. In the root `.env.Local` set `APP_ENV=Local`, which names the containers and images. Compose reads the file through `--env-file`.
 
 | Variable | What to put there |
 | --- | --- |
@@ -241,6 +241,9 @@ Then open both files and fill in the values. In the root `.env.Local` set `APP_E
 | `RedisSettings__ConnectionString` | `localhost:<REDIS_TCP_PORT>,password=<REDIS_PASSWORD>`; optional when the API runs in Development |
 | `ApiSettings__ElasticsearchBaseAddress` | Optional. Leave empty to log to the console only |
 | `ApiSettings__AllowedOrigins__0`, `__1` | Frontend origins allowed by CORS outside Development, for example `http://localhost:5173` |
+| `AllowedHosts` | Optional. Host names the API answers to, separated by `;`, for example `api.example.com` |
+| `ApiSettings__KnownProxies__0`, `ApiSettings__KnownNetworks__0` | Address or CIDR range of the HTTPS proxy in front of the API, see [Docker](#docker) |
+| `PUBLIC_API_URL` | API address browsers use, built into the frontend image. Defaults to `http://localhost:<API_HTTP_PORT>` |
 | `OpenAISettings__*`, `EmailSettings__*` | Optional. Only needed for AI ticket categorization and email reminders |
 | `VITE_API_BASE_URL` (in `frontend/.env.Local`) | API address, for example `http://localhost:5001` |
 
@@ -300,6 +303,8 @@ npm run dev -- --mode Local
 | `RedisSettings:ConnectionString` | Optional in Development, required otherwise |
 | `ApiSettings:ElasticsearchBaseAddress` | Optional; logs go to the console when empty |
 | `ApiSettings:AllowedOrigins` | CORS origins outside Development |
+| `ApiSettings:KnownProxies`, `KnownNetworks` | Proxies whose `X-Forwarded-*` headers are trusted. The API logs a warning when both are empty outside Development |
+| `AllowedHosts` | Host names the API answers to; any when empty |
 | `EmailSettings`, `OpenAISettings` | Needed for the corresponding features |
 | `ApiSettings:SeedDemoData` | When `true` in Development, seeds demo data on startup |
 
@@ -326,7 +331,7 @@ Controller groups include authentication, users, students, teachers, managers, f
 | `redis` | `db` | Password-protected (`REDIS_PASSWORD` required) |
 | `elasticsearch` / `kibana` / `elasticsearch-setup` | `db` | Elastic 9.1, security enabled |
 | `api` | `backend` | Built from `backend/LMS.API/Dockerfile`, uses the `shared:<APP_ENV>` base image built from `backend/Dockerfile` |
-| `admin` | `frontend` | Frontend built from `frontend/Dockerfile`, served by nginx with SPA fallback |
+| `admin` | `frontend` | Frontend built from `frontend/Dockerfile`, served by nginx as a normal user, with SPA fallback |
 
 The API image is built on top of a locally built base image, so build that first:
 
@@ -335,7 +340,21 @@ docker build -t shared:Local backend
 docker compose --env-file .env.Local --profile backend --profile frontend build
 ```
 
-The API and frontend containers also need the application settings above in the same `.env.Local` file. This path has not been exercised end to end for this README; the `--profile db` workflow is the one to start with.
+The API container also needs the application settings above in the same `.env.Local` file. It receives only the variables listed under `api` → `environment` in `compose.yaml`, so add a line there for any other setting, for example a third `ApiSettings__AllowedOrigins__2`. This path has not been exercised end to end for this README; the `--profile db` workflow is the one to start with.
+
+### HTTPS proxy
+
+The API and frontend ports listen on `127.0.0.1` only, so put an HTTPS proxy (such as Caddy or nginx) on the same host. For the API it must:
+
+* set `X-Forwarded-For` and `X-Forwarded-Proto`, replacing any value the client sent;
+* pass WebSocket upgrades for `/hubs`;
+* be listed in `ApiSettings__KnownProxies__0`. Requests from the Docker host reach the container from the gateway of its network, which this prints:
+
+```bash
+docker inspect -f '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}' Local-lms.api
+```
+
+The gateway can change when the network is recreated. `ApiSettings__KnownNetworks__0` accepts a range such as `172.20.0.0/16` instead.
 
 ---
 
@@ -348,6 +367,8 @@ dotnet test backend/LMS.Tests
 ```
 
 There are no frontend tests and no CI workflow.
+
+NuGet versions are locked in `packages.lock.json` files. Restoring updates them when a package changes, so commit them together with the project file.
 
 ---
 

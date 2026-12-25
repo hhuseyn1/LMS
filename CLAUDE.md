@@ -47,7 +47,7 @@ Demo data is off by default. To seed it, export `ApiSettings__SeedDemoData=true`
 npm install
 npm run dev -- --mode Local   # http://localhost:5173, reads .env.Local
 npm run typecheck
-npm run build                 # typecheck + production build
+VITE_API_BASE_URL=http://localhost:5001 npm run build   # typecheck + production build, needs the API address
 ```
 
 ### Build and test
