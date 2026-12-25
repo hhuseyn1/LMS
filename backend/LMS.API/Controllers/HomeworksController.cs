@@ -110,14 +110,14 @@ public class HomeworksController(IHomeworkService homeworkService) : BaseApiCont
         };
 
         await ValidateAsync(validator, request);
-        await _homeworkService.UpdateHomeworkAsync(homeworkId, request, GetUserId());
+        await _homeworkService.UpdateHomeworkAsync(homeworkId, request, GetUserId(), GetUserRole());
     }
 
     [HttpDelete("{homeworkId}")]
     [Authorize(Roles = "Admin,Manager,Teacher")]
     public async Task DeleteHomeworkAsync(Guid homeworkId)
     {
-        await _homeworkService.DeleteHomeworkAsync(homeworkId, GetUserId());
+        await _homeworkService.DeleteHomeworkAsync(homeworkId, GetUserId(), GetUserRole());
     }
 
     [HttpGet("{homeworkId}:Download")]
@@ -159,7 +159,7 @@ public class HomeworksController(IHomeworkService homeworkService) : BaseApiCont
     public async Task GradeSubmissionAsync(Guid submissionId, [FromBody] GradeSubmissionRequest request)
     {
         var teacherId = GetUserId();
-        await _homeworkService.GradeSubmissionAsync(submissionId, request, teacherId);
+        await _homeworkService.GradeSubmissionAsync(submissionId, request, teacherId, GetUserRole());
     }
 
     [HttpPost("Submissions/{submissionId}:Reject")]
@@ -167,7 +167,7 @@ public class HomeworksController(IHomeworkService homeworkService) : BaseApiCont
     public async Task RejectSubmissionAsync(Guid submissionId, [FromBody] RejectSubmissionRequest request)
     {
         var teacherId = GetUserId();
-        await _homeworkService.RejectSubmissionAsync(submissionId, request, teacherId);
+        await _homeworkService.RejectSubmissionAsync(submissionId, request, teacherId, GetUserRole());
     }
 
     [HttpDelete("Submissions/{submissionId}")]
