@@ -13,6 +13,11 @@ public class LocalDiskFileStorageService(IWebHostEnvironment env) : IFileStorage
         "market-items"
     };
 
+    private const string ForbiddenNameChars = "<>:\"|?*";
+
+    // Linux limits a file name to 255 bytes, and a character can take 3 of them.
+    private const int MaxFileNameLength = 80;
+
     private readonly IWebHostEnvironment _env = env;
 
     public string DefaultHomeworkBannerPath => "/uploads/defaults/homework-banner.png";
@@ -23,8 +28,8 @@ public class LocalDiskFileStorageService(IWebHostEnvironment env) : IFileStorage
 
     public async Task<string> SaveAsync(Stream content, string folder, string originalFileName, CancellationToken ct = default)
     {
-        var safeName = Path.GetFileName(originalFileName);
-        if (string.IsNullOrWhiteSpace(safeName))
+        var safeName = CleanFileName(originalFileName);
+        if (safeName.Length == 0)
             throw new ArgumentException("File name is required", nameof(originalFileName));
 
         var folderSegment = Normalize(folder);
@@ -67,6 +72,9 @@ public class LocalDiskFileStorageService(IWebHostEnvironment env) : IFileStorage
     private List<string> Candidates(string storedPath)
     {
         var relativePath = Normalize(storedPath);
+        if (storedPath.Contains('\\') || relativePath.Split('/').Contains(".."))
+            return [];
+
         var candidates = new List<string>(2);
 
         try
@@ -96,6 +104,32 @@ public class LocalDiskFileStorageService(IWebHostEnvironment env) : IFileStorage
             throw new UnauthorizedAccessException("Invalid file path.");
 
         return fullPath;
+    }
+
+    /// <summary>
+    /// Reduces an uploaded file name to a plain name, so the stored path is the same path that is later read or deleted.
+    /// Backslashes are separators here on every OS; Path.GetFileName alone only treats them that way on Windows.
+    /// </summary>
+    private static string CleanFileName(string originalFileName)
+    {
+        var name = Path.GetFileName(originalFileName.Replace('\\', '/'));
+        name = string.Concat(name.Where(c => !char.IsControl(c) && !ForbiddenNameChars.Contains(c))).Trim();
+
+        if (name is "." or "..")
+            return string.Empty;
+
+        if (name.Length <= MaxFileNameLength)
+            return name;
+
+        var extension = Path.GetExtension(name);
+        if (extension.Length >= MaxFileNameLength)
+            extension = string.Empty;
+
+        var stem = name[..(MaxFileNameLength - extension.Length)];
+        if (char.IsHighSurrogate(stem[^1]))
+            stem = stem[..^1];
+
+        return stem + extension;
     }
 
     private static string Normalize(string path) =>
