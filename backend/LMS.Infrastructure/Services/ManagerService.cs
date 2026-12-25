@@ -12,10 +12,12 @@ namespace LMS.Infrastructure.Services;
 
 public class ManagerService(
     ApplicationDbContext context,
-    IPasswordService passwordService) : IManagerService
+    IPasswordService passwordService,
+    IUserService userService) : IManagerService
 {
     private readonly ApplicationDbContext _context = context;
     private readonly IPasswordService _passwordService = passwordService;
+    private readonly IUserService _users = userService;
 
     public async Task<Page<ManagerModel>> GetManagersAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false)
     {
@@ -107,5 +109,6 @@ public class ManagerService(
 
         _context.Managers.Remove(manager);
         await _context.SaveChangesAsync();
+        await _users.DeleteUserSessionsAsync(managerId);
     }
 }

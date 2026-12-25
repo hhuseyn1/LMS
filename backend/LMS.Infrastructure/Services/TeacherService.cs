@@ -15,10 +15,12 @@ namespace LMS.Infrastructure.Services;
 
 public class TeacherService(
     ApplicationDbContext context,
-    IPasswordService passwordService) : ITeacherService
+    IPasswordService passwordService,
+    IUserService userService) : ITeacherService
 {
     private readonly ApplicationDbContext _context = context;
     private readonly IPasswordService _passwordService = passwordService;
+    private readonly IUserService _users = userService;
 
     public async Task<Page<TeacherModel>> GetTeachersAsync(int skip = 0, int take = 15, string? filterBy = null, string? filterValue = null, string? orderBy = null, bool isDescending = false)
     {
@@ -160,5 +162,6 @@ public class TeacherService(
 
         _context.Teachers.Remove(teacher);
         await _context.SaveChangesAsync();
+        await _users.DeleteUserSessionsAsync(teacherId);
     }
 }
