@@ -107,6 +107,7 @@ public class ExamService(
             var previousPath = latest.FilePath;
 
             latest.FilePath = await _fileStorage.SaveAsync(fileStream, "uploads/exam-submissions", fileName);
+            latest.FileVersion++;
             latest.Note = note;
             latest.SubmittedAt = now;
             await SaveOrDiscardFileAsync(latest.FilePath);
@@ -158,6 +159,9 @@ public class ExamService(
 
         if (!inGroup)
             throw new ForbiddenException();
+
+        if (request.FileVersion != submission.FileVersion)
+            throw new ParameterValidationException("The student replaced this file. Download the new version before grading.");
 
         _context.RecordGradeChange(GradeAuditKind.Exam, submission.Id, submission.StudentId, teacherId, submission.Grade, request.Grade);
 

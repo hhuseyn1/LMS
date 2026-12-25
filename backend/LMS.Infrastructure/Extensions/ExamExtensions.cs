@@ -30,6 +30,7 @@ public static class ExamExtensions
             ExamId = submission.ExamId,
             StudentId = submission.StudentId,
             AttemptNumber = submission.AttemptNumber,
+            FileVersion = submission.FileVersion,
             StudentFullName = submission.Student != null
                 ? $"{submission.Student.Name} {submission.Student.Surname}"
                 : null,

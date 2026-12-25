@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, FileCheck2 } from 'lucide-react'
 import { examsApi } from '@/api/exams'
 import { Badge } from '@/components/ui/Badge'
@@ -47,14 +47,24 @@ export function SubmissionsPanel({ exam, canGrade }: SubmissionsPanelProps) {
 }
 
 function SubmissionRow({ exam, submission, canGrade }: { exam: Exam; submission: ExamSubmission; canGrade: boolean }) {
+  const queryClient = useQueryClient()
   const [grade, setGrade] = useState(submission.grade === null ? '' : String(submission.grade))
   const [note, setNote] = useState(submission.teacherNote ?? '')
   const [touched, setTouched] = useState(false)
+  // The version this teacher last saw. It deliberately does not follow list refreshes: if the student
+  // replaces the file, the server refuses the grade until the teacher downloads the new one.
+  const [seenVersion, setSeenVersion] = useState(submission.fileVersion)
 
-  const download = useAppMutation(() => examsApi.downloadSubmission(submission.id, `${submission.studentFullName ?? 'submission'}-${exam.title ?? 'exam'}`))
-  const save = useAppMutation(() => examsApi.grade(submission.id, { grade: value as number, teacherNote: note.trim() || null }), {
+  const download = useAppMutation(async () => {
+    const version = submission.fileVersion
+    await examsApi.downloadSubmission(submission.id, `${submission.studentFullName ?? 'submission'}-${exam.title ?? 'exam'}`)
+    setSeenVersion(version)
+  })
+  const save = useAppMutation(() => examsApi.grade(submission.id, { grade: value as number, teacherNote: note.trim() || null, fileVersion: seenVersion }), {
     success: t('Grade saved.'),
     invalidate: [['exams'], ['watchlist'], ['scoreboard']],
+    // A refused grade usually means the student replaced the file, so fetch the current version.
+    onError: () => void queryClient.invalidateQueries({ queryKey: ['exams', 'submissions', exam.id] }),
   })
 
   const value = parseNumber(grade)

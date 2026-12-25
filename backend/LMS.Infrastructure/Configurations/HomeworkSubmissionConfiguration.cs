@@ -13,6 +13,9 @@ public class HomeworkSubmissionConfiguration : IEntityTypeConfiguration<Homework
 
         builder.HasKey(submission => submission.Id);
 
+        // PostgreSQL's own row version: a save fails if the row changed since it was read.
+        builder.Property<uint>("xmin").IsRowVersion();
+
         builder.Property(submission => submission.Status)
                .IsRequired()
                .HasDefaultValue(SubmissionStatus.Pending);

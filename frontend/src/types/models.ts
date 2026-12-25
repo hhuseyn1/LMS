@@ -315,6 +315,7 @@ export interface ExamSubmission {
   examId: string
   studentId: string
   attemptNumber: number
+  fileVersion: number
   studentFullName: string | null
   submittedAt: string
   grade: number | null

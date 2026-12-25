@@ -16,6 +16,9 @@ public class ExamSubmissionModel
     [JsonPropertyName("AttemptNumber")]
     public int AttemptNumber { get; set; }
 
+    [JsonPropertyName("FileVersion")]
+    public int FileVersion { get; set; }
+
     [JsonPropertyName("StudentFullName")]
     public string? StudentFullName { get; set; }
 
